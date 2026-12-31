@@ -59,6 +59,24 @@ jobs:
           jq -e --argjson rules "$rules" '.complete and (.rules | length) == $rules' report.json
           sudo ./build/hostguard --fail-on none
 
+      # Without the sockets, that can change from one run to the next.
+      - name: The other formats say the same as the JSON
+        run: |
+          for format in json sarif markdown; do
+            sudo ./build/hostguard --format $format --fail-on none --ignore HG001 --ignore HG002 > report.$format
+          done
+          jq -e --slurpfile json report.json '
+            $json[0] as $json | .version == "2.1.0" and (.runs | length) == 1 and (.runs[0] |
+              [.tool.driver.rules[].id] == [$json.rules[].id]
+              and .properties.score == $json.score and .properties.summary == $json.summary
+              and .invocations[0].executionSuccessful == $json.complete
+              and (.results | length) == ([$json.rules[].evidence_total] | add)
+              and [.results | group_by(.ruleId)[][:20][].message.text] == [$json.rules[].evidence[]]
+              and all(.results[]; .locations[0].physicalLocation.artifactLocation.uri != ""))' report.sarif
+          jq -r '.rules[] | "| \(.id) | \(.severity) | \(.status) | \(.title) |"' report.json > expected
+          grep '^| HG' report.markdown | diff expected -
+          cat report.markdown >> "$GITHUB_STEP_SUMMARY"
+
   sanitizers:
     name: ASan & UBSan (${{ matrix.cc }})
     runs-on: ubuntu-24.04
