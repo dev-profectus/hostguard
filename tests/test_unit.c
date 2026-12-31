@@ -130,8 +130,8 @@ static void include_memory(void *ctx, struct hg_ssh *ssh, const char *pattern, s
  */
 static void check_ssh(const char *text, size_t len, const char *expected, int line)
 {
-    static const char *const NAMES[] = {"root", "password", "kbd", "empty",
-                                        "pam",  "x11",      "tcp", "disable"};
+    static const char *const NAMES[] = {"root", "password", "kbd",     "empty", "pam",
+                                        "x11",  "tcp",      "disable", "tries"};
     static const char *const SCOPES[] = {"", "@", "*"};
     struct hg_ssh ssh = {.include = include_memory};
     struct hg_buf got = {0};
@@ -199,6 +199,16 @@ static void test_ssh(void)
     SSH("AllowTcpForwarding REMOTE\n", "tcp-c:1");
     SSH("X11Forwarding all\n", "!c:1: " REFUSED);
     SSH("AllowTcpForwarding prohibit-password\n", "!c:1: " REFUSED);
+    SSH("MaxAuthTries 2147483647\n", "tries+c:1");
+    SSH("MaxAuthTries \"006\"\n", "tries+c:1");
+    SSH("MaxAuthTries 0\n", "tries-c:1");
+    SSH("MaxAuthTries 2147483648\n", "!c:1: " REFUSED);
+    SSH("MaxAuthTries 99999999999999999999\n", "!c:1: " REFUSED);
+    SSH("MaxAuthTries -1\n", "!c:1: " REFUSED);
+    SSH("MaxAuthTries 4x\n", "!c:1: " REFUSED);
+    SSH("MaxAuthTries \"\"\n", "!c:1: " REFUSED);
+    SSH("MaxAuthTries yes\n", "!c:1: " REFUSED);
+    SSH("PermitRootLogin 1\n", "!c:1: " REFUSED);
     SSH("PermitEmptyPasswords yes\nUsePAM yes\nPasswordAuthentication no\n",
         "empty+c:1 pam+c:2 password-c:3");
 

@@ -230,13 +230,14 @@
       "id": "HG016",
       "severity": "medium",
       "status": "fail",
-      "title": "SSH forwarding",
-      "fix": "Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes.",
+      "title": "SSH forwarding and login attempts",
+      "fix": "Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes, and MaxAuthTries to 4 or less.",
       "evidence": [
         "/etc/ssh/sshd_config:5: X11Forwarding yes",
+        "/etc/ssh/sshd_config:6: MaxAuthTries 10",
         "AllowTcpForwarding is not set (default: yes)"
       ],
-      "evidence_total": 2,
+      "evidence_total": 3,
       "errors": [],
       "errors_total": 0
     }

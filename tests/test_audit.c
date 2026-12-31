@@ -285,7 +285,8 @@ static void test_redirects(void)
 
 static void test_ssh_rules(void)
 {
-    fs_file("hardened/etc/ssh/safe.conf", "PasswordAuthentication no\nAllowTcpForwarding no\n");
+    fs_file("hardened/etc/ssh/safe.conf",
+            "PasswordAuthentication no\nAllowTcpForwarding no\nMaxAuthTries 4\n");
     CHANGE(SSHD, SAFE "PermitRootLogin yes\n", "P 5F", HG_SSH_ROOT,
            "/etc/ssh/sshd_config:2: PermitRootLogin yes");
     CHANGE(SSHD, SAFE "PermitEmptyPasswords yes\n", "P 7F", HG_SSH_EMPTY,
@@ -348,7 +349,7 @@ static void test_ssh_rules(void)
          "/etc/ssh/sshd_config:11: PermitEmptyPasswords yes");
 }
 
-#define FORWARD "PasswordAuthentication no\n"
+#define FORWARD "PasswordAuthentication no\nMaxAuthTries 4\n"
 #define TCP_DEFAULT "AllowTcpForwarding is not set (default: yes)"
 
 static void test_ssh_forwarding(void)
@@ -356,10 +357,10 @@ static void test_ssh_forwarding(void)
     CHANGE(SSHD, FORWARD, "P 16F", HG_SSH_FORWARDING, TCP_DEFAULT);
     CHANGE(SSHD, FORWARD "AllowTcpForwarding yes\nX11Forwarding yes\n", "P 16F",
            HG_SSH_FORWARDING,
-           "/etc/ssh/sshd_config:2: AllowTcpForwarding yes|"
-           "/etc/ssh/sshd_config:3: X11Forwarding yes");
+           "/etc/ssh/sshd_config:3: AllowTcpForwarding yes|"
+           "/etc/ssh/sshd_config:4: X11Forwarding yes");
     CHANGE(SSHD, FORWARD "AllowTcpForwarding all\n", "P 16F", HG_SSH_FORWARDING,
-           "/etc/ssh/sshd_config:2: AllowTcpForwarding yes");
+           "/etc/ssh/sshd_config:3: AllowTcpForwarding yes");
     CHANGE(SSHD, FORWARD "AllowTcpForwarding no\nX11Forwarding no\n", "P", HG_SSH_FORWARDING, "");
     CHANGE(SSHD, FORWARD "AllowTcpForwarding local\n", "P", HG_SSH_FORWARDING, "");
     CHANGE(SSHD, FORWARD "AllowTcpForwarding remote\n", "P", HG_SSH_FORWARDING, "");
@@ -367,7 +368,7 @@ static void test_ssh_forwarding(void)
     CHANGE(SSHD, FORWARD "AllowTcpForwarding no\nAllowTcpForwarding yes\n", "P",
            HG_SSH_FORWARDING, "");
     CHANGE(SSHD, FORWARD "AllowTcpForwarding no\nMatch User a\nX11Forwarding yes\n", "P 16F",
-           HG_SSH_FORWARDING, "/etc/ssh/sshd_config:4: X11Forwarding yes, in a Match block");
+           HG_SSH_FORWARDING, "/etc/ssh/sshd_config:5: X11Forwarding yes, in a Match block");
 
     /* DisableForwarding is over both of them, unless some connection does not get it. */
     CHANGE(SSHD, FORWARD "X11Forwarding yes\nDisableForwarding yes\n", "P", HG_SSH_FORWARDING,
@@ -381,6 +382,22 @@ static void test_ssh_forwarding(void)
            HG_SSH_FORWARDING, "");
     TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F", HG_SSH_FORWARDING,
          "/etc/ssh/match.inc:2: AllowTcpForwarding yes, in a Match block");
+}
+
+#define TRIES "PasswordAuthentication no\nDisableForwarding yes\n"
+
+static void test_ssh_tries(void)
+{
+    CHANGE(SSHD, TRIES, "P 16F", HG_SSH_FORWARDING, "MaxAuthTries is not set (default: 6)");
+    CHANGE(SSHD, TRIES "MaxAuthTries 5\n", "P 16F", HG_SSH_FORWARDING,
+           "/etc/ssh/sshd_config:3: MaxAuthTries 5");
+    CHANGE(SSHD, TRIES "MaxAuthTries 4\n", "P", HG_SSH_FORWARDING, "");
+    CHANGE(SSHD, TRIES "MaxAuthTries 0\n", "P", HG_SSH_FORWARDING, "");
+    CHANGE(SSHD, TRIES "MaxAuthTries 4\nMaxAuthTries 9\n", "P", HG_SSH_FORWARDING, "");
+    CHANGE(SSHD, TRIES "MaxAuthTries 4\nMatch User a\nMaxAuthTries 100\n", "P 16F",
+           HG_SSH_FORWARDING, "/etc/ssh/sshd_config:5: MaxAuthTries 100, in a Match block");
+    CHANGE(SSHD, TRIES "MaxAuthTries yes\n", "P 4E 5E 6E 7E 16E", HG_SSH_FORWARDING,
+           "!/etc/ssh/sshd_config:3: sshd does not accept this value");
 }
 
 static void test_permission_rules(void)
@@ -555,6 +572,7 @@ void test_audit(void)
     test_redirects();
     test_ssh_rules();
     test_ssh_forwarding();
+    test_ssh_tries();
     test_permission_rules();
     TREE("hardened", "P", HG_RULES, ""); /* every change was undone */
     CHECK(chdir("..") == 0);

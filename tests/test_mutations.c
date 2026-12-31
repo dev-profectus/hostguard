@@ -113,6 +113,7 @@ void test_mutations(void)
         "PermitRootLogin \"prohibit-password\" # comment\n"
         "PasswordAuthentication = no\n"
         "AllowTcpForwarding all\n"
+        "MaxAuthTries 6\n"
         "Match User 'a b' Address 10.0.0.0/8\n\tPermitEmptyPasswords yes\n"
         "Match all\nUsePAM yes\n";
     static const char GROUP[] = "root:x:0:\nadm:x:4:a,b\nshadow:x:42:\n";

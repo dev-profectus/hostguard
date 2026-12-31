@@ -71,7 +71,7 @@ ERROR    HG014  medium    Unprivileged BPF and kexec disabled
            ! /proc/sys/kernel/unprivileged_bpf_disabled: not a number
 ERROR    HG015  high      Protected links and SUID core dumps
            ! /proc/sys/fs/suid_dumpable: not a number
-ERROR    HG016  medium    SSH forwarding
+ERROR    HG016  medium    SSH forwarding and login attempts
            ! /etc/ssh/self.conf: too many nested Include levels
            ! /etc/ssh/self.conf:1: too many included files
            ! /etc/ssh/sshd_config:2: Include of a path that is not supported

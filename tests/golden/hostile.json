@@ -245,8 +245,8 @@
       "id": "HG016",
       "severity": "medium",
       "status": "error",
-      "title": "SSH forwarding",
-      "fix": "Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes.",
+      "title": "SSH forwarding and login attempts",
+      "fix": "Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes, and MaxAuthTries to 4 or less.",
       "evidence": [],
       "evidence_total": 0,
       "errors": [

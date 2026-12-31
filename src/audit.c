@@ -26,15 +26,12 @@ struct audit {
 };
 
 /* Evidence that does not start with the path. */
-static void add_text(struct hg_result *result, const char *path, const char *first,
-                     const char *second, const char *third)
+static void add_text(struct hg_result *result, const char *path, const char *text)
 {
-    struct hg_buf text = {0};
+    struct hg_buf copy = {0};
 
-    hg_buf_str(&text, first);
-    hg_buf_str(&text, second);
-    hg_buf_str(&text, third);
-    hg_find(&result->evidence, (struct hg_place){path, 0}, &text);
+    hg_buf_str(&copy, text);
+    hg_find(&result->evidence, (struct hg_place){path, 0}, &copy);
 }
 
 static void add_error(struct hg_result *result, const char *path, const char *why)
@@ -252,37 +249,47 @@ done:
     hg_buf_free(&path);
 }
 
-/* What sshd uses for a keyword that nothing sets. */
+/* A value above `limit` is a finding, and `value` is what sshd uses when nothing sets it. */
 static const struct {
     const char *name;
     long value;
+    long limit;
 } SSH_DEFAULTS[HG_SSH_KEYS] = {
-    [HG_SSH_ROOT_LOGIN] = {"PermitRootLogin", 0},
-    [HG_SSH_PASSWORD] = {"PasswordAuthentication", 1},
-    [HG_SSH_KBD_INTERACTIVE] = {"KbdInteractiveAuthentication", 1},
-    [HG_SSH_EMPTY_PASSWORDS] = {"PermitEmptyPasswords", 0},
-    [HG_SSH_USE_PAM] = {"UsePAM", 0},
-    [HG_SSH_X11] = {"X11Forwarding", 0},
-    [HG_SSH_TCP] = {"AllowTcpForwarding", 1},
-    [HG_SSH_DISABLE] = {"DisableForwarding", 0},
+    [HG_SSH_ROOT_LOGIN] = {"PermitRootLogin", 0, 0},
+    [HG_SSH_PASSWORD] = {"PasswordAuthentication", 1, 0},
+    [HG_SSH_KBD_INTERACTIVE] = {"KbdInteractiveAuthentication", 1, 0},
+    [HG_SSH_EMPTY_PASSWORDS] = {"PermitEmptyPasswords", 0, 0},
+    [HG_SSH_USE_PAM] = {"UsePAM", 0, 0},
+    [HG_SSH_X11] = {"X11Forwarding", 0, 0},
+    [HG_SSH_TCP] = {"AllowTcpForwarding", 1, 0},
+    [HG_SSH_DISABLE] = {"DisableForwarding", 0, 0},
+    [HG_SSH_MAX_TRIES] = {"MaxAuthTries", 6, 4},
 };
 
-/* Lists where `key` is "yes". If it is so by default, `file` is the one that has to set it. */
+static void add_ssh_value(struct hg_buf *out, enum hg_ssh_key key, long value)
+{
+    if (key == HG_SSH_MAX_TRIES) {
+        hg_buf_uint(out, (uint64_t)value);
+    } else {
+        hg_buf_str(out, value != 0 ? "yes" : "no");
+    }
+}
+
+/* Lists the weak values of `key`. If the default is one of them, `file` is what has to set it. */
 static void ssh_evidence(const struct hg_ssh *ssh, const char *file, enum hg_ssh_key key,
                          const char *note, struct hg_result *result)
 {
-    const char *name = SSH_DEFAULTS[key].name;
     const struct hg_ssh_setting *rest = hg_ssh_find(ssh, key);
+    struct hg_buf text = {0};
 
     for (size_t i = 0; i < ssh->len; i++) {
         const struct hg_ssh_setting *setting = &ssh->items[i];
 
-        if (setting->key == key && setting->value != 0 &&
+        if (setting->key == key && setting->value > SSH_DEFAULTS[key].limit &&
             (setting->scope == HG_SSH_MATCH || setting == rest)) {
-            struct hg_buf text = {0};
-
-            hg_buf_str(&text, name);
-            hg_buf_str(&text, " yes");
+            hg_buf_str(&text, SSH_DEFAULTS[key].name);
+            hg_buf_str(&text, " ");
+            add_ssh_value(&text, key, setting->value);
             hg_buf_str(&text, note);
             hg_buf_str(&text, setting->scope == HG_SSH_MATCH ? ", in a Match block" : "");
             hg_find_at(&result->evidence, (struct hg_place){setting->file, setting->line},
@@ -290,8 +297,14 @@ static void ssh_evidence(const struct hg_ssh *ssh, const char *file, enum hg_ssh
             hg_buf_free(&text);
         }
     }
-    if (rest == NULL && SSH_DEFAULTS[key].value != 0 && ssh->errors.len == 0) {
-        add_text(result, file, name, " is not set (default: yes)", note);
+    if (rest == NULL && SSH_DEFAULTS[key].value > SSH_DEFAULTS[key].limit &&
+        ssh->errors.len == 0) {
+        hg_buf_str(&text, SSH_DEFAULTS[key].name);
+        hg_buf_str(&text, " is not set (default: ");
+        add_ssh_value(&text, key, SSH_DEFAULTS[key].value);
+        hg_buf_str(&text, ")");
+        hg_buf_str(&text, note);
+        hg_find(&result->evidence, (struct hg_place){file, 0}, &text);
     }
 }
 
@@ -338,6 +351,7 @@ static void audit_ssh(const struct audit *audit)
             ssh_evidence(&ssh, file, HG_SSH_X11, "", &audit->results[HG_SSH_FORWARDING]);
             ssh_evidence(&ssh, file, HG_SSH_TCP, "", &audit->results[HG_SSH_FORWARDING]);
         }
+        ssh_evidence(&ssh, file, HG_SSH_MAX_TRIES, "", &audit->results[HG_SSH_FORWARDING]);
     }
     for (size_t i = 0; i < sizeof(RULES) / sizeof(RULES[0]); i++) {
         struct hg_result *result = &audit->results[RULES[i]];
@@ -639,7 +653,7 @@ static void audit_ptrace(const struct audit *audit)
         io = hg_root_stat(audit->root, kernel, &meta);
         applies = io != HG_IO_MISSING;
         if (io == HG_IO_OK) {
-            add_text(result, kernel, "the Yama security module is not enabled", "", "");
+            add_text(result, kernel, "the Yama security module is not enabled");
         } else if (io == HG_IO_ERROR) {
             add_error(result, kernel, audit->root->why);
         }

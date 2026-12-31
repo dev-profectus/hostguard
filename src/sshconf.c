@@ -1,5 +1,6 @@
 #include "sshconf.h"
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -16,6 +17,7 @@ static const struct {
     {"x11forwarding", HG_SSH_X11},
     {"allowtcpforwarding", HG_SSH_TCP},
     {"disableforwarding", HG_SSH_DISABLE},
+    {"maxauthtries", HG_SSH_MAX_TRIES},
     {"challengeresponseauthentication", HG_SSH_KBD_INTERACTIVE},
     {"skeyauthentication", HG_SSH_KBD_INTERACTIVE},
 };
@@ -137,9 +139,30 @@ static bool split_keyword(const char **cursor, const char *end, struct hg_buf *o
     return true;
 }
 
+/* sshd takes any number from 0 to INT_MAX. */
+static bool parse_count(const char *text, long *value)
+{
+    *value = 0;
+    if (*text == '\0') {
+        return false;
+    }
+    for (; *text != '\0'; text++) {
+        int digit = *text - '0';
+
+        if (digit < 0 || digit > 9 || *value > (INT_MAX - digit) / 10) {
+            return false;
+        }
+        *value = *value * 10 + digit;
+    }
+    return true;
+}
+
 /* False if sshd does not accept `text` for `key`. */
 static bool parse_value(enum hg_ssh_key key, const char *text, long *value)
 {
+    if (key == HG_SSH_MAX_TRIES) {
+        return parse_count(text, value);
+    }
     *value = same_word(text, "yes") ? 1 : 0;
     if (*value == 1 || same_word(text, "no")) {
         return true;
