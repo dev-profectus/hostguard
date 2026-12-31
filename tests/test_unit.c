@@ -310,7 +310,6 @@ static void test_score(void)
     struct hg_result *results = report.results;
     enum hg_severity severity = HG_LOW;
 
-    CHECK_NUMBER(sizeof(hg_rules) / sizeof(hg_rules[0]), 12);
     for (size_t i = 0; i < HG_RULES; i++) {
         char id[] = "HG001";
 

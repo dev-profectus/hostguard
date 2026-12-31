@@ -100,7 +100,7 @@ static void test_usage(void)
     RUN("--format xml", 2, "", "hostguard: unknown format: \"xml\"\n");
     RUN("--format \x1b[2J\xff", 2, "", "hostguard: unknown format: \"\\u001b[2J\\ufffd\"\n");
     RUN("--fail-on HIGH", 2, "", "hostguard: unknown severity: \"HIGH\"\n");
-    RUN("--ignore HG013", 2, "", "hostguard: unknown rule: \"HG013\"\n");
+    RUN("--ignore HG099", 2, "", "hostguard: unknown rule: \"HG099\"\n");
     RUN("--ignore HG00", 2, "", "hostguard: unknown rule: \"HG00\"\n");
     RUN("--allow-listen 22", 2, "", "hostguard: not a port like tcp/22: \"22\"\n");
     RUN("--allow-listen tcp/", 2, "", "hostguard: not a port like tcp/22: \"tcp/\"\n");
@@ -112,10 +112,36 @@ static void test_usage(void)
 }
 
 #define BY_OWNER "--ignore HG003 --ignore HG004 " /* they need files of root */
-#define SOCKETS_ONLY                                                                              \
-    "--root weak --fail-on low " BY_OWNER "--ignore HG005 --ignore HG006 --ignore HG007 "         \
-    "--ignore HG008 --ignore HG009 --ignore HG010 --ignore HG011 --ignore HG012 "
 #define TEXT "hostguard " HG_VERSION " - "
+
+/* A tree with nothing but the sockets of "weak". */
+static void copy_sockets(void)
+{
+    static const char *const TABLES[] = {"tcp", "tcp6", "udp", "udp6"};
+
+    fs_dir("sockets");
+    fs_dir("sockets/proc");
+    fs_dir("sockets/proc/net");
+    for (size_t i = 0; i < sizeof(TABLES) / sizeof(TABLES[0]); i++) {
+        struct hg_buf from = {0};
+        struct hg_buf to = {0};
+        char *text;
+
+        hg_buf_str(&from, "weak/proc/net/");
+        hg_buf_str(&from, TABLES[i]);
+        hg_buf_str(&to, "sockets/proc/net/");
+        hg_buf_str(&to, TABLES[i]);
+        text = fs_read(from.data);
+        fs_file(to.data, text);
+        free(text);
+        hg_buf_free(&from);
+        hg_buf_free(&to);
+    }
+}
+
+#define SOCKETS                                                                                   \
+    "--root sockets --fail-on low --allow-listen=tcp/22 --allow-listen=tcp/8080 "                 \
+    "--allow-listen=tcp/3000 --allow-listen=udp/111"
 
 static void test_exit_codes(void)
 {
@@ -134,12 +160,9 @@ static void test_exit_codes(void)
     RUN(BY_OWNER "--root hostile --ignore HG005", 3, TEXT "hostile\n", "");
     RUN("--root void", 3, TEXT "void\n", "");
     /* Every port allowed but one, and then all of them. */
-    RUN(SOCKETS_ONLY "--allow-listen=tcp/22 --allow-listen=tcp/8080 --allow-listen=tcp/3000 "
-                     "--allow-listen=udp/111",
-        1, TEXT "weak\n", "");
-    RUN(SOCKETS_ONLY "--allow-listen=tcp/22 --allow-listen=tcp/8080 --allow-listen=tcp/3000 "
-                     "--allow-listen=udp/111 --allow-listen udp/5353",
-        0, TEXT "weak\n", "");
+    copy_sockets();
+    RUN(SOCKETS, 1, TEXT "sockets\n", "");
+    RUN(SOCKETS " --allow-listen udp/5353", 0, TEXT "sockets\n", "");
 }
 
 static void check_golden(const char *tree, const char *format)
