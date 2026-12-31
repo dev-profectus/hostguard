@@ -52,10 +52,11 @@ jobs:
       - name: Audit this runner
         run: |
           audit() { "$@" --format json --fail-on none > report.json || test $? = 3; }
+          rules=$(./build/hostguard --list-rules | wc -l)
           audit ./build/hostguard
-          jq -e '.schema_version == 1 and (.rules | length) == 12' report.json
+          jq -e --argjson rules "$rules" '.schema_version == 1 and (.rules | length) == $rules' report.json
           audit sudo ./build/hostguard
-          jq -e '.complete and (.rules | length) == 12' report.json
+          jq -e --argjson rules "$rules" '.complete and (.rules | length) == $rules' report.json
           sudo ./build/hostguard --fail-on none
 
   sanitizers:
