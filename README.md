@@ -18,7 +18,7 @@ sudo ./build/hostguard
 ```
 
 ```text
-hostguard 0.1.0-dev - /
+hostguard 0.1.0 - /
 
 FAIL     HG001  medium    TCP sockets on every interface
            - tcp 0.0.0.0:22
@@ -118,7 +118,7 @@ sudo ./build/hostguard --root /mnt/disk
 {
   "schema_version": 1,
   "tool": "hostguard",
-  "tool_version": "0.1.0-dev",
+  "tool_version": "0.1.0",
   "root": "/",
   "score": 92,
   "complete": true,

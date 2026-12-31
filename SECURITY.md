@@ -2,7 +2,9 @@
 
 ## Supported Versions
 
-There is no release yet. Fixes go to the `main` branch.
+| Version | Supported |
+| :--- | :--- |
+| `0.1.x` | Yes |
 
 ## Reporting a Vulnerability
 
