@@ -257,6 +257,17 @@ static void json_field(struct hg_buf *out, const char *before, const char *value
     hg_json_string(out, value);
 }
 
+static void json_summary(struct hg_buf *out, const struct hg_report *report)
+{
+    hg_buf_str(out, "\"summary\": {");
+    for (size_t i = 0; i < HG_STATUSES; i++) {
+        json_field(out, i == 0 ? "" : ", ", hg_status_name((enum hg_status)i));
+        hg_buf_str(out, ": ");
+        hg_buf_uint(out, hg_count(report, (enum hg_status)i));
+    }
+    hg_buf_str(out, "}");
+}
+
 void hg_report_json(const struct hg_report *report, struct hg_buf *out)
 {
     hg_buf_str(out, "{\n  \"schema_version\": 1,\n  \"tool\": \"hostguard\"");
@@ -265,13 +276,9 @@ void hg_report_json(const struct hg_report *report, struct hg_buf *out)
     hg_buf_str(out, ",\n  \"score\": ");
     hg_buf_uint(out, hg_score(report));
     hg_buf_str(out, hg_complete(report) ? ",\n  \"complete\": true" : ",\n  \"complete\": false");
-    hg_buf_str(out, ",\n  \"summary\": {");
-    for (size_t i = 0; i < HG_STATUSES; i++) {
-        json_field(out, i == 0 ? "" : ", ", hg_status_name((enum hg_status)i));
-        hg_buf_str(out, ": ");
-        hg_buf_uint(out, hg_count(report, (enum hg_status)i));
-    }
-    hg_buf_str(out, "},\n  \"rules\": [");
+    hg_buf_str(out, ",\n  ");
+    json_summary(out, report);
+    hg_buf_str(out, ",\n  \"rules\": [");
     for (size_t i = 0; i < HG_RULES; i++) {
         const struct hg_result *result = &report->results[i];
 
@@ -286,4 +293,235 @@ void hg_report_json(const struct hg_report *report, struct hg_buf *out)
         hg_buf_str(out, "\n    }");
     }
     hg_buf_str(out, "\n  ]\n}\n");
+}
+
+/* --- SARIF 2.1.0, with what GitHub code scanning asks for --- */
+
+static const char SARIF_HEAD[] =
+    "{\n"
+    "  \"$schema\": \"https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/"
+    "sarif-schema-2.1.0.json\",\n"
+    "  \"version\": \"2.1.0\",\n"
+    "  \"runs\": [\n"
+    "    {\n"
+    "      \"tool\": {\n"
+    "        \"driver\": {\n"
+    "          \"name\": \"hostguard\",\n"
+    "          \"version\": \"" HG_VERSION "\",\n"
+    "          \"informationUri\": \"https://github.com/dev-profectus/hostguard\",\n"
+    "          \"rules\": [";
+
+/* By severity. A number above 9 is critical for GitHub, from 7 on high and from 4 on medium. */
+static const char *const SARIF_LEVELS[] = {"note", "warning", "error", "error"};
+static const char *const SARIF_SEVERITIES[] = {"3.0", "5.5", "8.0", "9.5"};
+
+/* A message: `{0}` would be an argument in it, and `[text](target)` a link. */
+static void sarif_message(struct hg_buf *out, const char *text)
+{
+    struct hg_buf escaped = {0};
+    struct hg_buf message = {0};
+
+    text_escaped(&escaped, text, "{}");
+    hg_buf_str(&message, "");
+    for (size_t i = 0; i < escaped.len; i++) {
+        if (i > 0 && escaped.data[i - 1] == ']' && escaped.data[i] == '(') {
+            hg_buf_str(&message, "\\x28");
+        } else {
+            hg_buf_add(&message, escaped.data + i, 1);
+        }
+    }
+    json_field(out, "\"message\": {\"text\": ", message.data);
+    hg_buf_str(out, "}");
+    hg_buf_free(&message);
+    hg_buf_free(&escaped);
+}
+
+/* The path is a URI, from the root of the audited system. */
+static void sarif_location(struct hg_buf *out, const struct hg_finding *finding)
+{
+    static const char PLAIN[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+                                "-._~/";
+    const char *path = finding->path + strspn(finding->path, "/");
+    size_t len = strlen(path);
+
+    while (len > 0 && path[len - 1] == '/') {
+        len--;
+    }
+    hg_buf_str(out, ", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": "
+                    "{\"uri\": \"");
+    hg_buf_str(out, len == 0 ? "." : "");
+    for (size_t i = 0; i < len; i++) {
+        unsigned char byte = (unsigned char)path[i];
+
+        if (strchr(PLAIN, path[i]) != NULL) {
+            hg_buf_add(out, path + i, 1);
+        } else {
+            char escape[3] = {'%', PLAIN[byte >> 4], PLAIN[byte & 0x0F]};
+
+            hg_buf_add(out, escape, sizeof(escape));
+        }
+    }
+    hg_buf_str(out, "\", \"uriBaseId\": \"ROOT\"}");
+    if (finding->line > 0) {
+        hg_buf_str(out, ", \"region\": {\"startLine\": ");
+        hg_buf_uint(out, finding->line);
+        hg_buf_str(out, "}");
+    }
+    hg_buf_str(out, "}}]");
+}
+
+/* FNV-1a, without the number of the line: a finding that only moved is still the same one. */
+static uint64_t sarif_hash(const char *rule, const struct hg_finding *finding)
+{
+    const char *parts[] = {rule, "\n", finding->path, "\n", finding->text};
+    uint64_t hash = 0xCBF29CE484222325U;
+    struct hg_buf place = {0};
+
+    hg_place_text(&place, (struct hg_place){finding->path, finding->line});
+    if (strncmp(finding->text, place.data, place.len) == 0) {
+        parts[4] += place.len;
+    }
+    hg_buf_free(&place);
+    for (size_t i = 0; i < sizeof(parts) / sizeof(parts[0]); i++) {
+        for (const char *c = parts[i]; *c != '\0'; c++) {
+            hash = (hash ^ (unsigned char)*c) * 0x100000001B3U;
+        }
+    }
+    return hash;
+}
+
+static void sarif_rules(struct hg_buf *out)
+{
+    for (size_t i = 0; i < HG_RULES; i++) {
+        const struct hg_rule *rule = &hg_rules[i];
+
+        json_field(out, i == 0 ? "\n            {\"id\": " : ",\n            {\"id\": ",
+                   rule->id);
+        json_field(out, ", \"shortDescription\": {\"text\": ", rule->title);
+        json_field(out, "}, \"fullDescription\": {\"text\": ", rule->title);
+        json_field(out, "}, \"help\": {\"text\": ", rule->fix);
+        json_field(out, "}, \"defaultConfiguration\": {\"level\": ", SARIF_LEVELS[rule->severity]);
+        json_field(out, "}, \"properties\": {\"tags\": [\"security\"], \"security-severity\": ",
+                   SARIF_SEVERITIES[rule->severity]);
+        hg_buf_str(out, "}}");
+    }
+}
+
+/* What a list has beyond HG_SARIF_SHOWN is not lost in silence. */
+static void sarif_cut(struct hg_buf *out, const char *before, size_t rule, const char *what,
+                      size_t len)
+{
+    struct hg_buf text = {0};
+
+    hg_buf_str(&text, "only the first ");
+    hg_buf_uint(&text, HG_SARIF_SHOWN);
+    hg_buf_str(&text, " of ");
+    hg_buf_uint(&text, len);
+    hg_buf_str(&text, what);
+    json_field(out, before, "warning");
+    json_field(out, ", \"associatedRule\": {\"id\": ", hg_rules[rule].id);
+    hg_buf_str(out, "}, ");
+    sarif_message(out, text.data);
+    hg_buf_str(out, "}");
+    hg_buf_free(&text);
+}
+
+static void sarif_notifications(struct hg_buf *out, const struct hg_report *report)
+{
+    static const char FIRST[] = "\n            {\"level\": ";
+    static const char NEXT[] = ",\n            {\"level\": ";
+    const char *before = FIRST;
+
+    for (size_t i = 0; i < HG_RULES; i++) {
+        const struct hg_findings *errors = &report->results[i].errors;
+
+        for (size_t j = 0; j < errors->len && j < HG_SARIF_SHOWN; j++) {
+            json_field(out, before, "error");
+            json_field(out, ", \"associatedRule\": {\"id\": ", hg_rules[i].id);
+            hg_buf_str(out, "}, ");
+            sarif_message(out, errors->items[j].text);
+            sarif_location(out, &errors->items[j]);
+            hg_buf_str(out, "}");
+            before = NEXT;
+        }
+        if (errors->len > HG_SARIF_SHOWN) {
+            sarif_cut(out, before, i, " errors are in this report", errors->len);
+        }
+        if (report->results[i].evidence.len > HG_SARIF_SHOWN) {
+            sarif_cut(out, before, i, " findings are in this report",
+                      report->results[i].evidence.len);
+            before = NEXT;
+        }
+    }
+    if (before == FIRST && !hg_complete(report)) {
+        json_field(out, before, "error");
+        hg_buf_str(out, ", ");
+        sarif_message(out, "no rule applied; is this the root of a system?");
+        hg_buf_str(out, "}");
+    }
+}
+
+static void sarif_results(struct hg_buf *out, const struct hg_report *report)
+{
+    const char *before = "\n        {\"ruleId\": ";
+
+    for (size_t i = 0; i < HG_RULES; i++) {
+        const struct hg_findings *evidence = &report->results[i].evidence;
+        uint64_t hashes[HG_SARIF_SHOWN];
+
+        for (size_t j = 0; j < evidence->len && j < HG_SARIF_SHOWN; j++) {
+            const struct hg_finding *finding = &evidence->items[j];
+            size_t equal = 1; /* the same problem may be in many lines */
+
+            json_field(out, before, hg_rules[i].id);
+            hg_buf_str(out, ", \"ruleIndex\": ");
+            hg_buf_uint(out, i);
+            json_field(out, ", \"level\": ", SARIF_LEVELS[hg_rules[i].severity]);
+            hg_buf_str(out, ", ");
+            sarif_message(out, finding->text);
+            sarif_location(out, finding);
+            hashes[j] = sarif_hash(hg_rules[i].id, finding);
+            for (size_t k = 0; k < j; k++) {
+                equal += hashes[k] == hashes[j] ? 1U : 0U;
+            }
+            hg_buf_str(out, ", \"partialFingerprints\": {\"primaryLocationLineHash\": \"");
+            for (unsigned shift = 64; shift > 0; shift -= 4) {
+                hg_buf_add(out, &HEX[(hashes[j] >> (shift - 4)) & 0x0F], 1);
+            }
+            hg_buf_str(out, ":");
+            hg_buf_uint(out, equal);
+            hg_buf_str(out, "\"}}");
+            before = ",\n        {\"ruleId\": ";
+        }
+    }
+}
+
+void hg_report_sarif(const struct hg_report *report, struct hg_buf *out)
+{
+    const char *complete = hg_complete(report) ? "true" : "false";
+
+    hg_buf_str(out, SARIF_HEAD);
+    sarif_rules(out);
+    hg_buf_str(out, "\n          ]\n        }\n      },\n"
+                    "      \"originalUriBaseIds\": {\"ROOT\": {\"description\": "
+                    "{\"text\": \"The root of the audited system\"}}},\n"
+                    "      \"invocations\": [\n        {\n          \"executionSuccessful\": ");
+    hg_buf_str(out, complete);
+    hg_buf_str(out, ",\n          \"toolExecutionNotifications\": [");
+    sarif_notifications(out, report);
+    hg_buf_str(out, "]\n        }\n      ],\n      \"properties\": {\n        \"score\": ");
+    hg_buf_uint(out, hg_score(report));
+    hg_buf_str(out, ",\n        \"complete\": ");
+    hg_buf_str(out, complete);
+    json_field(out, ",\n        \"root\": ", report->root);
+    hg_buf_str(out, ",\n        ");
+    json_summary(out, report);
+    hg_buf_str(out, ",\n        \"rules\": {");
+    for (size_t i = 0; i < HG_RULES; i++) {
+        json_field(out, i == 0 ? "" : ", ", hg_rules[i].id);
+        json_field(out, ": ", hg_status_name(report->results[i].status));
+    }
+    hg_buf_str(out, "}\n      },\n      \"results\": [");
+    sarif_results(out, report);
+    hg_buf_str(out, "]\n    }\n  ]\n}\n");
 }

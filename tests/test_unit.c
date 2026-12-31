@@ -513,8 +513,8 @@ static void test_escaping(void)
     hg_buf_free(&text);
     /* What is written outside of one, and has to mean nothing there. */
     for (size_t i = 0; i < HG_RULES; i++) {
-        CHECK(strpbrk(hg_rules[i].title, "`*[]<>|\\@#") == NULL);
-        CHECK(strpbrk(hg_rules[i].fix, "`*[]<>|\\@#") == NULL);
+        CHECK(strpbrk(hg_rules[i].title, "`*[]<>|\\@#{}") == NULL);
+        CHECK(strpbrk(hg_rules[i].fix, "`*[]<>|\\@#{}") == NULL);
     }
 
     /* Long lists are cut, and say so. */
@@ -536,6 +536,92 @@ static void test_escaping(void)
     hg_report_json(&report, &text);
     CHECK(strstr(text.data, "\"119\"\n      ],\n      \"evidence_total\": 21") != NULL);
     hg_buf_free(&text);
+    hg_report_free(&report);
+}
+
+static bool has(const struct hg_report *report, const char *piece)
+{
+    struct hg_buf text = {0};
+    bool found;
+
+    hg_report_sarif(report, &text);
+    found = strstr(text.data, piece) != NULL;
+    hg_buf_free(&text);
+    return found;
+}
+
+/* The fingerprint of the first result, to be freed by the caller. */
+static char *fingerprint(size_t rule, const char *path, size_t line, const char *problem)
+{
+    static const char KEY[] = "LineHash\": \"";
+    struct hg_report report = {.root = "/"};
+    struct hg_buf text = {0};
+    const char *start;
+    char *copy;
+
+    hg_find_at(&report.results[rule].evidence, (struct hg_place){path, line}, problem);
+    hg_report_sarif(&report, &text);
+    start = strstr(text.data, KEY);
+    copy = start == NULL ? hg_copy("", 0) : hg_copy(start + strlen(KEY), 18);
+    hg_buf_free(&text);
+    hg_report_free(&report);
+    return copy;
+}
+
+static void test_sarif(void)
+{
+    struct hg_report report = {.root = "/"};
+    char *one = fingerprint(0, "/a", 1, "b");
+    char *moved = fingerprint(0, "/a", 20, "b");
+    char *others[] = {fingerprint(1, "/a", 1, "b"), fingerprint(0, "/c", 1, "b"),
+                      fingerprint(0, "/a", 1, "c")};
+
+    for (size_t i = 0; i < HG_RULES; i++) {
+        hg_settle(&report.results[i], false);
+    }
+    CHECK(has(&report, "\"toolExecutionNotifications\": [\n            {\"level\": \"error\", "
+                       "\"message\": {\"text\": \"no rule applied; "));
+
+    /* A finding is the same when only its line changes. */
+    CHECK_TEXT(moved, one);
+    CHECK(strcmp(one + 16, ":1") == 0);
+    for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); i++) {
+        CHECK(strcmp(others[i], one) != 0);
+        free(others[i]);
+    }
+    hg_find_at(&report.results[0].evidence, (struct hg_place){"/a", 1}, "b");
+    hg_find_at(&report.results[0].evidence, (struct hg_place){"/a", 2}, "c");
+    hg_find_at(&report.results[0].evidence, (struct hg_place){"/a", 3}, "b");
+    hg_settle(&report.results[0], true);
+    one[17] = '2';
+    CHECK(has(&report, one));
+    one[17] = '3';
+    CHECK(!has(&report, one));
+    free(moved);
+    free(one);
+
+    /* Nothing in a message is a link or an argument, and the paths are URIs. */
+    hg_find_at(&report.results[1].evidence, (struct hg_place){"/", 0}, "[a](b) (c) {0} \\ \x1b\"");
+    hg_find_at(&report.results[1].evidence, (struct hg_place){"/etc/\xC3\xA9 #:%?/", 7}, "d");
+    hg_settle(&report.results[1], true);
+    CHECK(has(&report, "\"/: [a]\\\\x28b) (c) \\\\x7b0\\\\x7d \\\\\\\\ \\\\x1b\\\"\"}"));
+    CHECK(has(&report, "{\"uri\": \".\", \"uriBaseId\": \"ROOT\"}}}]"));
+    CHECK(has(&report, "{\"uri\": \"etc/%C3%A9%20%23%3A%25%3F\", \"uriBaseId\": \"ROOT\"}, "
+                       "\"region\": {\"startLine\": 7}}}]"));
+    CHECK(has(&report, "\"toolExecutionNotifications\": []"));
+    CHECK(has(&report, "\"executionSuccessful\": true"));
+
+    for (unsigned i = 0; i <= HG_SARIF_SHOWN; i++) {
+        hg_find_at(&report.results[2].evidence, (struct hg_place){"/e", 1000 + i}, "f");
+        hg_find_at(&report.results[3].errors, (struct hg_place){"/g", 1000 + i}, "h");
+    }
+    hg_settle(&report.results[2], true);
+    hg_settle(&report.results[3], true);
+    CHECK(has(&report, "\"/e:1999: f\"") && !has(&report, "\"/e:2000: f\""));
+    CHECK(has(&report, "\"/g:1999: h\"") && !has(&report, "\"/g:2000: h\""));
+    CHECK(has(&report, "only the first 1000 of 1001 findings are in this report"));
+    CHECK(has(&report, "only the first 1000 of 1001 errors are in this report"));
+    CHECK(has(&report, "\"executionSuccessful\": false"));
     hg_report_free(&report);
 }
 
@@ -610,4 +696,5 @@ void test_unit(void)
     test_passwd();
     test_score();
     test_escaping();
+    test_sarif();
 }

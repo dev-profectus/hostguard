@@ -150,6 +150,7 @@ static void test_exit_codes(void)
     RUN("--root weak", 1, TEXT "weak\n", "");
     RUN("--root=weak --format=json --fail-on=critical", 1, "{\n", "");
     RUN("--root weak --format markdown", 1, "## hostguard " HG_VERSION ": `weak`\n", "");
+    RUN("--root weak --format sarif", 1, "{\n  \"$schema\": ", "");
     RUN("--root weak --fail-on none", 0, TEXT "weak\n", "");
     /* Without the critical ones, and then without the high ones. */
     RUN("--root weak --ignore HG003 --ignore HG007 --ignore HG017 --ignore HG018 "
@@ -228,7 +229,7 @@ static void test_live_system(void)
 void test_cli(const char *binary)
 {
     static const char *const TREES[] = {"hardened", "weak", "ssh-include", "hostile"};
-    static const char *const FORMATS[] = {"text", "json", "markdown"};
+    static const char *const FORMATS[] = {"text", "json", "markdown", "sarif"};
 
     program = binary;
     CHECK(chdir("fixtures") == 0);

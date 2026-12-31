@@ -1,0 +1,56 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "hostguard",
+          "version": "@VERSION@",
+          "informationUri": "https://github.com/dev-profectus/hostguard",
+          "rules": [
+            {"id": "HG001", "shortDescription": {"text": "TCP sockets on every interface"}, "fullDescription": {"text": "TCP sockets on every interface"}, "help": {"text": "Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG002", "shortDescription": {"text": "UDP sockets on every interface"}, "fullDescription": {"text": "UDP sockets on every interface"}, "help": {"text": "Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen."}, "defaultConfiguration": {"level": "note"}, "properties": {"tags": ["security"], "security-severity": "3.0"}},
+            {"id": "HG003", "shortDescription": {"text": "Permissions of /etc/shadow"}, "fullDescription": {"text": "Permissions of /etc/shadow"}, "help": {"text": "chown root:shadow /etc/shadow && chmod 0640 /etc/shadow (root:root and 0600 where there is no shadow group)."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "9.5"}},
+            {"id": "HG004", "shortDescription": {"text": "Permissions of the SSH server configuration"}, "fullDescription": {"text": "Permissions of the SSH server configuration"}, "help": {"text": "chown root:root and chmod go-w each file listed."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "8.0"}},
+            {"id": "HG005", "shortDescription": {"text": "SSH root login"}, "fullDescription": {"text": "SSH root login"}, "help": {"text": "Set PermitRootLogin to no or prohibit-password."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "8.0"}},
+            {"id": "HG006", "shortDescription": {"text": "SSH password login"}, "fullDescription": {"text": "SSH password login"}, "help": {"text": "Set PasswordAuthentication and KbdInteractiveAuthentication to no, and log in with keys."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG007", "shortDescription": {"text": "SSH empty passwords"}, "fullDescription": {"text": "SSH empty passwords"}, "help": {"text": "Set PermitEmptyPasswords to no."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "9.5"}},
+            {"id": "HG008", "shortDescription": {"text": "Packet forwarding between interfaces"}, "fullDescription": {"text": "Packet forwarding between interfaces"}, "help": {"text": "Set net.ipv4.ip_forward and net.ipv6.conf.all.forwarding to 0. Routers and container hosts need it: use --ignore HG008."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG009", "shortDescription": {"text": "Source address validation (rp_filter)"}, "fullDescription": {"text": "Source address validation (rp_filter)"}, "help": {"text": "Set net.ipv4.conf.all.rp_filter to 1, or to 2 with asymmetric routes."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG010", "shortDescription": {"text": "Kernel addresses and log hidden from users"}, "fullDescription": {"text": "Kernel addresses and log hidden from users"}, "help": {"text": "Set kernel.kptr_restrict and kernel.dmesg_restrict to 1."}, "defaultConfiguration": {"level": "note"}, "properties": {"tags": ["security"], "security-severity": "3.0"}},
+            {"id": "HG011", "shortDescription": {"text": "Restricted ptrace (Yama)"}, "fullDescription": {"text": "Restricted ptrace (Yama)"}, "help": {"text": "Enable the Yama security module and set kernel.yama.ptrace_scope to 1."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG012", "shortDescription": {"text": "World-writable critical paths"}, "fullDescription": {"text": "World-writable critical paths"}, "help": {"text": "chmod o-w each path listed."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "8.0"}},
+            {"id": "HG013", "shortDescription": {"text": "ICMP redirects and source routing"}, "fullDescription": {"text": "ICMP redirects and source routing"}, "help": {"text": "Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and net.ipv6.conf.all, and in each interface listed: IPv6 does not look at net.ipv6.conf.all.accept_redirects."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG014", "shortDescription": {"text": "Unprivileged BPF and kexec disabled"}, "fullDescription": {"text": "Unprivileged BPF and kexec disabled"}, "help": {"text": "Set kernel.unprivileged_bpf_disabled and kernel.kexec_load_disabled to 1. Neither can go back to 0 without a reboot, and kdump has to load its kernel before."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG015", "shortDescription": {"text": "Protected links and SUID core dumps"}, "fullDescription": {"text": "Protected links and SUID core dumps"}, "help": {"text": "Set fs.protected_hardlinks and fs.protected_symlinks to 1, and fs.suid_dumpable to 0. systemd-coredump sets the last one to 2."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "8.0"}},
+            {"id": "HG016", "shortDescription": {"text": "SSH forwarding and login attempts"}, "fullDescription": {"text": "SSH forwarding and login attempts"}, "help": {"text": "Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes, and MaxAuthTries to 4 or less."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG017", "shortDescription": {"text": "Sudo without a password and sudoers permissions"}, "fullDescription": {"text": "Sudo without a password and sudoers permissions"}, "help": {"text": "Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the commands that need it. chown root:root and chmod go-w each path listed."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "9.5"}},
+            {"id": "HG018", "shortDescription": {"text": "Other accounts with UID 0 and passwords in /etc/passwd"}, "fullDescription": {"text": "Other accounts with UID 0 and passwords in /etc/passwd"}, "help": {"text": "Give another UID to each account with UID 0, or remove it. Move the passwords to /etc/shadow with pwconv, and lock the accounts without one."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "9.5"}}
+          ]
+        }
+      },
+      "originalUriBaseIds": {"ROOT": {"description": {"text": "The root of the audited system"}}},
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "toolExecutionNotifications": []
+        }
+      ],
+      "properties": {
+        "score": 44,
+        "complete": true,
+        "root": "ssh-include",
+        "summary": {"pass": 2, "fail": 4, "ignored": 0, "skipped": 12, "error": 0},
+        "rules": {"HG001": "skipped", "HG002": "skipped", "HG003": "skipped", "HG004": "pass", "HG005": "fail", "HG006": "fail", "HG007": "fail", "HG008": "skipped", "HG009": "skipped", "HG010": "skipped", "HG011": "skipped", "HG012": "pass", "HG013": "skipped", "HG014": "skipped", "HG015": "skipped", "HG016": "fail", "HG017": "skipped", "HG018": "skipped"}
+      },
+      "results": [
+        {"ruleId": "HG005", "ruleIndex": 4, "level": "error", "message": {"text": "/etc/ssh/sshd_config.d/10-first.conf:3: PermitRootLogin yes, in a Match block"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/ssh/sshd_config.d/10-first.conf", "uriBaseId": "ROOT"}, "region": {"startLine": 3}}}], "partialFingerprints": {"primaryLocationLineHash": "e7e9aa5a04e067ad:1"}},
+        {"ruleId": "HG006", "ruleIndex": 5, "level": "warning", "message": {"text": "/etc/ssh/sshd_config:9: PasswordAuthentication yes, in a Match block"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/ssh/sshd_config", "uriBaseId": "ROOT"}, "region": {"startLine": 9}}}], "partialFingerprints": {"primaryLocationLineHash": "24cb6f9f1767c688:1"}},
+        {"ruleId": "HG006", "ruleIndex": 5, "level": "warning", "message": {"text": "KbdInteractiveAuthentication is not set (default: yes), and UsePAM is yes"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/ssh/sshd_config", "uriBaseId": "ROOT"}}}], "partialFingerprints": {"primaryLocationLineHash": "7e781c6896d9952a:1"}},
+        {"ruleId": "HG007", "ruleIndex": 6, "level": "error", "message": {"text": "/etc/ssh/match.inc:1: PermitEmptyPasswords yes, in a Match block"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/ssh/match.inc", "uriBaseId": "ROOT"}, "region": {"startLine": 1}}}], "partialFingerprints": {"primaryLocationLineHash": "bdba7b3e5defba56:1"}},
+        {"ruleId": "HG007", "ruleIndex": 6, "level": "error", "message": {"text": "/etc/ssh/sshd_config:11: PermitEmptyPasswords yes"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/ssh/sshd_config", "uriBaseId": "ROOT"}, "region": {"startLine": 11}}}], "partialFingerprints": {"primaryLocationLineHash": "cee1b782e72065e4:1"}},
+        {"ruleId": "HG016", "ruleIndex": 15, "level": "warning", "message": {"text": "/etc/ssh/match.inc:2: AllowTcpForwarding yes, in a Match block"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/ssh/match.inc", "uriBaseId": "ROOT"}, "region": {"startLine": 2}}}], "partialFingerprints": {"primaryLocationLineHash": "147de661bace5cd1:1"}}]
+    }
+  ]
+}

@@ -15,7 +15,7 @@ static const char USAGE[] =
     "Read-only hardening audit of a Linux system. Run it as root to read everything.\n"
     "\n"
     "  --root <dir>            Audit the system tree in <dir> instead of the running one\n"
-    "  --format <format>       text, json or markdown (default: text)\n"
+    "  --format <format>       text, json, markdown or sarif (default: text)\n"
     "  --fail-on <severity>    none, low, medium, high or critical (default: high)\n"
     "  --allow-listen <port>   Port that may listen on every interface, as tcp/22 or udp/53;\n"
     "                          can be repeated\n"
@@ -36,6 +36,7 @@ static const struct {
     {"text", hg_report_text},
     {"json", hg_report_json},
     {"markdown", hg_report_markdown},
+    {"sarif", hg_report_sarif},
 };
 
 struct arguments {
