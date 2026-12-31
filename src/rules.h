@@ -1,0 +1,73 @@
+#ifndef HG_RULES_H
+#define HG_RULES_H
+
+#include <stdbool.h>
+#include <stddef.h>
+
+#include "buf.h"
+
+enum hg_severity { HG_LOW, HG_MEDIUM, HG_HIGH, HG_CRITICAL };
+
+/* Positions in hg_rules[]: HG001 is the first. */
+enum hg_rule_index {
+    HG_TCP_LISTEN,
+    HG_UDP_LISTEN,
+    HG_SHADOW,
+    HG_SSHD_FILE,
+    HG_SSH_ROOT,
+    HG_SSH_PASSWORDS,
+    HG_SSH_EMPTY,
+    HG_FORWARDING,
+    HG_RP_FILTER,
+    HG_KERNEL_LEAKS,
+    HG_PTRACE,
+    HG_WORLD_WRITABLE,
+    HG_RULES
+};
+
+struct hg_rule {
+    const char *id;
+    enum hg_severity severity;
+    const char *title;
+    const char *fix;
+};
+
+extern const struct hg_rule hg_rules[HG_RULES];
+
+enum hg_status {
+    HG_PASS,
+    HG_FAIL,
+    HG_IGNORED, /* accepted by the user */
+    HG_SKIPPED, /* does not apply: what it audits is not on this system */
+    HG_ERROR,   /* it applies, but something could not be read */
+    HG_STATUSES
+};
+
+struct hg_result {
+    enum hg_status status;
+    struct hg_list evidence;
+    struct hg_list errors; /* a rule that failed can also have them */
+};
+
+struct hg_report {
+    const char *root;
+    struct hg_result results[HG_RULES];
+};
+
+const char *hg_severity_name(enum hg_severity severity);
+bool hg_severity_parse(const char *name, enum hg_severity *severity);
+const char *hg_status_name(enum hg_status status);
+
+/* Sets the status from the evidence and the errors. `applies` is false if there was nothing. */
+void hg_settle(struct hg_result *result, bool applies);
+void hg_ignore(struct hg_result *result);
+
+size_t hg_count(const struct hg_report *report, enum hg_status status);
+/* 100 minus the weight of each rule that failed, once per rule, and never below 0. */
+unsigned hg_score(const struct hg_report *report);
+/* Everything that applies was read, and at least one rule did apply. */
+bool hg_complete(const struct hg_report *report);
+bool hg_failed_at(const struct hg_report *report, enum hg_severity threshold);
+void hg_report_free(struct hg_report *report);
+
+#endif
