@@ -64,5 +64,10 @@ FAIL     HG014  medium    Unprivileged BPF and kexec disabled
            - kernel.kexec_load_disabled = 0
            - kernel.unprivileged_bpf_disabled = 0
            > Set kernel.unprivileged_bpf_disabled and kernel.kexec_load_disabled to 1. Neither can go back to 0 without a reboot, and kdump has to load its kernel before.
+FAIL     HG015  high      Protected links and SUID core dumps
+           - fs.protected_hardlinks = 0
+           - fs.protected_symlinks = 0
+           - fs.suid_dumpable = 2
+           > Set fs.protected_hardlinks and fs.protected_symlinks to 1, and fs.suid_dumpable to 0. systemd-coredump sets the last one to 2.
 
-Score: 0/100 | 0 passed, 14 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 0/100 | 0 passed, 15 failed, 0 ignored, 0 skipped, 0 with errors

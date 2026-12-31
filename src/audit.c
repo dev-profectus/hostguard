@@ -324,7 +324,7 @@ static void audit_ssh(const struct audit *audit)
     hg_ssh_free(&ssh);
 }
 
-/* --- HG008 to HG011, HG013, HG014 --- */
+/* --- HG008 to HG011, HG013 to HG015 --- */
 
 static bool parse_number(const char *text, size_t len, long *value)
 {
@@ -389,6 +389,9 @@ static const struct {
     {HG_KERNEL_LEAKS, true, "/proc/sys/kernel/dmesg_restrict"},
     {HG_BPF_KEXEC, true, "/proc/sys/kernel/unprivileged_bpf_disabled"},
     {HG_BPF_KEXEC, true, "/proc/sys/kernel/kexec_load_disabled"},
+    {HG_FILE_LINKS, true, "/proc/sys/fs/protected_hardlinks"},
+    {HG_FILE_LINKS, true, "/proc/sys/fs/protected_symlinks"},
+    {HG_FILE_LINKS, false, "/proc/sys/fs/suid_dumpable"},
 };
 
 /* For the rules that judge each value on its own. */
@@ -690,6 +693,7 @@ void hg_audit(struct hg_root *root, const struct hg_options *options, struct hg_
     audit_world_writable(&audit);
     audit_redirects(&audit);
     audit_sysctls(&audit, HG_BPF_KEXEC);
+    audit_sysctls(&audit, HG_FILE_LINKS);
     for (size_t i = 0; i < HG_RULES; i++) {
         if (options->ignored[i]) {
             hg_ignore(&report->results[i]);

@@ -200,6 +200,15 @@ static void test_kernel_rules(void)
     CHANGE("proc/sys/kernel/unprivileged_bpf_disabled", NULL, "P", HG_BPF_KEXEC, "");
     fs_file("hardened/proc/sys/kernel/kexec_load_disabled", "1\n");
 
+    CHANGE("proc/sys/fs/protected_hardlinks", "0\n", "P 15F", HG_FILE_LINKS,
+           "fs.protected_hardlinks = 0");
+    CHANGE("proc/sys/fs/protected_symlinks", "0\n", "P 15F", HG_FILE_LINKS,
+           "fs.protected_symlinks = 0");
+    CHANGE("proc/sys/fs/suid_dumpable", "1\n", "P 15F", HG_FILE_LINKS, "fs.suid_dumpable = 1");
+    CHANGE("proc/sys/fs/suid_dumpable", "2\n", "P 15F", HG_FILE_LINKS, "fs.suid_dumpable = 2");
+    CHANGE("proc/sys/fs/suid_dumpable", "", "P 15E", HG_FILE_LINKS,
+           "!/proc/sys/fs/suid_dumpable: not a number");
+
     CHANGE("proc/sys/kernel/yama/ptrace_scope", "0\n", "P 11F", HG_PTRACE,
            "kernel.yama.ptrace_scope = 0");
     CHANGE("proc/sys/kernel/yama/ptrace_scope", "3\n", "P", HG_PTRACE, "");
@@ -444,7 +453,7 @@ static void test_whole_trees(void)
     fs_dir("void");
     TREE("void", "S", HG_RULES, "");
     options.live = true;
-    TREE("void", "S 1E 2E 8E 9E 10E 11E 13E 14E", HG_TCP_LISTEN,
+    TREE("void", "S 1E 2E 8E 9E 10E 11E 13E 14E 15E", HG_TCP_LISTEN,
          "!/proc/net/tcp: not found; is /proc mounted?");
     options.live = false;
 

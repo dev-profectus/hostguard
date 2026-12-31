@@ -40,6 +40,9 @@ const struct hg_rule hg_rules[HG_RULES] = {
                       "Set kernel.unprivileged_bpf_disabled and kernel.kexec_load_disabled to 1. "
                       "Neither can go back to 0 without a reboot, and kdump has to load its kernel "
                       "before."},
+    [HG_FILE_LINKS] = {"HG015", HG_HIGH, "Protected links and SUID core dumps",
+                       "Set fs.protected_hardlinks and fs.protected_symlinks to 1, and "
+                       "fs.suid_dumpable to 0. systemd-coredump sets the last one to 2."},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

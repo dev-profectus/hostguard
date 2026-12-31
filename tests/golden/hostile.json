@@ -5,7 +5,7 @@
   "root": "hostile",
   "score": 41,
   "complete": false,
-  "summary": {"pass": 1, "fail": 5, "ignored": 0, "skipped": 0, "error": 8},
+  "summary": {"pass": 1, "fail": 5, "ignored": 0, "skipped": 0, "error": 9},
   "rules": [
     {
       "id": "HG001",
@@ -223,6 +223,19 @@
         "/proc/sys/kernel/unprivileged_bpf_disabled: not a number"
       ],
       "errors_total": 2
+    },
+    {
+      "id": "HG015",
+      "severity": "high",
+      "status": "error",
+      "title": "Protected links and SUID core dumps",
+      "fix": "Set fs.protected_hardlinks and fs.protected_symlinks to 1, and fs.suid_dumpable to 0. systemd-coredump sets the last one to 2.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/proc/sys/fs/suid_dumpable: not a number"
+      ],
+      "errors_total": 1
     }
   ]
 }

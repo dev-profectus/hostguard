@@ -24,6 +24,7 @@ enum hg_rule_index {
     HG_WORLD_WRITABLE,
     HG_REDIRECTS,
     HG_BPF_KEXEC,
+    HG_FILE_LINKS,
     HG_RULES
 };
 

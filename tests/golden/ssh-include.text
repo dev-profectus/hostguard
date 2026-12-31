@@ -22,5 +22,6 @@ SKIPPED  HG011  medium    Restricted ptrace (Yama)
 PASS     HG012  high      World-writable critical paths
 SKIPPED  HG013  medium    ICMP redirects and source routing
 SKIPPED  HG014  medium    Unprivileged BPF and kexec disabled
+SKIPPED  HG015  high      Protected links and SUID core dumps
 
-Score: 52/100 | 2 passed, 3 failed, 0 ignored, 9 skipped, 0 with errors
+Score: 52/100 | 2 passed, 3 failed, 0 ignored, 10 skipped, 0 with errors
