@@ -5,7 +5,7 @@
   "root": "hardened",
   "score": 100,
   "complete": true,
-  "summary": {"pass": 17, "fail": 0, "ignored": 0, "skipped": 0, "error": 0},
+  "summary": {"pass": 18, "fail": 0, "ignored": 0, "skipped": 0, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -189,6 +189,17 @@
       "status": "pass",
       "title": "Sudo without a password and sudoers permissions",
       "fix": "Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the commands that need it. chown root:root and chmod go-w each path listed.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG018",
+      "severity": "critical",
+      "status": "pass",
+      "title": "Other accounts with UID 0",
+      "fix": "Give another UID to each account listed, or remove it.",
       "evidence": [],
       "evidence_total": 0,
       "errors": [],

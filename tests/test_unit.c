@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "netlisten.h"
+#include "passwd.h"
 #include "perms.h"
 #include "report.h"
 #include "rules.h"
@@ -322,6 +323,58 @@ static void test_permissions(void)
 
 /* --- Score and status --- */
 
+static void check_passwd(const char *text, size_t len, const char *expected, int line)
+{
+    struct hg_findings evidence = {0};
+    struct hg_findings errors = {0};
+    struct hg_buf got = {0};
+    char *list;
+
+    hg_passwd_parse("p", text, len, &evidence, &errors);
+    list = test_texts(&evidence);
+    hg_buf_str(&got, list);
+    free(list);
+    list = test_texts(&errors);
+    hg_buf_str(&got, errors.len > 0 ? "!" : "");
+    hg_buf_str(&got, list);
+    free(list);
+    test_text(got.data, expected, __FILE__, line);
+    hg_buf_free(&got);
+    hg_findings_free(&errors);
+    hg_findings_free(&evidence);
+}
+
+#define PASSWD(text, expected) check_passwd(text, sizeof(text) - 1, expected, __LINE__)
+#define MALFORMED "not in the format of passwd(5)"
+
+static void test_passwd(void)
+{
+    PASSWD("", "");
+    PASSWD("root:x:0:0:root:/root:/bin/bash\n", "");
+    PASSWD("# a:x:0:0\n\n \t\n #b:x:0:0\n", "");
+    PASSWD("root:x:0:0\na:x:0:0::/:/bin/sh\nb:x:1:0::/:/bin/sh\n", "p:2: a has UID 0");
+    PASSWD(" \t a:x:0:0", "p:1: a has UID 0");
+    PASSWD("a b:x:00:5::/:/bin/sh\r\n", "p:1: a b has UID 0");
+    PASSWD("root:x:0:0\nroot:x:0:0\nRoot:x:0:0\n", "p:2: root has UID 0 again|p:3: Root has UID 0");
+    PASSWD("root:x:5:0\nroot:x:0:0\n", "p:2: root has UID 0 again");
+    PASSWD("a:x:10:0\na:x:4294967295:4294967295\n", "");
+
+    PASSWD("a:x:4294967296:0\nb:x:99999999999999999999:0\nc:x:0:4294967296\n",
+           "!p:1: " MALFORMED "|p:2: " MALFORMED "|p:3: " MALFORMED);
+    PASSWD("a\na:x\na:x:0\na:x::0\na:x:0:\n:x:0:0\n",
+           "!p:1: " MALFORMED "|p:2: " MALFORMED "|p:3: " MALFORMED "|p:4: " MALFORMED
+           "|p:5: " MALFORMED "|p:6: " MALFORMED);
+    /* The C library reads all of these as 0. */
+    PASSWD("a:x:-0:0\na:x:+0:0\na:x: 0:0\n",
+           "!p:1: " MALFORMED "|p:2: " MALFORMED "|p:3: " MALFORMED);
+    PASSWD("a:x:1:1\nroot:x:0:0\n", "");
+    PASSWD("a:x:18446744073709551616:0\n", "!p:1: " MALFORMED);
+    PASSWD("a:x:0x0:0\na:x:0 :0\n", "!p:1: " MALFORMED "|p:2: " MALFORMED);
+    PASSWD("+\n-a::::::\n",
+           "!p:1: NIS entries are not supported|p:2: NIS entries are not supported");
+    PASSWD("a:x:0:0\0\n", "!p: contains NUL bytes");
+}
+
 static void test_score(void)
 {
     struct hg_report report = {.root = "/"};
@@ -531,6 +584,7 @@ void test_unit(void)
     test_sockets();
     test_ssh();
     test_permissions();
+    test_passwd();
     test_score();
     test_escaping();
 }

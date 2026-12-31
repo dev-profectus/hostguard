@@ -3,9 +3,9 @@
   "tool": "hostguard",
   "tool_version": "@VERSION@",
   "root": "hostile",
-  "score": 16,
+  "score": 0,
   "complete": false,
-  "summary": {"pass": 1, "fail": 6, "ignored": 0, "skipped": 0, "error": 10},
+  "summary": {"pass": 1, "fail": 7, "ignored": 0, "skipped": 0, "error": 10},
   "rules": [
     {
       "id": "HG001",
@@ -279,6 +279,22 @@
         "/etc/sudoers:3: syntax that is not supported"
       ],
       "errors_total": 5
+    },
+    {
+      "id": "HG018",
+      "severity": "critical",
+      "status": "fail",
+      "title": "Other accounts with UID 0",
+      "fix": "Give another UID to each account listed, or remove it.",
+      "evidence": [
+        "/etc/passwd:2: `|<img src=x>@admin [a](b)#1\u001b[2J has UID 0"
+      ],
+      "evidence_total": 1,
+      "errors": [
+        "/etc/passwd:3: NIS entries are not supported",
+        "/etc/passwd:4: not in the format of passwd(5)"
+      ],
+      "errors_total": 2
     }
   ]
 }

@@ -5,7 +5,7 @@
   "root": "weak",
   "score": 0,
   "complete": true,
-  "summary": {"pass": 0, "fail": 17, "ignored": 0, "skipped": 0, "error": 0},
+  "summary": {"pass": 0, "fail": 18, "ignored": 0, "skipped": 0, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -253,6 +253,19 @@
         "/etc/sudoers:2: NOPASSWD: ALL"
       ],
       "evidence_total": 3,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG018",
+      "severity": "critical",
+      "status": "fail",
+      "title": "Other accounts with UID 0",
+      "fix": "Give another UID to each account listed, or remove it.",
+      "evidence": [
+        "/etc/passwd:2: toor has UID 0"
+      ],
+      "evidence_total": 1,
       "errors": [],
       "errors_total": 0
     }

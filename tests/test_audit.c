@@ -503,6 +503,27 @@ static void test_sudoers_files(void)
     fs_remove("hardened/usr/etc");
 }
 
+#define PASSWD "etc/passwd"
+#define ROOT_LINE "root:x:0:0:root:/root:/bin/bash\n"
+
+static void test_accounts(void)
+{
+    CHANGE(PASSWD, NULL, "P 18S", HG_ACCOUNTS, "");
+    CHANGE(PASSWD, "", "P", HG_ACCOUNTS, "");
+    CHANGE(PASSWD, ROOT_LINE "a:x:0:0::/:/bin/sh\n", "P 18F", HG_ACCOUNTS,
+           "/etc/passwd:2: a has UID 0");
+    CHANGE(PASSWD, ROOT_LINE "a:x:0:0::/:/bin/sh\n+\n", "P 18F", HG_ACCOUNTS,
+           "/etc/passwd:2: a has UID 0!/etc/passwd:3: NIS entries are not supported");
+    CHANGE(PASSWD, ROOT_LINE "+@staff::::::\n", "P 18E", HG_ACCOUNTS,
+           "!/etc/passwd:2: NIS entries are not supported");
+    fs_mode("hardened/etc/passwd", 0);
+    if (geteuid() != 0) {
+        TREE("hardened", "P 18E", HG_ACCOUNTS, "!/etc/passwd: Permission denied");
+    }
+    fs_mode("hardened/etc/passwd", 0644);
+    PLACES("weak", HG_ACCOUNTS, "/etc/passwd:2");
+}
+
 static void test_permission_rules(void)
 {
     static const char STRANGE[] = "hardened/etc/a\x1b[2J\"\\\n\xff";
@@ -599,7 +620,7 @@ static void test_whole_trees(void)
     TREE("weak", "F", HG_RP_FILTER,
          "net.ipv4.conf.eth0.rp_filter = 0|net.ipv4.conf.wlan0.rp_filter = 0");
     TREE("weak", "F", HG_TCP_LISTEN, "tcp 0.0.0.0:22|tcp 0.0.0.0:8080|tcp [::]:22|tcp [::]:3000");
-    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F", HG_SSH_PASSWORDS,
+    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F", HG_SSH_PASSWORDS,
          "!/etc/ssh/self.conf: too many nested Include levels|"
          "/etc/ssh/self.conf:1: too many included files|"
          "/etc/ssh/sshd_config:2: Include of a path that is not supported|"
@@ -683,6 +704,7 @@ void test_audit(void)
     test_ssh_tries();
     test_sudoers_files();
     test_sudoers_size();
+    test_accounts();
     test_permission_rules();
     TREE("hardened", "P", HG_RULES, ""); /* every change was undone */
     CHECK(chdir("..") == 0);

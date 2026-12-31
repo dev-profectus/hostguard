@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "netlisten.h"
+#include "passwd.h"
 #include "perms.h"
 #include "report.h"
 #include "sshconf.h"
@@ -146,6 +147,7 @@ void test_mutations(void)
         "Cmnd_Alias A = /bin/a b\\, c, !B : B = ^/c$ ^d$, ALL\n"
         "%a, #1 b, !10.0.0.0/8 = (c : d) CWD=/e NOEXEC: \\\n NOPASSWD: sha224:61 A, ALL\n"
         "@include \"/f g\"\n#includedir h\\ i\n";
+    static const char PASSWD[] = "root:x:0:0:root:/root:/bin/sh\n# a\n a::0:0\n+b::::::\nc:*:1:1\n";
     static const char GROUP[] = "root:x:0:\nadm:x:4:a,b\nshadow:x:42:\n";
     size_t bad = 0;
 
@@ -185,6 +187,13 @@ void test_mutations(void)
         hg_sudo_parse(&sudo, "sudoers", text, len, 0);
         hg_sudo_finish(&sudo, &evidence);
         bad += misplaced(&errors, "sudoers") + misplaced(&evidence, "sudoers");
+        hg_findings_free(&errors);
+        hg_findings_free(&evidence);
+        free(text);
+
+        text = mutate(PASSWD, &len);
+        hg_passwd_parse("passwd", text, len, &evidence, &errors);
+        bad += misplaced(&errors, "passwd") + misplaced(&evidence, "passwd");
         hg_findings_free(&errors);
         hg_findings_free(&evidence);
         free(text);

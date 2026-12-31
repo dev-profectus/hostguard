@@ -151,15 +151,15 @@ static void test_exit_codes(void)
     RUN("--root=weak --format=json --fail-on=critical", 1, "{\n", "");
     RUN("--root weak --fail-on none", 0, TEXT "weak\n", "");
     /* Without the critical ones, and then without the high ones. */
-    RUN("--root weak --ignore HG003 --ignore HG007 --ignore HG017 --fail-on critical", 0,
-        TEXT "weak\n", "");
+    RUN("--root weak --ignore HG003 --ignore HG007 --ignore HG017 --ignore HG018 "
+        "--fail-on critical", 0, TEXT "weak\n", "");
     RUN(BY_OWNER "--root weak --ignore HG005 --ignore HG007", 1, TEXT "weak\n", "");
-    RUN(BY_OWNER "--root weak --ignore HG005 --ignore HG007 --ignore HG012 --ignore HG015", 0,
-        TEXT "weak\n", "");
+    RUN(BY_OWNER "--root weak --ignore HG005 --ignore HG007 --ignore HG012 --ignore HG015 "
+        "--ignore HG018", 0, TEXT "weak\n", "");
     /* An incomplete audit is never a success, and a finding weighs more. */
     RUN("--root hostile", 1, TEXT "hostile\n", "");
     RUN("--root hostile --fail-on none", 3, TEXT "hostile\n", "");
-    RUN(BY_OWNER "--root hostile --ignore HG005", 3, TEXT "hostile\n", "");
+    RUN(BY_OWNER "--root hostile --ignore HG005 --ignore HG018", 3, TEXT "hostile\n", "");
     RUN("--root void", 3, TEXT "void\n", "");
     /* Every port allowed but one, and then all of them. */
     copy_sockets();

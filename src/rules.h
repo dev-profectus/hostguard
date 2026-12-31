@@ -27,6 +27,7 @@ enum hg_rule_index {
     HG_FILE_LINKS,
     HG_SSH_FORWARDING,
     HG_SUDOERS,
+    HG_ACCOUNTS,
     HG_RULES
 };
 

@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "passwd.h"
 #include "sshconf.h"
 #include "sudoers.h"
 
@@ -490,6 +491,25 @@ static void audit_sudoers(const struct audit *audit)
     hg_settle(result, io != HG_IO_MISSING);
 }
 
+/* --- HG018 --- */
+
+static void audit_accounts(const struct audit *audit)
+{
+    const char *path = "/etc/passwd";
+    struct hg_result *result = &audit->results[HG_ACCOUNTS];
+    struct hg_buf text = {0};
+    struct hg_meta meta;
+    enum hg_io io = hg_root_read(audit->root, path, MAX_CONFIG, &text, &meta);
+
+    if (io == HG_IO_ERROR) {
+        add_error(result, path, audit->root->why);
+    } else if (io == HG_IO_OK) {
+        hg_passwd_parse(path, text.data, text.len, &result->evidence, &result->errors);
+    }
+    hg_buf_free(&text);
+    hg_settle(result, io != HG_IO_MISSING);
+}
+
 /* --- HG008 to HG011, HG013 to HG015 --- */
 
 static bool parse_number(const char *text, size_t len, long *value)
@@ -861,6 +881,7 @@ void hg_audit(struct hg_root *root, const struct hg_options *options, struct hg_
     audit_sysctls(&audit, HG_BPF_KEXEC);
     audit_sysctls(&audit, HG_FILE_LINKS);
     audit_sudoers(&audit);
+    audit_accounts(&audit);
     for (size_t i = 0; i < HG_RULES; i++) {
         if (options->ignored[i]) {
             hg_ignore(&report->results[i]);
