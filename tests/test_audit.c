@@ -189,6 +189,17 @@ static void test_kernel_rules(void)
     CHANGE("proc/sys/kernel/dmesg_restrict", "0\n", "P 10F", HG_KERNEL_LEAKS,
            "kernel.dmesg_restrict = 0");
 
+    CHANGE("proc/sys/kernel/unprivileged_bpf_disabled", "0\n", "P 14F", HG_BPF_KEXEC,
+           "kernel.unprivileged_bpf_disabled = 0");
+    CHANGE("proc/sys/kernel/unprivileged_bpf_disabled", "1\n", "P", HG_BPF_KEXEC, "");
+    CHANGE("proc/sys/kernel/unprivileged_bpf_disabled", NULL, "P", HG_BPF_KEXEC, "");
+    CHANGE("proc/sys/kernel/kexec_load_disabled", "0\n", "P 14F", HG_BPF_KEXEC,
+           "kernel.kexec_load_disabled = 0");
+    /* A kernel that was built without both. */
+    fs_remove("hardened/proc/sys/kernel/kexec_load_disabled");
+    CHANGE("proc/sys/kernel/unprivileged_bpf_disabled", NULL, "P", HG_BPF_KEXEC, "");
+    fs_file("hardened/proc/sys/kernel/kexec_load_disabled", "1\n");
+
     CHANGE("proc/sys/kernel/yama/ptrace_scope", "0\n", "P 11F", HG_PTRACE,
            "kernel.yama.ptrace_scope = 0");
     CHANGE("proc/sys/kernel/yama/ptrace_scope", "3\n", "P", HG_PTRACE, "");
@@ -433,7 +444,7 @@ static void test_whole_trees(void)
     fs_dir("void");
     TREE("void", "S", HG_RULES, "");
     options.live = true;
-    TREE("void", "S 1E 2E 8E 9E 10E 11E 13E", HG_TCP_LISTEN,
+    TREE("void", "S 1E 2E 8E 9E 10E 11E 13E 14E", HG_TCP_LISTEN,
          "!/proc/net/tcp: not found; is /proc mounted?");
     options.live = false;
 

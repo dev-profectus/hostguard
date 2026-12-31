@@ -60,5 +60,9 @@ FAIL     HG013  medium    ICMP redirects and source routing
            - net.ipv6.conf.eth0.accept_redirects = 1
            - net.ipv6.conf.eth0.accept_source_route = 1
            > Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and net.ipv6.conf.all, and in each interface listed: IPv6 does not look at net.ipv6.conf.all.accept_redirects.
+FAIL     HG014  medium    Unprivileged BPF and kexec disabled
+           - kernel.kexec_load_disabled = 0
+           - kernel.unprivileged_bpf_disabled = 0
+           > Set kernel.unprivileged_bpf_disabled and kernel.kexec_load_disabled to 1. Neither can go back to 0 without a reboot, and kdump has to load its kernel before.
 
-Score: 0/100 | 0 passed, 13 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 0/100 | 0 passed, 14 failed, 0 ignored, 0 skipped, 0 with errors

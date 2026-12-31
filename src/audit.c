@@ -324,7 +324,7 @@ static void audit_ssh(const struct audit *audit)
     hg_ssh_free(&ssh);
 }
 
-/* --- HG008 to HG011, HG013 --- */
+/* --- HG008 to HG011, HG013, HG014 --- */
 
 static bool parse_number(const char *text, size_t len, long *value)
 {
@@ -387,6 +387,8 @@ static const struct {
     {HG_FORWARDING, false, "/proc/sys/net/ipv6/conf/all/forwarding"},
     {HG_KERNEL_LEAKS, true, "/proc/sys/kernel/kptr_restrict"},
     {HG_KERNEL_LEAKS, true, "/proc/sys/kernel/dmesg_restrict"},
+    {HG_BPF_KEXEC, true, "/proc/sys/kernel/unprivileged_bpf_disabled"},
+    {HG_BPF_KEXEC, true, "/proc/sys/kernel/kexec_load_disabled"},
 };
 
 /* For the rules that judge each value on its own. */
@@ -409,6 +411,12 @@ static void audit_sysctls(const struct audit *audit, enum hg_rule_index rule)
         if (io == HG_IO_OK && (value == 0) == SYSCTLS[i].zero_is_bad) {
             add_value(result, SYSCTLS[i].path, value);
         }
+    }
+    if (rule == HG_BPF_KEXEC && !applies) {
+        struct hg_meta meta;
+
+        /* A kernel built without BPF and kexec has neither value, and is safe from both. */
+        applies = hg_root_stat(audit->root, "/proc/sys/kernel", &meta) == HG_IO_OK;
     }
     settle_proc(audit, result, applies, first);
 }
@@ -681,6 +689,7 @@ void hg_audit(struct hg_root *root, const struct hg_options *options, struct hg_
     audit_ptrace(&audit);
     audit_world_writable(&audit);
     audit_redirects(&audit);
+    audit_sysctls(&audit, HG_BPF_KEXEC);
     for (size_t i = 0; i < HG_RULES; i++) {
         if (options->ignored[i]) {
             hg_ignore(&report->results[i]);

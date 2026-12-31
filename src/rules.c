@@ -36,6 +36,10 @@ const struct hg_rule hg_rules[HG_RULES] = {
                       "Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and "
                       "net.ipv6.conf.all, and in each interface listed: IPv6 does not look at "
                       "net.ipv6.conf.all.accept_redirects."},
+    [HG_BPF_KEXEC] = {"HG014", HG_MEDIUM, "Unprivileged BPF and kexec disabled",
+                      "Set kernel.unprivileged_bpf_disabled and kernel.kexec_load_disabled to 1. "
+                      "Neither can go back to 0 without a reboot, and kdump has to load its kernel "
+                      "before."},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};
