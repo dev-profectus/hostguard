@@ -324,7 +324,7 @@ static void audit_ssh(const struct audit *audit)
     hg_ssh_free(&ssh);
 }
 
-/* --- HG008 to HG011 --- */
+/* --- HG008 to HG011, HG013 --- */
 
 static bool parse_number(const char *text, size_t len, long *value)
 {
@@ -413,6 +413,12 @@ static void audit_sysctls(const struct audit *audit, enum hg_rule_index rule)
     settle_proc(audit, result, applies, first);
 }
 
+/* The other two entries of a conf directory are values for the rest, and "lo" gets no traffic. */
+static bool is_interface(const char *name)
+{
+    return strcmp(name, "all") != 0 && strcmp(name, "default") != 0 && strcmp(name, "lo") != 0;
+}
+
 static void audit_rp_filter(const struct audit *audit)
 {
     const char *dir = "/proc/sys/net/ipv4/conf";
@@ -439,7 +445,7 @@ static void audit_rp_filter(const struct audit *audit)
         struct hg_buf path = {0};
         long value = 0;
 
-        if (strcmp(name, "all") == 0 || strcmp(name, "default") == 0 || strcmp(name, "lo") == 0) {
+        if (!is_interface(name)) {
             continue;
         }
         hg_buf_str(&path, dir);
@@ -454,6 +460,90 @@ static void audit_rp_filter(const struct audit *audit)
     }
     hg_list_free(&names);
     settle_proc(audit, result, io != HG_IO_MISSING, dir);
+}
+
+/* The settings of the interfaces for one version of IP. */
+struct conf {
+    const struct audit *audit;
+    struct hg_result *result;
+    const char *dir;
+};
+
+static char *conf_path(const struct conf *conf, const char *name, const char *key)
+{
+    struct hg_buf path = {0};
+
+    hg_buf_str(&path, conf->dir);
+    hg_buf_str(&path, "/");
+    hg_buf_str(&path, name);
+    hg_buf_str(&path, "/");
+    hg_buf_str(&path, key);
+    return path.data;
+}
+
+/* What does not exist is 0, as an interface can go away while this runs. False on an error. */
+static bool read_conf(const struct conf *conf, const char *name, const char *key, long *value)
+{
+    char *path = conf_path(conf, name, key);
+    enum hg_io io = read_sysctl(conf->audit, conf->result, path, value);
+
+    free(path);
+    if (io != HG_IO_OK) {
+        *value = 0;
+    }
+    return io != HG_IO_ERROR;
+}
+
+static void add_conf(const struct conf *conf, const char *name, const char *key, long value)
+{
+    if (value != 0) {
+        char *path = conf_path(conf, name, key);
+
+        add_value(conf->result, path, value);
+        free(path);
+    }
+}
+
+/* IN_DEV_RX_REDIRECTS() and IN_DEV_SOURCE_ROUTE() of the kernel. */
+static void judge_ipv4(const struct conf *conf, const char *name)
+{
+    long all = 0;
+    long own = 0;
+    long router = 0;
+
+    read_conf(conf, "all", "accept_redirects", &all);
+    read_conf(conf, name, "accept_redirects", &own);
+    /* One of the two values is enough, but a router needs both. */
+    if ((all != 0 && own != 0) ||
+        ((all != 0 || own != 0) && read_conf(conf, name, "forwarding", &router) && router == 0)) {
+        add_conf(conf, "all", "accept_redirects", all);
+        add_conf(conf, name, "accept_redirects", own);
+    }
+    read_conf(conf, "all", "accept_source_route", &all);
+    read_conf(conf, name, "accept_source_route", &own);
+    if (all != 0 && own != 0) {
+        add_conf(conf, "all", "accept_source_route", all);
+        add_conf(conf, name, "accept_source_route", own);
+    }
+}
+
+static void audit_redirects(const struct audit *audit)
+{
+    struct hg_result *result = &audit->results[HG_REDIRECTS];
+    const struct conf conf = {audit, result, "/proc/sys/net/ipv4/conf"};
+    struct hg_list names = {0};
+    enum hg_io io = hg_root_names(audit->root, conf.dir, MAX_NAMES, &names);
+
+    if (io == HG_IO_ERROR) {
+        add_error(result, conf.dir, audit->root->why);
+    }
+    for (size_t i = 0; i < names.len; i++) {
+        if (is_interface(names.items[i])) {
+            judge_ipv4(&conf, names.items[i]);
+        }
+    }
+    hg_list_free(&names);
+    settle_proc(audit, result, io != HG_IO_MISSING, conf.dir);
 }
 
 static void audit_ptrace(const struct audit *audit)
@@ -554,6 +644,7 @@ void hg_audit(struct hg_root *root, const struct hg_options *options, struct hg_
     audit_sysctls(&audit, HG_KERNEL_LEAKS);
     audit_ptrace(&audit);
     audit_world_writable(&audit);
+    audit_redirects(&audit);
     for (size_t i = 0; i < HG_RULES; i++) {
         if (options->ignored[i]) {
             hg_ignore(&report->results[i]);

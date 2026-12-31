@@ -56,6 +56,11 @@ ERROR    HG010  low       Kernel addresses and log hidden from users
 ERROR    HG011  medium    Restricted ptrace (Yama)
            ! /proc/sys/kernel/yama/ptrace_scope: not a number
 PASS     HG012  high      World-writable critical paths
+FAIL     HG013  medium    ICMP redirects and source routing
+           - net.ipv4.conf.eth0.accept_redirects = 1
+           ! /proc/sys/net/ipv4/conf/all/accept_redirects: not a number
+           ! /proc/sys/net/ipv4/conf/all/accept_source_route: not a number
+           > Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and in each interface listed.
 
-Score: 49/100 | 1 passed, 4 failed, 0 ignored, 0 skipped, 7 with errors
+Score: 41/100 | 1 passed, 5 failed, 0 ignored, 0 skipped, 7 with errors
 Incomplete: something could not be read, so the score is not final. Was it run as root?

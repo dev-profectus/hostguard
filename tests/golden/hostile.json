@@ -3,9 +3,9 @@
   "tool": "hostguard",
   "tool_version": "@VERSION@",
   "root": "hostile",
-  "score": 49,
+  "score": 41,
   "complete": false,
-  "summary": {"pass": 1, "fail": 4, "ignored": 0, "skipped": 0, "error": 7},
+  "summary": {"pass": 1, "fail": 5, "ignored": 0, "skipped": 0, "error": 7},
   "rules": [
     {
       "id": "HG001",
@@ -192,6 +192,22 @@
       "evidence_total": 0,
       "errors": [],
       "errors_total": 0
+    },
+    {
+      "id": "HG013",
+      "severity": "medium",
+      "status": "fail",
+      "title": "ICMP redirects and source routing",
+      "fix": "Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and in each interface listed.",
+      "evidence": [
+        "net.ipv4.conf.eth0.accept_redirects = 1"
+      ],
+      "evidence_total": 1,
+      "errors": [
+        "/proc/sys/net/ipv4/conf/all/accept_redirects: not a number",
+        "/proc/sys/net/ipv4/conf/all/accept_source_route: not a number"
+      ],
+      "errors_total": 2
     }
   ]
 }

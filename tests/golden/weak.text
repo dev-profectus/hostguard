@@ -52,5 +52,10 @@ FAIL     HG012  high      World-writable critical paths
            - /etc/ssh/sshd_config (mode 0666)
            - /usr/bin/tool (mode 0777)
            > chmod o-w each path listed.
+FAIL     HG013  medium    ICMP redirects and source routing
+           - net.ipv4.conf.all.accept_source_route = 1
+           - net.ipv4.conf.eth0.accept_redirects = 1
+           - net.ipv4.conf.wlan0.accept_source_route = 1
+           > Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and in each interface listed.
 
-Score: 0/100 | 0 passed, 12 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 0/100 | 0 passed, 13 failed, 0 ignored, 0 skipped, 0 with errors

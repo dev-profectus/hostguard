@@ -196,6 +196,39 @@ static void test_kernel_rules(void)
            "the Yama security module is not enabled");
 }
 
+#define IPV4 "proc/sys/net/ipv4/conf/"
+#define OWN_REDIRECTS "net.ipv4.conf.eth0.accept_redirects = 1"
+#define ALL_REDIRECTS "net.ipv4.conf.all.accept_redirects = 1"
+
+static void test_redirects(void)
+{
+    /* One of the two values is enough, unless the interface forwards packets. */
+    CHANGE(IPV4 "eth0/accept_redirects", "1\n", "P 13F", HG_REDIRECTS, OWN_REDIRECTS);
+    CHANGE(IPV4 "all/accept_redirects", "1\n", "P 13F", HG_REDIRECTS, ALL_REDIRECTS);
+    fs_file("hardened/" IPV4 "eth0/forwarding", "1\n");
+    CHANGE(IPV4 "eth0/accept_redirects", "1\n", "P", HG_REDIRECTS, "");
+    CHANGE(IPV4 "all/accept_redirects", "1\n", "P", HG_REDIRECTS, "");
+    fs_file("hardened/" IPV4 "eth0/accept_redirects", "1\n");
+    CHANGE(IPV4 "all/accept_redirects", "1\n", "P 13F", HG_REDIRECTS,
+           ALL_REDIRECTS "|" OWN_REDIRECTS);
+    /* Without that value there is no finding, and no pass. */
+    CHANGE(IPV4 "eth0/forwarding", "x\n", "P 13E", HG_REDIRECTS,
+           "!/proc/sys/net/ipv4/conf/eth0/forwarding: not a number");
+    fs_file("hardened/" IPV4 "eth0/forwarding", "0\n");
+    CHANGE(IPV4 "all/accept_redirects", "x\n", "P 13F", HG_REDIRECTS,
+           OWN_REDIRECTS "!/proc/sys/net/ipv4/conf/all/accept_redirects: not a number");
+    fs_file("hardened/" IPV4 "eth0/accept_redirects", "0\n");
+    CHANGE(IPV4 "eth0/accept_redirects", NULL, "P", HG_REDIRECTS, ""); /* it went away */
+
+    /* Source routing always needs both. */
+    CHANGE(IPV4 "all/accept_source_route", "1\n", "P 13F", HG_REDIRECTS,
+           "net.ipv4.conf.all.accept_source_route = 1|"
+           "net.ipv4.conf.eth0.accept_source_route = 1");
+    fs_file("hardened/" IPV4 "eth0/accept_source_route", "0\n");
+    CHANGE(IPV4 "all/accept_source_route", "1\n", "P", HG_REDIRECTS, "");
+    fs_file("hardened/" IPV4 "eth0/accept_source_route", "1\n");
+}
+
 #define SSHD "etc/ssh/sshd_config"
 /* In a file of its own, so that a new rule does not move the lines that the tests expect. */
 #define SAFE "Include safe.conf\n"
@@ -358,7 +391,7 @@ static void test_whole_trees(void)
     TREE("weak", "F", HG_RP_FILTER,
          "net.ipv4.conf.eth0.rp_filter = 0|net.ipv4.conf.wlan0.rp_filter = 0");
     TREE("weak", "F", HG_TCP_LISTEN, "tcp 0.0.0.0:22|tcp 0.0.0.0:8080|tcp [::]:22|tcp [::]:3000");
-    TREE("hostile", "E 1F 2F 3F 5F 12P", HG_SSH_PASSWORDS,
+    TREE("hostile", "E 1F 2F 3F 5F 12P 13F", HG_SSH_PASSWORDS,
          "!/etc/ssh/self.conf: too many nested Include levels|"
          "/etc/ssh/self.conf:1: too many included files|"
          "/etc/ssh/sshd_config:2: Include of a path that is not supported|"
@@ -371,7 +404,7 @@ static void test_whole_trees(void)
     fs_dir("void");
     TREE("void", "S", HG_RULES, "");
     options.live = true;
-    TREE("void", "S 1E 2E 8E 9E 10E 11E", HG_TCP_LISTEN,
+    TREE("void", "S 1E 2E 8E 9E 10E 11E 13E", HG_TCP_LISTEN,
          "!/proc/net/tcp: not found; is /proc mounted?");
     options.live = false;
 
@@ -390,6 +423,10 @@ static void test_places_of_findings(void)
            "/proc/sys/net/ipv4/ip_forward|/proc/sys/net/ipv6/conf/all/forwarding");
     PLACES("weak", HG_RP_FILTER,
            "/proc/sys/net/ipv4/conf/eth0/rp_filter|/proc/sys/net/ipv4/conf/wlan0/rp_filter");
+    PLACES("weak", HG_REDIRECTS,
+           "/proc/sys/net/ipv4/conf/all/accept_source_route|"
+           "/proc/sys/net/ipv4/conf/eth0/accept_redirects|"
+           "/proc/sys/net/ipv4/conf/wlan0/accept_source_route");
     PLACES("weak", HG_PTRACE, "/proc/sys/kernel/yama/ptrace_scope");
     PLACES("weak", HG_WORLD_WRITABLE,
            "/etc/cron.d|/etc/cron.d/job|/etc/shadow|/etc/ssh/sshd_config|/usr/bin/tool");
@@ -426,6 +463,7 @@ void test_audit(void)
     test_places_of_findings();
     test_network_rules();
     test_kernel_rules();
+    test_redirects();
     test_ssh_rules();
     test_permission_rules();
     TREE("hardened", "P", HG_RULES, ""); /* every change was undone */

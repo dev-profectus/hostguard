@@ -20,5 +20,6 @@ SKIPPED  HG009  medium    Source address validation (rp_filter)
 SKIPPED  HG010  low       Kernel addresses and log hidden from users
 SKIPPED  HG011  medium    Restricted ptrace (Yama)
 PASS     HG012  high      World-writable critical paths
+SKIPPED  HG013  medium    ICMP redirects and source routing
 
-Score: 52/100 | 2 passed, 3 failed, 0 ignored, 7 skipped, 0 with errors
+Score: 52/100 | 2 passed, 3 failed, 0 ignored, 8 skipped, 0 with errors

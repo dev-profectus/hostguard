@@ -32,6 +32,9 @@ const struct hg_rule hg_rules[HG_RULES] = {
                    "Enable the Yama security module and set kernel.yama.ptrace_scope to 1."},
     [HG_WORLD_WRITABLE] = {"HG012", HG_HIGH, "World-writable critical paths",
                            "chmod o-w each path listed."},
+    [HG_REDIRECTS] = {"HG013", HG_MEDIUM, "ICMP redirects and source routing",
+                      "Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and "
+                      "in each interface listed."},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

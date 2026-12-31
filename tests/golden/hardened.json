@@ -5,7 +5,7 @@
   "root": "hardened",
   "score": 100,
   "complete": true,
-  "summary": {"pass": 12, "fail": 0, "ignored": 0, "skipped": 0, "error": 0},
+  "summary": {"pass": 13, "fail": 0, "ignored": 0, "skipped": 0, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -134,6 +134,17 @@
       "status": "pass",
       "title": "World-writable critical paths",
       "fix": "chmod o-w each path listed.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG013",
+      "severity": "medium",
+      "status": "pass",
+      "title": "ICMP redirects and source routing",
+      "fix": "Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and in each interface listed.",
       "evidence": [],
       "evidence_total": 0,
       "errors": [],

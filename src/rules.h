@@ -22,6 +22,7 @@ enum hg_rule_index {
     HG_KERNEL_LEAKS,
     HG_PTRACE,
     HG_WORLD_WRITABLE,
+    HG_REDIRECTS,
     HG_RULES
 };
 
