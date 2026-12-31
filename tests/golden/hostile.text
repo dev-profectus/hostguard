@@ -88,11 +88,11 @@ FAIL     HG017  critical  Sudo without a password and sudoers permissions
            ! /etc/sudoers:2: an include with the host name is not supported
            ! /etc/sudoers:3: syntax that is not supported
            > Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the commands that need it. chown root:root and chmod go-w each path listed.
-FAIL     HG018  critical  Other accounts with UID 0
+FAIL     HG018  critical  Other accounts with UID 0 and passwords in /etc/passwd
            - /etc/passwd:2: `|<img src=x>@admin [a](b)#1\x1b[2J has UID 0
            ! /etc/passwd:3: NIS entries are not supported
            ! /etc/passwd:4: not in the format of passwd(5)
-           > Give another UID to each account listed, or remove it.
+           > Give another UID to each account with UID 0, or remove it. Move the passwords to /etc/shadow with pwconv, and lock the accounts without one.
 
 Score: 0/100 | 1 passed, 7 failed, 0 ignored, 0 skipped, 10 with errors
 Incomplete: something could not be read, so the score is not final. Was it run as root?

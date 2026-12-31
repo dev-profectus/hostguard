@@ -284,8 +284,8 @@
       "id": "HG018",
       "severity": "critical",
       "status": "fail",
-      "title": "Other accounts with UID 0",
-      "fix": "Give another UID to each account listed, or remove it.",
+      "title": "Other accounts with UID 0 and passwords in /etc/passwd",
+      "fix": "Give another UID to each account with UID 0, or remove it. Move the passwords to /etc/shadow with pwconv, and lock the accounts without one.",
       "evidence": [
         "/etc/passwd:2: `|<img src=x>@admin [a](b)#1\u001b[2J has UID 0"
       ],

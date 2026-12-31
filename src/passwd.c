@@ -68,6 +68,7 @@ void hg_passwd_parse(const char *file, const char *text, size_t len, struct hg_f
     while (rest.len > 0) {
         struct field line = cut(&rest, '\n');
         struct field name;
+        struct field password;
         uint32_t uid;
         uint32_t gid;
 
@@ -85,7 +86,7 @@ void hg_passwd_parse(const char *file, const char *text, size_t len, struct hg_f
         }
         /* name:password:uid:gid, and more that does not matter here */
         name = cut(&line, ':');
-        cut(&line, ':');
+        password = cut(&line, ':');
         if (!read_id(cut(&line, ':'), &uid) || !read_id(cut(&line, ':'), &gid) || name.len == 0) {
             hg_config_error(errors, at, "not in the format of passwd(5)");
             continue;
@@ -95,5 +96,10 @@ void hg_passwd_parse(const char *file, const char *text, size_t len, struct hg_f
                                                                          : " has UID 0");
         }
         root = root || is_text(name, "root");
+        if (password.len == 0) {
+            add_account(evidence, at, name, " has no password");
+        } else if (!is_text(password, "x")) {
+            add_account(evidence, at, name, " has a password field that is not x");
+        }
     }
 }

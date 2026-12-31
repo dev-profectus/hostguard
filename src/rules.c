@@ -49,8 +49,9 @@ const struct hg_rule hg_rules[HG_RULES] = {
     [HG_SUDOERS] = {"HG017", HG_CRITICAL, "Sudo without a password and sudoers permissions",
                     "Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the "
                     "commands that need it. chown root:root and chmod go-w each path listed."},
-    [HG_ACCOUNTS] = {"HG018", HG_CRITICAL, "Other accounts with UID 0",
-                     "Give another UID to each account listed, or remove it."},
+    [HG_ACCOUNTS] = {"HG018", HG_CRITICAL, "Other accounts with UID 0 and passwords in /etc/passwd",
+                     "Give another UID to each account with UID 0, or remove it. Move the "
+                     "passwords to /etc/shadow with pwconv, and lock the accounts without one."},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

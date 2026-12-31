@@ -514,6 +514,8 @@ static void test_accounts(void)
            "/etc/passwd:2: a has UID 0");
     CHANGE(PASSWD, ROOT_LINE "a:x:0:0::/:/bin/sh\n+\n", "P 18F", HG_ACCOUNTS,
            "/etc/passwd:2: a has UID 0!/etc/passwd:3: NIS entries are not supported");
+    CHANGE(PASSWD, "root::0:0::/root:/bin/sh\n", "P 18F", HG_ACCOUNTS,
+           "/etc/passwd:1: root has no password");
     CHANGE(PASSWD, ROOT_LINE "+@staff::::::\n", "P 18E", HG_ACCOUNTS,
            "!/etc/passwd:2: NIS entries are not supported");
     fs_mode("hardened/etc/passwd", 0);
@@ -521,7 +523,7 @@ static void test_accounts(void)
         TREE("hardened", "P 18E", HG_ACCOUNTS, "!/etc/passwd: Permission denied");
     }
     fs_mode("hardened/etc/passwd", 0644);
-    PLACES("weak", HG_ACCOUNTS, "/etc/passwd:2");
+    PLACES("weak", HG_ACCOUNTS, "/etc/passwd:2|/etc/passwd:3|/etc/passwd:4");
 }
 
 static void test_permission_rules(void)

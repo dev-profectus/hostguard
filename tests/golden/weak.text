@@ -79,8 +79,10 @@ FAIL     HG017  critical  Sudo without a password and sudoers permissions
            - /etc/sudoers:1: Defaults !authenticate
            - /etc/sudoers:2: NOPASSWD: ALL
            > Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the commands that need it. chown root:root and chmod go-w each path listed.
-FAIL     HG018  critical  Other accounts with UID 0
+FAIL     HG018  critical  Other accounts with UID 0 and passwords in /etc/passwd
            - /etc/passwd:2: toor has UID 0
-           > Give another UID to each account listed, or remove it.
+           - /etc/passwd:3: guest has no password
+           - /etc/passwd:4: old has a password field that is not x
+           > Give another UID to each account with UID 0, or remove it. Move the passwords to /etc/shadow with pwconv, and lock the accounts without one.
 
 Score: 0/100 | 0 passed, 18 failed, 0 ignored, 0 skipped, 0 with errors

@@ -346,6 +346,7 @@ static void check_passwd(const char *text, size_t len, const char *expected, int
 
 #define PASSWD(text, expected) check_passwd(text, sizeof(text) - 1, expected, __LINE__)
 #define MALFORMED "not in the format of passwd(5)"
+#define NOT_X " has a password field that is not x"
 
 static void test_passwd(void)
 {
@@ -358,6 +359,13 @@ static void test_passwd(void)
     PASSWD("root:x:0:0\nroot:x:0:0\nRoot:x:0:0\n", "p:2: root has UID 0 again|p:3: Root has UID 0");
     PASSWD("root:x:5:0\nroot:x:0:0\n", "p:2: root has UID 0 again");
     PASSWD("a:x:10:0\na:x:4294967295:4294967295\n", "");
+
+    /* The field is never shown, and `x` is the only one that points to /etc/shadow. */
+    PASSWD("a::1:1\nb:secret:1:1\nc:*:1:1\nd:!:1:1\ne:!!:1:1\nf:X:1:1\ng:xx:1:1\n",
+           "p:1: a has no password|p:2: b" NOT_X "|p:3: c" NOT_X "|p:4: d" NOT_X "|p:5: e" NOT_X
+           "|p:6: f" NOT_X "|p:7: g" NOT_X);
+    PASSWD("a::0:0\n", "p:1: a has UID 0|p:1: a has no password");
+    PASSWD("root:secret:0:0\n", "p:1: root" NOT_X);
 
     PASSWD("a:x:4294967296:0\nb:x:99999999999999999999:0\nc:x:0:4294967296\n",
            "!p:1: " MALFORMED "|p:2: " MALFORMED "|p:3: " MALFORMED);
