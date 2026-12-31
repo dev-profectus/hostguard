@@ -365,38 +365,52 @@ static enum hg_io read_sysctl(const struct audit *audit, struct hg_result *resul
     return io;
 }
 
-static void add_value(struct hg_result *result, const char *path, const char *name, long value)
+/* As in sysctl.conf: the path without /proc/sys/ and with dots. */
+static void add_value(struct hg_result *result, const char *path, long value)
 {
     struct hg_buf text = {0};
 
-    hg_buf_str(&text, name);
+    for (const char *c = path + strlen("/proc/sys/"); *c != '\0'; c++) {
+        hg_buf_add(&text, *c == '/' ? "." : c, 1);
+    }
     hg_buf_str(&text, value < 0 ? " = -" : " = ");
     hg_buf_uint(&text, (uint64_t)(value < 0 ? -value : value));
     hg_find(&result->evidence, (struct hg_place){path, 0}, &text);
 }
 
-struct sysctl {
+static const struct {
+    enum hg_rule_index rule;
+    bool zero_is_bad; /* or else, any other value is */
     const char *path;
-    const char *name;
+} SYSCTLS[] = {
+    {HG_FORWARDING, false, "/proc/sys/net/ipv4/ip_forward"},
+    {HG_FORWARDING, false, "/proc/sys/net/ipv6/conf/all/forwarding"},
+    {HG_KERNEL_LEAKS, true, "/proc/sys/kernel/kptr_restrict"},
+    {HG_KERNEL_LEAKS, true, "/proc/sys/kernel/dmesg_restrict"},
 };
 
-/* Fails for each value that is zero, or for each one that is not. */
-static void audit_pair(const struct audit *audit, enum hg_rule_index rule,
-                       const struct sysctl pair[2], bool zero_is_bad)
+/* For the rules that judge each value on its own. */
+static void audit_sysctls(const struct audit *audit, enum hg_rule_index rule)
 {
     struct hg_result *result = &audit->results[rule];
+    const char *first = NULL;
     bool applies = false;
 
-    for (size_t i = 0; i < 2; i++) {
+    for (size_t i = 0; i < sizeof(SYSCTLS) / sizeof(SYSCTLS[0]); i++) {
         long value = 0;
-        enum hg_io io = read_sysctl(audit, result, pair[i].path, &value);
+        enum hg_io io;
 
+        if (SYSCTLS[i].rule != rule) {
+            continue;
+        }
+        first = first == NULL ? SYSCTLS[i].path : first;
+        io = read_sysctl(audit, result, SYSCTLS[i].path, &value);
         applies = applies || io != HG_IO_MISSING;
-        if (io == HG_IO_OK && (value == 0) == zero_is_bad) {
-            add_value(result, pair[i].path, pair[i].name, value);
+        if (io == HG_IO_OK && (value == 0) == SYSCTLS[i].zero_is_bad) {
+            add_value(result, SYSCTLS[i].path, value);
         }
     }
-    settle_proc(audit, result, applies, pair[0].path);
+    settle_proc(audit, result, applies, first);
 }
 
 static void audit_rp_filter(const struct audit *audit)
@@ -434,7 +448,7 @@ static void audit_rp_filter(const struct audit *audit)
         hg_buf_str(&path, "/rp_filter");
         /* An interface can go away while this runs. */
         if (read_sysctl(audit, result, path.data, &value) == HG_IO_OK && value == 0) {
-            add_text(result, path.data, "net.ipv4.conf.", name, ".rp_filter = 0");
+            add_value(result, path.data, value);
         }
         hg_buf_free(&path);
     }
@@ -453,7 +467,7 @@ static void audit_ptrace(const struct audit *audit)
     enum hg_io io = read_sysctl(audit, result, path, &value);
 
     if (io == HG_IO_OK && value == 0) {
-        add_value(result, path, "kernel.yama.ptrace_scope", value);
+        add_value(result, path, value);
     } else if (io == HG_IO_MISSING) {
         io = hg_root_stat(audit->root, kernel, &meta);
         applies = io != HG_IO_MISSING;
@@ -529,23 +543,15 @@ static void audit_world_writable(const struct audit *audit)
 
 void hg_audit(struct hg_root *root, const struct hg_options *options, struct hg_report *report)
 {
-    static const struct sysctl FORWARDING[2] = {
-        {"/proc/sys/net/ipv4/ip_forward", "net.ipv4.ip_forward"},
-        {"/proc/sys/net/ipv6/conf/all/forwarding", "net.ipv6.conf.all.forwarding"},
-    };
-    static const struct sysctl LEAKS[2] = {
-        {"/proc/sys/kernel/kptr_restrict", "kernel.kptr_restrict"},
-        {"/proc/sys/kernel/dmesg_restrict", "kernel.dmesg_restrict"},
-    };
     struct audit audit = {.root = root, .options = options, .results = report->results};
 
     audit_sockets(&audit, HG_TCP);
     audit_sockets(&audit, HG_UDP);
     audit_shadow(&audit);
     audit_ssh(&audit);
-    audit_pair(&audit, HG_FORWARDING, FORWARDING, false);
+    audit_sysctls(&audit, HG_FORWARDING);
     audit_rp_filter(&audit);
-    audit_pair(&audit, HG_KERNEL_LEAKS, LEAKS, true);
+    audit_sysctls(&audit, HG_KERNEL_LEAKS);
     audit_ptrace(&audit);
     audit_world_writable(&audit);
     for (size_t i = 0; i < HG_RULES; i++) {
