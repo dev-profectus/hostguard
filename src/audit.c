@@ -527,23 +527,59 @@ static void judge_ipv4(const struct conf *conf, const char *name)
     }
 }
 
-static void audit_redirects(const struct audit *audit)
+/* rt6_do_redirect() and ipv6_rthdr_rcv() of the kernel. */
+static void judge_ipv6(const struct conf *conf, const char *name)
 {
-    struct hg_result *result = &audit->results[HG_REDIRECTS];
-    const struct conf conf = {audit, result, "/proc/sys/net/ipv4/conf"};
+    long off = 0;
+    long all = 0;
+    long own = 0;
+    long router = 0;
+
+    if (!read_conf(conf, name, "disable_ipv6", &off) || off != 0) {
+        return;
+    }
+    /* "all" does not count, and a router never accepts them. */
+    read_conf(conf, name, "accept_redirects", &own);
+    if (own != 0 && read_conf(conf, name, "forwarding", &router) && router == 0) {
+        add_conf(conf, name, "accept_redirects", own);
+    }
+    /* The lower of the two counts, and 0 only lets in the headers of Mobile IPv6. */
+    read_conf(conf, "all", "accept_source_route", &all);
+    read_conf(conf, name, "accept_source_route", &own);
+    if (all > 0 && own > 0) {
+        add_conf(conf, "all", "accept_source_route", all);
+        add_conf(conf, name, "accept_source_route", own);
+    }
+}
+
+/* False if the kernel does not have that version of IP. */
+static bool each_interface(const struct conf *conf,
+                           void (*judge)(const struct conf *conf, const char *name))
+{
     struct hg_list names = {0};
-    enum hg_io io = hg_root_names(audit->root, conf.dir, MAX_NAMES, &names);
+    enum hg_io io = hg_root_names(conf->audit->root, conf->dir, MAX_NAMES, &names);
 
     if (io == HG_IO_ERROR) {
-        add_error(result, conf.dir, audit->root->why);
+        add_error(conf->result, conf->dir, conf->audit->root->why);
     }
     for (size_t i = 0; i < names.len; i++) {
         if (is_interface(names.items[i])) {
-            judge_ipv4(&conf, names.items[i]);
+            judge(conf, names.items[i]);
         }
     }
     hg_list_free(&names);
-    settle_proc(audit, result, io != HG_IO_MISSING, conf.dir);
+    return io != HG_IO_MISSING;
+}
+
+static void audit_redirects(const struct audit *audit)
+{
+    struct hg_result *result = &audit->results[HG_REDIRECTS];
+    const struct conf ipv4 = {audit, result, "/proc/sys/net/ipv4/conf"};
+    const struct conf ipv6 = {audit, result, "/proc/sys/net/ipv6/conf"};
+    bool has_ipv4 = each_interface(&ipv4, judge_ipv4);
+    bool has_ipv6 = each_interface(&ipv6, judge_ipv6);
+
+    settle_proc(audit, result, has_ipv4 || has_ipv6, ipv4.dir);
 }
 
 static void audit_ptrace(const struct audit *audit)

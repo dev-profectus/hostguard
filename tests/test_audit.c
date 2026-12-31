@@ -197,8 +197,10 @@ static void test_kernel_rules(void)
 }
 
 #define IPV4 "proc/sys/net/ipv4/conf/"
+#define IPV6 "proc/sys/net/ipv6/conf/"
 #define OWN_REDIRECTS "net.ipv4.conf.eth0.accept_redirects = 1"
 #define ALL_REDIRECTS "net.ipv4.conf.all.accept_redirects = 1"
+#define IPV6_REDIRECTS "net.ipv6.conf.eth0.accept_redirects = 1"
 
 static void test_redirects(void)
 {
@@ -227,6 +229,33 @@ static void test_redirects(void)
     fs_file("hardened/" IPV4 "eth0/accept_source_route", "0\n");
     CHANGE(IPV4 "all/accept_source_route", "1\n", "P", HG_REDIRECTS, "");
     fs_file("hardened/" IPV4 "eth0/accept_source_route", "1\n");
+
+    /* In IPv6 the redirects of each interface are its own, and a router ignores them. */
+    CHANGE(IPV6 "all/accept_redirects", "0\n", "P", HG_REDIRECTS, "");
+    CHANGE(IPV6 "eth0/accept_redirects", "1\n", "P 13F", HG_REDIRECTS, IPV6_REDIRECTS);
+    fs_file("hardened/" IPV6 "eth0/accept_redirects", "1\n");
+    CHANGE(IPV6 "all/accept_redirects", "0\n", "P 13F", HG_REDIRECTS, IPV6_REDIRECTS);
+    CHANGE(IPV6 "eth0/forwarding", "1\n", "P", HG_REDIRECTS, "");
+    CHANGE(IPV6 "eth0/forwarding", "x\n", "P 13E", HG_REDIRECTS,
+           "!/proc/sys/net/ipv6/conf/eth0/forwarding: not a number");
+    CHANGE(IPV6 "eth0/disable_ipv6", "1\n", "P", HG_REDIRECTS, "");
+    CHANGE(IPV6 "eth0/disable_ipv6", NULL, "P 13F", HG_REDIRECTS, IPV6_REDIRECTS);
+    CHANGE(IPV6 "eth0/disable_ipv6", "x\n", "P 13E", HG_REDIRECTS,
+           "!/proc/sys/net/ipv6/conf/eth0/disable_ipv6: not a number");
+    fs_file("hardened/" IPV6 "eth0/accept_redirects", "0\n");
+
+    CHANGE(IPV6 "all/accept_source_route", "1\n", "P", HG_REDIRECTS, "");
+    fs_file("hardened/" IPV6 "eth0/accept_source_route", "1\n");
+    CHANGE(IPV6 "all/accept_source_route", "1\n", "P 13F", HG_REDIRECTS,
+           "net.ipv6.conf.all.accept_source_route = 1|"
+           "net.ipv6.conf.eth0.accept_source_route = 1");
+    CHANGE(IPV6 "all/accept_source_route", "-1\n", "P", HG_REDIRECTS, "");
+    fs_file("hardened/" IPV6 "eth0/accept_source_route", "0\n");
+
+    /* A kernel without IPv6. */
+    CHECK(rename("hardened/proc/sys/net/ipv6", "ipv6") == 0);
+    TREE("hardened", "P", HG_REDIRECTS, "");
+    CHECK(rename("ipv6", "hardened/proc/sys/net/ipv6") == 0);
 }
 
 #define SSHD "etc/ssh/sshd_config"
@@ -426,7 +455,10 @@ static void test_places_of_findings(void)
     PLACES("weak", HG_REDIRECTS,
            "/proc/sys/net/ipv4/conf/all/accept_source_route|"
            "/proc/sys/net/ipv4/conf/eth0/accept_redirects|"
-           "/proc/sys/net/ipv4/conf/wlan0/accept_source_route");
+           "/proc/sys/net/ipv4/conf/wlan0/accept_source_route|"
+           "/proc/sys/net/ipv6/conf/all/accept_source_route|"
+           "/proc/sys/net/ipv6/conf/eth0/accept_redirects|"
+           "/proc/sys/net/ipv6/conf/eth0/accept_source_route");
     PLACES("weak", HG_PTRACE, "/proc/sys/kernel/yama/ptrace_scope");
     PLACES("weak", HG_WORLD_WRITABLE,
            "/etc/cron.d|/etc/cron.d/job|/etc/shadow|/etc/ssh/sshd_config|/usr/bin/tool");

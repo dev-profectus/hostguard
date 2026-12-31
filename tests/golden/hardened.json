@@ -144,7 +144,7 @@
       "severity": "medium",
       "status": "pass",
       "title": "ICMP redirects and source routing",
-      "fix": "Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and in each interface listed.",
+      "fix": "Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and net.ipv6.conf.all, and in each interface listed: IPv6 does not look at net.ipv6.conf.all.accept_redirects.",
       "evidence": [],
       "evidence_total": 0,
       "errors": [],

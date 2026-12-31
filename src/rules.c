@@ -34,7 +34,8 @@ const struct hg_rule hg_rules[HG_RULES] = {
                            "chmod o-w each path listed."},
     [HG_REDIRECTS] = {"HG013", HG_MEDIUM, "ICMP redirects and source routing",
                       "Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and "
-                      "in each interface listed."},
+                      "net.ipv6.conf.all, and in each interface listed: IPv6 does not look at "
+                      "net.ipv6.conf.all.accept_redirects."},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

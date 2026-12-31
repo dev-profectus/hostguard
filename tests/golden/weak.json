@@ -184,13 +184,16 @@
       "severity": "medium",
       "status": "fail",
       "title": "ICMP redirects and source routing",
-      "fix": "Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and in each interface listed.",
+      "fix": "Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and net.ipv6.conf.all, and in each interface listed: IPv6 does not look at net.ipv6.conf.all.accept_redirects.",
       "evidence": [
         "net.ipv4.conf.all.accept_source_route = 1",
         "net.ipv4.conf.eth0.accept_redirects = 1",
-        "net.ipv4.conf.wlan0.accept_source_route = 1"
+        "net.ipv4.conf.wlan0.accept_source_route = 1",
+        "net.ipv6.conf.all.accept_source_route = 1",
+        "net.ipv6.conf.eth0.accept_redirects = 1",
+        "net.ipv6.conf.eth0.accept_source_route = 1"
       ],
-      "evidence_total": 3,
+      "evidence_total": 6,
       "errors": [],
       "errors_total": 0
     }
