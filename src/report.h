@@ -9,11 +9,12 @@
 #define HG_SHOWN 20U
 
 /*
- * Both have no dates or host names: the same system gives the same bytes. What comes from the
+ * They have no dates or host names: the same system gives the same bytes. What comes from the
  * system (paths, mostly) is escaped, because any user may have chosen it.
  */
 void hg_report_text(const struct hg_report *report, struct hg_buf *out);
 void hg_report_json(const struct hg_report *report, struct hg_buf *out);
+void hg_report_markdown(const struct hg_report *report, struct hg_buf *out);
 
 /* A JSON string with its quotes. Bytes that are not UTF-8 become U+FFFD. */
 void hg_json_string(struct hg_buf *out, const char *text);

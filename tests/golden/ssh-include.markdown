@@ -1,0 +1,50 @@
+## hostguard @VERSION@: `ssh-include`
+
+Score: 44/100 | 2 passed, 4 failed, 0 ignored, 12 skipped, 0 with errors
+
+| Rule | Severity | Status | Check |
+| --- | --- | --- | --- |
+| HG001 | medium | skipped | TCP sockets on every interface |
+| HG002 | low | skipped | UDP sockets on every interface |
+| HG003 | critical | skipped | Permissions of /etc/shadow |
+| HG004 | high | pass | Permissions of the SSH server configuration |
+| HG005 | high | fail | SSH root login |
+| HG006 | medium | fail | SSH password login |
+| HG007 | critical | fail | SSH empty passwords |
+| HG008 | medium | skipped | Packet forwarding between interfaces |
+| HG009 | medium | skipped | Source address validation (rp_filter) |
+| HG010 | low | skipped | Kernel addresses and log hidden from users |
+| HG011 | medium | skipped | Restricted ptrace (Yama) |
+| HG012 | high | pass | World-writable critical paths |
+| HG013 | medium | skipped | ICMP redirects and source routing |
+| HG014 | medium | skipped | Unprivileged BPF and kexec disabled |
+| HG015 | high | skipped | Protected links and SUID core dumps |
+| HG016 | medium | fail | SSH forwarding and login attempts |
+| HG017 | critical | skipped | Sudo without a password and sudoers permissions |
+| HG018 | critical | skipped | Other accounts with UID 0 and passwords in /etc/passwd |
+
+### HG005: SSH root login
+
+- `/etc/ssh/sshd_config.d/10-first.conf:3: PermitRootLogin yes, in a Match block`
+
+Set PermitRootLogin to no or prohibit-password.
+
+### HG006: SSH password login
+
+- `/etc/ssh/sshd_config:9: PasswordAuthentication yes, in a Match block`
+- `KbdInteractiveAuthentication is not set (default: yes), and UsePAM is yes`
+
+Set PasswordAuthentication and KbdInteractiveAuthentication to no, and log in with keys.
+
+### HG007: SSH empty passwords
+
+- `/etc/ssh/match.inc:1: PermitEmptyPasswords yes, in a Match block`
+- `/etc/ssh/sshd_config:11: PermitEmptyPasswords yes`
+
+Set PermitEmptyPasswords to no.
+
+### HG016: SSH forwarding and login attempts
+
+- `/etc/ssh/match.inc:2: AllowTcpForwarding yes, in a Match block`
+
+Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes, and MaxAuthTries to 4 or less.

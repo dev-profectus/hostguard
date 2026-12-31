@@ -1,0 +1,24 @@
+## hostguard @VERSION@: `hardened`
+
+Score: 100/100 | 18 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
+
+| Rule | Severity | Status | Check |
+| --- | --- | --- | --- |
+| HG001 | medium | pass | TCP sockets on every interface |
+| HG002 | low | pass | UDP sockets on every interface |
+| HG003 | critical | pass | Permissions of /etc/shadow |
+| HG004 | high | pass | Permissions of the SSH server configuration |
+| HG005 | high | pass | SSH root login |
+| HG006 | medium | pass | SSH password login |
+| HG007 | critical | pass | SSH empty passwords |
+| HG008 | medium | pass | Packet forwarding between interfaces |
+| HG009 | medium | pass | Source address validation (rp_filter) |
+| HG010 | low | pass | Kernel addresses and log hidden from users |
+| HG011 | medium | pass | Restricted ptrace (Yama) |
+| HG012 | high | pass | World-writable critical paths |
+| HG013 | medium | pass | ICMP redirects and source routing |
+| HG014 | medium | pass | Unprivileged BPF and kexec disabled |
+| HG015 | high | pass | Protected links and SUID core dumps |
+| HG016 | medium | pass | SSH forwarding and login attempts |
+| HG017 | critical | pass | Sudo without a password and sudoers permissions |
+| HG018 | critical | pass | Other accounts with UID 0 and passwords in /etc/passwd |

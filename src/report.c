@@ -6,15 +6,18 @@ static const char HEX[] = "0123456789abcdef";
 
 /* --- Text --- */
 
-/* Printable ASCII only: a file name must not move the cursor, change colours or fake a line. */
-static void text_escaped(struct hg_buf *out, const char *text)
+/*
+ * Printable ASCII only: a file name must not move the cursor, change colours or fake a line. What
+ * is in `more` is escaped too.
+ */
+static void text_escaped(struct hg_buf *out, const char *text, const char *more)
 {
     for (; *text != '\0'; text++) {
         unsigned char byte = (unsigned char)*text;
 
         if (byte == '\\') {
             hg_buf_str(out, "\\\\");
-        } else if (byte >= 0x20 && byte < 0x7F) {
+        } else if (byte >= 0x20 && byte < 0x7F && strchr(more, *text) == NULL) {
             hg_buf_add(out, text, 1);
         } else {
             char escape[4] = {'\\', 'x', HEX[byte >> 4], HEX[byte & 0x0F]};
@@ -28,7 +31,7 @@ static void text_list(struct hg_buf *out, const char *mark, const struct hg_find
 {
     for (size_t i = 0; i < list->len && i < HG_SHOWN; i++) {
         hg_buf_str(out, mark);
-        text_escaped(out, list->items[i].text);
+        text_escaped(out, list->items[i].text, "");
         hg_buf_str(out, "\n");
     }
     if (list->len > HG_SHOWN) {
@@ -47,14 +50,37 @@ static void padded(struct hg_buf *out, const char *text, size_t width)
     }
 }
 
-void hg_report_text(const struct hg_report *report, struct hg_buf *out)
+static void text_score(struct hg_buf *out, const struct hg_report *report)
 {
-    static const char *const LABELS[HG_STATUSES] = {"PASS", "FAIL", "IGNORED", "SKIPPED", "ERROR"};
     static const char *const COUNTED[HG_STATUSES] = {" passed", " failed", " ignored", " skipped",
                                                      " with errors"};
 
+    hg_buf_str(out, "Score: ");
+    hg_buf_uint(out, hg_score(report));
+    hg_buf_str(out, "/100");
+    for (size_t i = 0; i < HG_STATUSES; i++) {
+        hg_buf_str(out, i == 0 ? " | " : ", ");
+        hg_buf_uint(out, hg_count(report, (enum hg_status)i));
+        hg_buf_str(out, COUNTED[i]);
+    }
+    hg_buf_str(out, "\n");
+}
+
+/* Why the audit is not complete. */
+static const char *text_incomplete(const struct hg_report *report)
+{
+    return hg_count(report, HG_PASS) + hg_count(report, HG_FAIL) + hg_count(report, HG_ERROR) > 0
+               ? "Incomplete: something could not be read, so the score is not final. Was it run "
+                 "as root?\n"
+               : "Incomplete: no rule applied. Is this the root of a system?\n";
+}
+
+void hg_report_text(const struct hg_report *report, struct hg_buf *out)
+{
+    static const char *const LABELS[HG_STATUSES] = {"PASS", "FAIL", "IGNORED", "SKIPPED", "ERROR"};
+
     hg_buf_str(out, "hostguard " HG_VERSION " - ");
-    text_escaped(out, report->root);
+    text_escaped(out, report->root, "");
     hg_buf_str(out, "\n\n");
     for (size_t i = 0; i < HG_RULES; i++) {
         const struct hg_result *result = &report->results[i];
@@ -72,21 +98,77 @@ void hg_report_text(const struct hg_report *report, struct hg_buf *out)
             hg_buf_str(out, "\n");
         }
     }
-    hg_buf_str(out, "\nScore: ");
-    hg_buf_uint(out, hg_score(report));
-    hg_buf_str(out, "/100");
-    for (size_t i = 0; i < HG_STATUSES; i++) {
-        hg_buf_str(out, i == 0 ? " | " : ", ");
-        hg_buf_uint(out, hg_count(report, (enum hg_status)i));
-        hg_buf_str(out, COUNTED[i]);
-    }
     hg_buf_str(out, "\n");
+    text_score(out, report);
     if (!hg_complete(report)) {
-        hg_buf_str(out, hg_count(report, HG_PASS) + hg_count(report, HG_FAIL) +
-                                    hg_count(report, HG_ERROR) > 0
-                            ? "Incomplete: something could not be read, so the score is not "
-                              "final. Was it run as root?\n"
-                            : "Incomplete: no rule applied. Is this the root of a system?\n");
+        hg_buf_str(out, text_incomplete(report));
+    }
+}
+
+/* --- Markdown --- */
+
+/* A code span, where only a backtick would mean something, or a `|` in a table. */
+static void markdown_code(struct hg_buf *out, const char *text)
+{
+    hg_buf_str(out, "`");
+    text_escaped(out, text, "`|");
+    hg_buf_str(out, "`");
+}
+
+static void markdown_list(struct hg_buf *out, const char *mark, const struct hg_findings *list)
+{
+    for (size_t i = 0; i < list->len && i < HG_SHOWN; i++) {
+        hg_buf_str(out, mark);
+        markdown_code(out, list->items[i].text);
+        hg_buf_str(out, "\n");
+    }
+    if (list->len > HG_SHOWN) {
+        hg_buf_str(out, mark);
+        hg_buf_str(out, "and ");
+        hg_buf_uint(out, list->len - HG_SHOWN);
+        hg_buf_str(out, " more\n");
+    }
+}
+
+void hg_report_markdown(const struct hg_report *report, struct hg_buf *out)
+{
+    hg_buf_str(out, "## hostguard " HG_VERSION ": ");
+    markdown_code(out, report->root);
+    hg_buf_str(out, "\n\n");
+    text_score(out, report);
+    if (!hg_complete(report)) {
+        hg_buf_str(out, "\n");
+        hg_buf_str(out, text_incomplete(report));
+    }
+    hg_buf_str(out, "\n| Rule | Severity | Status | Check |\n| --- | --- | --- | --- |\n");
+    for (size_t i = 0; i < HG_RULES; i++) {
+        const char *const cells[] = {hg_rules[i].id, hg_severity_name(hg_rules[i].severity),
+                                     hg_status_name(report->results[i].status), hg_rules[i].title};
+
+        for (size_t j = 0; j < sizeof(cells) / sizeof(cells[0]); j++) {
+            hg_buf_str(out, j == 0 ? "| " : " | ");
+            hg_buf_str(out, cells[j]);
+        }
+        hg_buf_str(out, " |\n");
+    }
+    for (size_t i = 0; i < HG_RULES; i++) {
+        const struct hg_result *result = &report->results[i];
+
+        if (result->evidence.len + result->errors.len == 0) {
+            continue;
+        }
+        hg_buf_str(out, "\n### ");
+        hg_buf_str(out, hg_rules[i].id);
+        hg_buf_str(out, ": ");
+        hg_buf_str(out, hg_rules[i].title);
+        hg_buf_str(out, "\n\n");
+        markdown_list(out, "- ", &result->evidence);
+        markdown_list(out, "- Error: ", &result->errors);
+        if (result->status == HG_FAIL) {
+            hg_buf_str(out, "\n");
+            hg_buf_str(out, hg_rules[i].fix);
+            hg_buf_str(out, "\n");
+        }
     }
 }
 

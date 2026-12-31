@@ -1,0 +1,159 @@
+## hostguard @VERSION@: `hostile`
+
+Score: 0/100 | 1 passed, 7 failed, 0 ignored, 0 skipped, 10 with errors
+
+Incomplete: something could not be read, so the score is not final. Was it run as root?
+
+| Rule | Severity | Status | Check |
+| --- | --- | --- | --- |
+| HG001 | medium | fail | TCP sockets on every interface |
+| HG002 | low | fail | UDP sockets on every interface |
+| HG003 | critical | fail | Permissions of /etc/shadow |
+| HG004 | high | error | Permissions of the SSH server configuration |
+| HG005 | high | fail | SSH root login |
+| HG006 | medium | error | SSH password login |
+| HG007 | critical | error | SSH empty passwords |
+| HG008 | medium | error | Packet forwarding between interfaces |
+| HG009 | medium | error | Source address validation (rp_filter) |
+| HG010 | low | error | Kernel addresses and log hidden from users |
+| HG011 | medium | error | Restricted ptrace (Yama) |
+| HG012 | high | pass | World-writable critical paths |
+| HG013 | medium | fail | ICMP redirects and source routing |
+| HG014 | medium | error | Unprivileged BPF and kexec disabled |
+| HG015 | high | error | Protected links and SUID core dumps |
+| HG016 | medium | error | SSH forwarding and login attempts |
+| HG017 | critical | fail | Sudo without a password and sudoers permissions |
+| HG018 | critical | fail | Other accounts with UID 0 and passwords in /etc/passwd |
+
+### HG001: TCP sockets on every interface
+
+- `tcp 0.0.0.0:22`
+- Error: `/proc/net/tcp6:1: not in the format of the kernel`
+- Error: `/proc/net/tcp:3: not in the format of the kernel`
+
+Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen.
+
+### HG002: UDP sockets on every interface
+
+- `udp [::]:53`
+- Error: `/proc/net/udp:1: not in the format of the kernel`
+
+Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen.
+
+### HG003: Permissions of /etc/shadow
+
+- `/etc/shadow: open to every user (mode 0644, uid 0, gid 0)`
+
+chown root:shadow /etc/shadow && chmod 0640 /etc/shadow (root:root and 0600 where there is no shadow group).
+
+### HG004: Permissions of the SSH server configuration
+
+- Error: `/etc/ssh/self.conf: too many nested Include levels`
+- Error: `/etc/ssh/self.conf:1: too many included files`
+- Error: `/etc/ssh/sshd_config:2: Include of a path that is not supported`
+- Error: `/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported`
+- Error: `/etc/ssh/sshd_config:3: unbalanced quotes`
+- Error: `/etc/ssh/sshd_config:4: sshd does not accept this value`
+- Error: `/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block`
+- Error: `/etc/ssh/sshd_config:7: sshd does not accept this value`
+
+### HG005: SSH root login
+
+- `/etc/ssh/sshd_config:1: PermitRootLogin yes`
+- Error: `/etc/ssh/self.conf: too many nested Include levels`
+- Error: `/etc/ssh/self.conf:1: too many included files`
+- Error: `/etc/ssh/sshd_config:2: Include of a path that is not supported`
+- Error: `/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported`
+- Error: `/etc/ssh/sshd_config:3: unbalanced quotes`
+- Error: `/etc/ssh/sshd_config:4: sshd does not accept this value`
+- Error: `/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block`
+- Error: `/etc/ssh/sshd_config:7: sshd does not accept this value`
+
+Set PermitRootLogin to no or prohibit-password.
+
+### HG006: SSH password login
+
+- Error: `/etc/ssh/self.conf: too many nested Include levels`
+- Error: `/etc/ssh/self.conf:1: too many included files`
+- Error: `/etc/ssh/sshd_config:2: Include of a path that is not supported`
+- Error: `/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported`
+- Error: `/etc/ssh/sshd_config:3: unbalanced quotes`
+- Error: `/etc/ssh/sshd_config:4: sshd does not accept this value`
+- Error: `/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block`
+- Error: `/etc/ssh/sshd_config:7: sshd does not accept this value`
+
+### HG007: SSH empty passwords
+
+- Error: `/etc/ssh/self.conf: too many nested Include levels`
+- Error: `/etc/ssh/self.conf:1: too many included files`
+- Error: `/etc/ssh/sshd_config:2: Include of a path that is not supported`
+- Error: `/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported`
+- Error: `/etc/ssh/sshd_config:3: unbalanced quotes`
+- Error: `/etc/ssh/sshd_config:4: sshd does not accept this value`
+- Error: `/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block`
+- Error: `/etc/ssh/sshd_config:7: sshd does not accept this value`
+
+### HG008: Packet forwarding between interfaces
+
+- Error: `/proc/sys/net/ipv4/ip_forward: not a number`
+- Error: `/proc/sys/net/ipv6/conf/all/forwarding: not a number`
+
+### HG009: Source address validation (rp_filter)
+
+- Error: `/proc/sys/net/ipv4/conf/all/rp_filter: not a number`
+
+### HG010: Kernel addresses and log hidden from users
+
+- Error: `/proc/sys/kernel/kptr_restrict: not a number`
+
+### HG011: Restricted ptrace (Yama)
+
+- Error: `/proc/sys/kernel/yama/ptrace_scope: not a number`
+
+### HG013: ICMP redirects and source routing
+
+- `net.ipv4.conf.eth0.accept_redirects = 1`
+- Error: `/proc/sys/net/ipv4/conf/all/accept_redirects: not a number`
+- Error: `/proc/sys/net/ipv4/conf/all/accept_source_route: not a number`
+- Error: `/proc/sys/net/ipv6/conf/eth0/disable_ipv6: not a number`
+
+Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and net.ipv6.conf.all, and in each interface listed: IPv6 does not look at net.ipv6.conf.all.accept_redirects.
+
+### HG014: Unprivileged BPF and kexec disabled
+
+- Error: `/proc/sys/kernel/kexec_load_disabled: not a number`
+- Error: `/proc/sys/kernel/unprivileged_bpf_disabled: not a number`
+
+### HG015: Protected links and SUID core dumps
+
+- Error: `/proc/sys/fs/suid_dumpable: not a number`
+
+### HG016: SSH forwarding and login attempts
+
+- Error: `/etc/ssh/self.conf: too many nested Include levels`
+- Error: `/etc/ssh/self.conf:1: too many included files`
+- Error: `/etc/ssh/sshd_config:2: Include of a path that is not supported`
+- Error: `/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported`
+- Error: `/etc/ssh/sshd_config:3: unbalanced quotes`
+- Error: `/etc/ssh/sshd_config:4: sshd does not accept this value`
+- Error: `/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block`
+- Error: `/etc/ssh/sshd_config:7: sshd does not accept this value`
+
+### HG017: Sudo without a password and sudoers permissions
+
+- `/etc/sudoers:1: NOPASSWD: ALL`
+- Error: `/etc/self: too many nested include levels`
+- Error: `/etc/self:1: too many included files`
+- Error: `/etc/sudoers:1: syntax that is not supported`
+- Error: `/etc/sudoers:2: an include with the host name is not supported`
+- Error: `/etc/sudoers:3: syntax that is not supported`
+
+Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the commands that need it. chown root:root and chmod go-w each path listed.
+
+### HG018: Other accounts with UID 0 and passwords in /etc/passwd
+
+- `/etc/passwd:2: \x60\x7c<img src=x>@admin [a](b)#1\x1b[2J has UID 0`
+- Error: `/etc/passwd:3: NIS entries are not supported`
+- Error: `/etc/passwd:4: not in the format of passwd(5)`
+
+Give another UID to each account with UID 0, or remove it. Move the passwords to /etc/shadow with pwconv, and lock the accounts without one.

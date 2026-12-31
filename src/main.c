@@ -15,7 +15,7 @@ static const char USAGE[] =
     "Read-only hardening audit of a Linux system. Run it as root to read everything.\n"
     "\n"
     "  --root <dir>            Audit the system tree in <dir> instead of the running one\n"
-    "  --format <text|json>    Output format (default: text)\n"
+    "  --format <format>       text, json or markdown (default: text)\n"
     "  --fail-on <severity>    none, low, medium, high or critical (default: high)\n"
     "  --allow-listen <port>   Port that may listen on every interface, as tcp/22 or udp/53;\n"
     "                          can be repeated\n"
@@ -27,9 +27,20 @@ static const char USAGE[] =
     "Exit codes: 0 nothing at the --fail-on severity or above, 1 something is, 2 wrong usage,\n"
     "3 the audit is incomplete.\n";
 
+typedef void report_function(const struct hg_report *report, struct hg_buf *out);
+
+static const struct {
+    const char *name;
+    report_function *report;
+} FORMATS[] = {
+    {"text", hg_report_text},
+    {"json", hg_report_json},
+    {"markdown", hg_report_markdown},
+};
+
 struct arguments {
     const char *root;
-    bool json;
+    report_function *format;
     bool can_fail;
     enum hg_severity threshold;
     struct hg_port *allowed;
@@ -91,10 +102,13 @@ static int set_option(struct arguments *arguments, const char *name, const char 
         return *value == '\0' ? usage_error("empty directory", name) : 0;
     }
     if (strcmp(name, "--format") == 0) {
-        arguments->json = strcmp(value, "json") == 0;
-        return arguments->json || strcmp(value, "text") == 0
-                   ? 0
-                   : usage_error("unknown format", value);
+        for (size_t i = 0; i < sizeof(FORMATS) / sizeof(FORMATS[0]); i++) {
+            if (strcmp(value, FORMATS[i].name) == 0) {
+                arguments->format = FORMATS[i].report;
+                return 0;
+            }
+        }
+        return usage_error("unknown format", value);
     }
     if (strcmp(name, "--fail-on") == 0) {
         arguments->can_fail = strcmp(value, "none") != 0;
@@ -202,11 +216,7 @@ static int run(const struct arguments *arguments)
     }
     hg_audit(&root, &arguments->options, &report);
     hg_root_close(&root);
-    if (arguments->json) {
-        hg_report_json(&report, &text);
-    } else {
-        hg_report_text(&report, &text);
-    }
+    arguments->format(&report, &text);
     code = print(text.data, text.len);
     if (code == 0 && arguments->can_fail && hg_failed_at(&report, arguments->threshold)) {
         code = EXIT_FINDINGS;
@@ -220,7 +230,11 @@ static int run(const struct arguments *arguments)
 
 int main(int argc, char **argv)
 {
-    struct arguments arguments = {.root = NULL, .can_fail = true, .threshold = HG_HIGH};
+    struct arguments arguments = {
+        .format = hg_report_text,
+        .can_fail = true,
+        .threshold = HG_HIGH,
+    };
     int code;
 
     /* These three win over anything else in the command line. */

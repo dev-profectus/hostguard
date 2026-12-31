@@ -506,6 +506,17 @@ static void test_escaping(void)
     CHECK(strstr(text.data, "/a\\x1b[2J\\x0a\\\\b\\xc3\\xa9\n") != NULL);
     hg_buf_free(&text);
 
+    /* In a code span, a backtick would end it, and `|` starts another cell. */
+    report.root = "a`|<b>\n[c](d) @e";
+    hg_report_markdown(&report, &text);
+    CHECK(strstr(text.data, ": `a\\x60\\x7c<b>\\x0a[c](d) @e`\n\n") != NULL);
+    hg_buf_free(&text);
+    /* What is written outside of one, and has to mean nothing there. */
+    for (size_t i = 0; i < HG_RULES; i++) {
+        CHECK(strpbrk(hg_rules[i].title, "`*[]<>|\\@#") == NULL);
+        CHECK(strpbrk(hg_rules[i].fix, "`*[]<>|\\@#") == NULL);
+    }
+
     /* Long lists are cut, and say so. */
     for (unsigned i = 0; i < 21; i++) {
         struct hg_buf item = {0};
@@ -517,6 +528,10 @@ static void test_escaping(void)
     hg_report_text(&report, &text);
     CHECK(strstr(text.data, "- 119\n           - and 1 more\n") != NULL);
     CHECK(strstr(text.data, "- 120") == NULL);
+    hg_buf_free(&text);
+    hg_report_markdown(&report, &text);
+    CHECK(strstr(text.data, "- `119`\n- and 1 more\n") != NULL);
+    CHECK(strstr(text.data, "`120`") == NULL);
     hg_buf_free(&text);
     hg_report_json(&report, &text);
     CHECK(strstr(text.data, "\"119\"\n      ],\n      \"evidence_total\": 21") != NULL);

@@ -149,6 +149,7 @@ static void test_exit_codes(void)
     RUN(BY_OWNER "--root hardened --fail-on low", 0, TEXT "hardened\n", "");
     RUN("--root weak", 1, TEXT "weak\n", "");
     RUN("--root=weak --format=json --fail-on=critical", 1, "{\n", "");
+    RUN("--root weak --format markdown", 1, "## hostguard " HG_VERSION ": `weak`\n", "");
     RUN("--root weak --fail-on none", 0, TEXT "weak\n", "");
     /* Without the critical ones, and then without the high ones. */
     RUN("--root weak --ignore HG003 --ignore HG007 --ignore HG017 --ignore HG018 "
@@ -227,14 +228,16 @@ static void test_live_system(void)
 void test_cli(const char *binary)
 {
     static const char *const TREES[] = {"hardened", "weak", "ssh-include", "hostile"};
+    static const char *const FORMATS[] = {"text", "json", "markdown"};
 
     program = binary;
     CHECK(chdir("fixtures") == 0);
     test_usage();
     test_exit_codes();
     for (size_t i = 0; i < sizeof(TREES) / sizeof(TREES[0]); i++) {
-        check_golden(TREES[i], "text");
-        check_golden(TREES[i], "json");
+        for (size_t j = 0; j < sizeof(FORMATS) / sizeof(FORMATS[0]); j++) {
+            check_golden(TREES[i], FORMATS[j]);
+        }
     }
     test_live_system();
     CHECK(chdir("..") == 0);
