@@ -1,0 +1,24 @@
+hostguard @VERSION@ - ssh-include
+
+SKIPPED  HG001  medium    TCP sockets on every interface
+SKIPPED  HG002  low       UDP sockets on every interface
+SKIPPED  HG003  critical  Permissions of /etc/shadow
+PASS     HG004  high      Permissions of the SSH server configuration
+FAIL     HG005  high      SSH root login
+           - /etc/ssh/sshd_config.d/10-first.conf:3: PermitRootLogin yes, in a Match block
+           > Set PermitRootLogin to no or prohibit-password.
+FAIL     HG006  medium    SSH password login
+           - /etc/ssh/sshd_config:9: PasswordAuthentication yes, in a Match block
+           - KbdInteractiveAuthentication is not set (default: yes), and UsePAM is yes
+           > Set PasswordAuthentication and KbdInteractiveAuthentication to no, and log in with keys.
+FAIL     HG007  critical  SSH empty passwords
+           - /etc/ssh/match.inc:1: PermitEmptyPasswords yes, in a Match block
+           - /etc/ssh/sshd_config:11: PermitEmptyPasswords yes
+           > Set PermitEmptyPasswords to no.
+SKIPPED  HG008  medium    Packet forwarding between interfaces
+SKIPPED  HG009  medium    Source address validation (rp_filter)
+SKIPPED  HG010  low       Kernel addresses and log hidden from users
+SKIPPED  HG011  medium    Restricted ptrace (Yama)
+PASS     HG012  high      World-writable critical paths
+
+Score: 52/100 | 2 passed, 3 failed, 0 ignored, 7 skipped, 0 with errors

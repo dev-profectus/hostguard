@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "tool": "hostguard",
+  "tool_version": "@VERSION@",
+  "root": "hostile",
+  "score": 49,
+  "complete": false,
+  "summary": {"pass": 1, "fail": 4, "ignored": 0, "skipped": 0, "error": 7},
+  "rules": [
+    {
+      "id": "HG001",
+      "severity": "medium",
+      "status": "fail",
+      "title": "TCP sockets on every interface",
+      "fix": "Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen.",
+      "evidence": [
+        "tcp 0.0.0.0:22"
+      ],
+      "evidence_total": 1,
+      "errors": [
+        "/proc/net/tcp6:1: not in the format of the kernel",
+        "/proc/net/tcp:3: not in the format of the kernel"
+      ],
+      "errors_total": 2
+    },
+    {
+      "id": "HG002",
+      "severity": "low",
+      "status": "fail",
+      "title": "UDP sockets on every interface",
+      "fix": "Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen.",
+      "evidence": [
+        "udp [::]:53"
+      ],
+      "evidence_total": 1,
+      "errors": [
+        "/proc/net/udp:1: not in the format of the kernel"
+      ],
+      "errors_total": 1
+    },
+    {
+      "id": "HG003",
+      "severity": "critical",
+      "status": "fail",
+      "title": "Permissions of /etc/shadow",
+      "fix": "chown root:shadow /etc/shadow && chmod 0640 /etc/shadow (root:root and 0600 where there is no shadow group).",
+      "evidence": [
+        "/etc/shadow: open to every user (mode 0644, uid 0, gid 0)"
+      ],
+      "evidence_total": 1,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG004",
+      "severity": "high",
+      "status": "error",
+      "title": "Permissions of the SSH server configuration",
+      "fix": "chown root:root and chmod go-w each file listed.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/etc/ssh/self.conf: too many nested Include levels",
+        "/etc/ssh/self.conf:1: too many included files",
+        "/etc/ssh/sshd_config:2: Include of a path that is not supported",
+        "/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported",
+        "/etc/ssh/sshd_config:3: unbalanced quotes",
+        "/etc/ssh/sshd_config:4: sshd does not accept this value",
+        "/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block"
+      ],
+      "errors_total": 7
+    },
+    {
+      "id": "HG005",
+      "severity": "high",
+      "status": "fail",
+      "title": "SSH root login",
+      "fix": "Set PermitRootLogin to no or prohibit-password.",
+      "evidence": [
+        "/etc/ssh/sshd_config:1: PermitRootLogin yes"
+      ],
+      "evidence_total": 1,
+      "errors": [
+        "/etc/ssh/self.conf: too many nested Include levels",
+        "/etc/ssh/self.conf:1: too many included files",
+        "/etc/ssh/sshd_config:2: Include of a path that is not supported",
+        "/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported",
+        "/etc/ssh/sshd_config:3: unbalanced quotes",
+        "/etc/ssh/sshd_config:4: sshd does not accept this value",
+        "/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block"
+      ],
+      "errors_total": 7
+    },
+    {
+      "id": "HG006",
+      "severity": "medium",
+      "status": "error",
+      "title": "SSH password login",
+      "fix": "Set PasswordAuthentication and KbdInteractiveAuthentication to no, and log in with keys.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/etc/ssh/self.conf: too many nested Include levels",
+        "/etc/ssh/self.conf:1: too many included files",
+        "/etc/ssh/sshd_config:2: Include of a path that is not supported",
+        "/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported",
+        "/etc/ssh/sshd_config:3: unbalanced quotes",
+        "/etc/ssh/sshd_config:4: sshd does not accept this value",
+        "/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block"
+      ],
+      "errors_total": 7
+    },
+    {
+      "id": "HG007",
+      "severity": "critical",
+      "status": "error",
+      "title": "SSH empty passwords",
+      "fix": "Set PermitEmptyPasswords to no.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/etc/ssh/self.conf: too many nested Include levels",
+        "/etc/ssh/self.conf:1: too many included files",
+        "/etc/ssh/sshd_config:2: Include of a path that is not supported",
+        "/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported",
+        "/etc/ssh/sshd_config:3: unbalanced quotes",
+        "/etc/ssh/sshd_config:4: sshd does not accept this value",
+        "/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block"
+      ],
+      "errors_total": 7
+    },
+    {
+      "id": "HG008",
+      "severity": "medium",
+      "status": "error",
+      "title": "Packet forwarding between interfaces",
+      "fix": "Set net.ipv4.ip_forward and net.ipv6.conf.all.forwarding to 0. Routers and container hosts need it: use --ignore HG008.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/proc/sys/net/ipv4/ip_forward: not a number",
+        "/proc/sys/net/ipv6/conf/all/forwarding: not a number"
+      ],
+      "errors_total": 2
+    },
+    {
+      "id": "HG009",
+      "severity": "medium",
+      "status": "error",
+      "title": "Source address validation (rp_filter)",
+      "fix": "Set net.ipv4.conf.all.rp_filter to 1, or to 2 with asymmetric routes.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/proc/sys/net/ipv4/conf/all/rp_filter: not a number"
+      ],
+      "errors_total": 1
+    },
+    {
+      "id": "HG010",
+      "severity": "low",
+      "status": "error",
+      "title": "Kernel addresses and log hidden from users",
+      "fix": "Set kernel.kptr_restrict and kernel.dmesg_restrict to 1.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/proc/sys/kernel/kptr_restrict: not a number"
+      ],
+      "errors_total": 1
+    },
+    {
+      "id": "HG011",
+      "severity": "medium",
+      "status": "error",
+      "title": "Restricted ptrace (Yama)",
+      "fix": "Enable the Yama security module and set kernel.yama.ptrace_scope to 1.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/proc/sys/kernel/yama/ptrace_scope: not a number"
+      ],
+      "errors_total": 1
+    },
+    {
+      "id": "HG012",
+      "severity": "high",
+      "status": "pass",
+      "title": "World-writable critical paths",
+      "fix": "chmod o-w each path listed.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    }
+  ]
+}

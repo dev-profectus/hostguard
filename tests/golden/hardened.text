@@ -1,0 +1,16 @@
+hostguard @VERSION@ - hardened
+
+PASS     HG001  medium    TCP sockets on every interface
+PASS     HG002  low       UDP sockets on every interface
+PASS     HG003  critical  Permissions of /etc/shadow
+PASS     HG004  high      Permissions of the SSH server configuration
+PASS     HG005  high      SSH root login
+PASS     HG006  medium    SSH password login
+PASS     HG007  critical  SSH empty passwords
+PASS     HG008  medium    Packet forwarding between interfaces
+PASS     HG009  medium    Source address validation (rp_filter)
+PASS     HG010  low       Kernel addresses and log hidden from users
+PASS     HG011  medium    Restricted ptrace (Yama)
+PASS     HG012  high      World-writable critical paths
+
+Score: 100/100 | 12 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors

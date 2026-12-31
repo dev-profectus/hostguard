@@ -1,0 +1,7 @@
+# Drop-in files come first, so they win.
+Include /etc/ssh/sshd_config.d/*.conf
+
+PermitRootLogin yes
+PasswordAuthentication yes
+UsePAM yes
+Subsystem sftp internal-sftp

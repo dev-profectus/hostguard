@@ -1,0 +1,56 @@
+hostguard @VERSION@ - weak
+
+FAIL     HG001  medium    TCP sockets on every interface
+           - tcp 0.0.0.0:22
+           - tcp 0.0.0.0:8080
+           - tcp [::]:22
+           - tcp [::]:3000
+           > Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen.
+FAIL     HG002  low       UDP sockets on every interface
+           - udp 0.0.0.0:111
+           - udp [::]:5353
+           > Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen.
+FAIL     HG003  critical  Permissions of /etc/shadow
+           - /etc/shadow: not owned by root (mode 0666, uid 1000, gid 1000)
+           - /etc/shadow: open to every user (mode 0666, uid 1000, gid 1000)
+           - /etc/shadow: readable by a group other than root or shadow (mode 0666, uid 1000, gid 1000)
+           - /etc/shadow: writable by its group (mode 0666, uid 1000, gid 1000)
+           > chown root:shadow /etc/shadow && chmod 0640 /etc/shadow (root:root and 0600 where there is no shadow group).
+FAIL     HG004  high      Permissions of the SSH server configuration
+           - /etc/ssh/sshd_config: writable by every user (mode 0666, uid 0, gid 0)
+           - /etc/ssh/sshd_config: writable by its group (mode 0666, uid 0, gid 0)
+           > chown root:root and chmod go-w each file listed.
+FAIL     HG005  high      SSH root login
+           - /etc/ssh/sshd_config:1: PermitRootLogin yes
+           > Set PermitRootLogin to no or prohibit-password.
+FAIL     HG006  medium    SSH password login
+           - /etc/ssh/sshd_config:2: PasswordAuthentication yes
+           - KbdInteractiveAuthentication is not set (default: yes), and UsePAM is yes
+           > Set PasswordAuthentication and KbdInteractiveAuthentication to no, and log in with keys.
+FAIL     HG007  critical  SSH empty passwords
+           - /etc/ssh/sshd_config:3: PermitEmptyPasswords yes
+           > Set PermitEmptyPasswords to no.
+FAIL     HG008  medium    Packet forwarding between interfaces
+           - net.ipv4.ip_forward = 1
+           - net.ipv6.conf.all.forwarding = 1
+           > Set net.ipv4.ip_forward and net.ipv6.conf.all.forwarding to 0. Routers and container hosts need it: use --ignore HG008.
+FAIL     HG009  medium    Source address validation (rp_filter)
+           - net.ipv4.conf.eth0.rp_filter = 0
+           - net.ipv4.conf.wlan0.rp_filter = 0
+           > Set net.ipv4.conf.all.rp_filter to 1, or to 2 with asymmetric routes.
+FAIL     HG010  low       Kernel addresses and log hidden from users
+           - kernel.dmesg_restrict = 0
+           - kernel.kptr_restrict = 0
+           > Set kernel.kptr_restrict and kernel.dmesg_restrict to 1.
+FAIL     HG011  medium    Restricted ptrace (Yama)
+           - kernel.yama.ptrace_scope = 0
+           > Enable the Yama security module and set kernel.yama.ptrace_scope to 1.
+FAIL     HG012  high      World-writable critical paths
+           - /etc/cron.d (mode 0777)
+           - /etc/cron.d/job (mode 0666)
+           - /etc/shadow (mode 0666)
+           - /etc/ssh/sshd_config (mode 0666)
+           - /usr/bin/tool (mode 0777)
+           > chmod o-w each path listed.
+
+Score: 0/100 | 0 passed, 12 failed, 0 ignored, 0 skipped, 0 with errors

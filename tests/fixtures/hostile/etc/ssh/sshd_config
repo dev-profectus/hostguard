@@ -1,0 +1,6 @@
+PermitRootLogin yes
+Include */any.conf ~/x.conf "" self.conf
+PasswordAuthentication "no
+PermitEmptyPasswords perhaps
+Match User a
+UsePAM yes

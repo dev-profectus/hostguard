@@ -1,0 +1,11 @@
+Include sshd_config.d/*.conf
+Include /etc/crypto/policy.config
+Include missing/*.conf not-there.conf
+PermitRootLogin yes
+UsePAM yes
+
+Match User backup
+    Include match.inc
+    PasswordAuthentication yes
+Match all
+PermitEmptyPasswords yes

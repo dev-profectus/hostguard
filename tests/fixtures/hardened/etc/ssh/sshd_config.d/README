@@ -1,0 +1,2 @@
+PermitRootLogin yes
+This file does not end in .conf, so sshd does not read it.

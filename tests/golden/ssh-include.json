@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "tool": "hostguard",
+  "tool_version": "@VERSION@",
+  "root": "ssh-include",
+  "score": 52,
+  "complete": true,
+  "summary": {"pass": 2, "fail": 3, "ignored": 0, "skipped": 7, "error": 0},
+  "rules": [
+    {
+      "id": "HG001",
+      "severity": "medium",
+      "status": "skipped",
+      "title": "TCP sockets on every interface",
+      "fix": "Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG002",
+      "severity": "low",
+      "status": "skipped",
+      "title": "UDP sockets on every interface",
+      "fix": "Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG003",
+      "severity": "critical",
+      "status": "skipped",
+      "title": "Permissions of /etc/shadow",
+      "fix": "chown root:shadow /etc/shadow && chmod 0640 /etc/shadow (root:root and 0600 where there is no shadow group).",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG004",
+      "severity": "high",
+      "status": "pass",
+      "title": "Permissions of the SSH server configuration",
+      "fix": "chown root:root and chmod go-w each file listed.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG005",
+      "severity": "high",
+      "status": "fail",
+      "title": "SSH root login",
+      "fix": "Set PermitRootLogin to no or prohibit-password.",
+      "evidence": [
+        "/etc/ssh/sshd_config.d/10-first.conf:3: PermitRootLogin yes, in a Match block"
+      ],
+      "evidence_total": 1,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG006",
+      "severity": "medium",
+      "status": "fail",
+      "title": "SSH password login",
+      "fix": "Set PasswordAuthentication and KbdInteractiveAuthentication to no, and log in with keys.",
+      "evidence": [
+        "/etc/ssh/sshd_config:9: PasswordAuthentication yes, in a Match block",
+        "KbdInteractiveAuthentication is not set (default: yes), and UsePAM is yes"
+      ],
+      "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG007",
+      "severity": "critical",
+      "status": "fail",
+      "title": "SSH empty passwords",
+      "fix": "Set PermitEmptyPasswords to no.",
+      "evidence": [
+        "/etc/ssh/match.inc:1: PermitEmptyPasswords yes, in a Match block",
+        "/etc/ssh/sshd_config:11: PermitEmptyPasswords yes"
+      ],
+      "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG008",
+      "severity": "medium",
+      "status": "skipped",
+      "title": "Packet forwarding between interfaces",
+      "fix": "Set net.ipv4.ip_forward and net.ipv6.conf.all.forwarding to 0. Routers and container hosts need it: use --ignore HG008.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG009",
+      "severity": "medium",
+      "status": "skipped",
+      "title": "Source address validation (rp_filter)",
+      "fix": "Set net.ipv4.conf.all.rp_filter to 1, or to 2 with asymmetric routes.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG010",
+      "severity": "low",
+      "status": "skipped",
+      "title": "Kernel addresses and log hidden from users",
+      "fix": "Set kernel.kptr_restrict and kernel.dmesg_restrict to 1.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG011",
+      "severity": "medium",
+      "status": "skipped",
+      "title": "Restricted ptrace (Yama)",
+      "fix": "Enable the Yama security module and set kernel.yama.ptrace_scope to 1.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG012",
+      "severity": "high",
+      "status": "pass",
+      "title": "World-writable critical paths",
+      "fix": "chmod o-w each path listed.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    }
+  ]
+}

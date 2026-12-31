@@ -1,0 +1,504 @@
+#include <stdlib.h>
+#include <string.h>
+
+#include "netlisten.h"
+#include "perms.h"
+#include "report.h"
+#include "rules.h"
+#include "sshconf.h"
+#include "test.h"
+
+/* --- /proc/net --- */
+
+#define HEADING "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt\n"
+#define TAIL " 00000000:00000000 00:00000000 00000000     0        0 20561 1 0000000000000000\n"
+#define V6_ANY "00000000000000000000000000000000"
+#define V6_MAPPED_LITTLE "0000000000000000FFFF000000000000"
+#define V6_MAPPED_BIG "00000000000000000000FFFF00000000"
+#define V6_LOOPBACK "00000000000000000000000001000000"
+
+/* "4:22|6:22", or "line N" if that line was refused. */
+static void check_table(const char *text, enum hg_proto proto, bool v6, const char *expected,
+                        int line)
+{
+    struct hg_sockets sockets = {0};
+    struct hg_buf got = {0};
+    size_t bad = hg_net_parse(text, strlen(text), proto, v6, &sockets);
+
+    hg_buf_str(&got, "");
+    if (bad != 0) {
+        hg_buf_str(&got, "line ");
+        hg_buf_uint(&got, bad);
+    } else {
+        for (size_t i = 0; i < sockets.len; i++) {
+            hg_buf_str(&got, i == 0 ? "" : "|");
+            hg_buf_str(&got, sockets.items[i].v6 ? "6:" : "4:");
+            hg_buf_uint(&got, sockets.items[i].port);
+        }
+    }
+    test_text(got.data, expected, __FILE__, line);
+    hg_buf_free(&got);
+    free(sockets.items);
+}
+
+#define TCP4(text, expected) check_table(HEADING text, HG_TCP, false, expected, __LINE__)
+#define TCP6(text, expected) check_table(HEADING text, HG_TCP, true, expected, __LINE__)
+#define UDP4(text, expected) check_table(HEADING text, HG_UDP, false, expected, __LINE__)
+#define UDP6(text, expected) check_table(HEADING text, HG_UDP, true, expected, __LINE__)
+
+static void test_sockets(void)
+{
+    TCP4("", "");
+    TCP4("   0: 00000000:0016 00000000:0000 0A" TAIL, "4:22");
+    TCP4("12345: 00000000:FFFF 00000000:0000 0A" TAIL, "4:65535");
+    TCP4("   0: 0100007F:0016 00000000:0000 0A" TAIL, "");  /* 127.0.0.1 */
+    TCP4("   0: 0500A8C0:0016 00000000:0000 0A" TAIL, "");  /* one address */
+    TCP4("   0: 00000000:0016 0100007F:C350 01" TAIL, "");  /* established */
+    TCP4("   0: 00000000:0016 00000000:0000 07" TAIL, "");  /* closed */
+    TCP4("   1: 00000000:1F90 00000000:0000 0A" TAIL "   0: 00000000:0016 00000000:0000 0A" TAIL
+         "   2: 00000000:1F90 00000000:0000 0A" TAIL,
+         "4:8080|4:22|4:8080");
+
+    TCP6("   0: " V6_ANY ":0016 " V6_ANY ":0000 0A" TAIL, "6:22");
+    TCP6("   0: " V6_MAPPED_LITTLE ":0016 " V6_ANY ":0000 0A" TAIL, "6:22");
+    TCP6("   0: " V6_MAPPED_BIG ":0016 " V6_ANY ":0000 0A" TAIL, "6:22");
+    TCP6("   0: " V6_LOOPBACK ":0016 " V6_ANY ":0000 0A" TAIL, "");
+
+    TCP6("   0: 01000000000000000000000000000000:0016 " V6_ANY ":0000 0A" TAIL, "");
+    TCP6("   0: 00000000010000000000000000000000:0016 " V6_ANY ":0000 0A" TAIL, "");
+    TCP6("   0: 00000000000000000100000000000000:0016 " V6_ANY ":0000 0A" TAIL, "");
+
+    UDP4("  10: 00000000:0035 00000000:0000 07" TAIL, "4:53");
+    UDP4("  10: 00000000:0035 00000000:0000 0A" TAIL, "");
+    UDP4("  10: 00000000:C350 08080808:0035 01" TAIL, "");  /* connected */
+    UDP4("  10: 00000000:C350 08080808:0035 07" TAIL, "");
+    UDP6("  10: " V6_ANY ":14E9 " V6_ANY ":0000 07" TAIL, "6:5353");
+
+    /* Anything else is an error, with its line. */
+    check_table("", HG_TCP, false, "line 1", __LINE__);
+    check_table("\n", HG_TCP, false, "line 1", __LINE__);
+    check_table("garbage\n", HG_TCP, false, "line 1", __LINE__);
+    check_table("  sl", HG_TCP, false, "line 1", __LINE__);
+    TCP4("\n", "line 2");
+    TCP4("   0: 00000000:0016 00000000:0000 0A", "line 2"); /* cut */
+    TCP4("   0: 00000000:0016 00000000:0000\n", "line 2");
+    TCP4("   0: 00000000:0016 00000000:0000 0A0" TAIL, "line 2");
+    TCP4("   0: 00000000:0016 00000000:0000 0G" TAIL, "line 2");
+    TCP4("   0: 00000000:00016 00000000:0000 0A" TAIL, "line 2");
+    TCP4("   0: 00000000-0016 00000000:0000 0A" TAIL, "line 2");
+    TCP4("   0: 0000000:00016 00000000:0000 0A" TAIL, "line 2");
+    TCP4("   0  00000000:0016 00000000:0000 0A" TAIL, "line 2");
+    TCP4("   :  00000000:0016 00000000:0000 0A" TAIL, "line 2");
+    TCP4("  -1: 00000000:0016 00000000:0000 0A" TAIL, "line 2");
+    TCP4("   0: " V6_ANY ":0016 " V6_ANY ":0000 0A" TAIL, "line 2");
+    TCP6("   0: 00000000:0016 00000000:0000 0A" TAIL, "line 2");
+    TCP4("   0: 00000000:0016 00000000:0000 0A" TAIL "x\n", "line 3");
+}
+
+/* --- sshd_config --- */
+
+struct memory_file {
+    const char *pattern;
+    const char *text;
+};
+
+static const struct memory_file FILES[] = {
+    {"root", "PermitRootLogin yes\n"},
+    {"match", "Match User a\nPermitRootLogin yes\n"},
+    {"all", "Match all\nPermitRootLogin yes\n"},
+    {"loop", "Include loop\n"},
+    {"deep", "Include deep\nMatch User a\nPermitRootLogin yes\n"},
+};
+
+static void include_memory(void *ctx, struct hg_ssh *ssh, const char *pattern, const char *where,
+                           unsigned depth, enum hg_ssh_scope scope)
+{
+    (void)ctx;
+    (void)where;
+    for (size_t i = 0; i < sizeof(FILES) / sizeof(FILES[0]); i++) {
+        if (strcmp(pattern, FILES[i].pattern) == 0) {
+            hg_ssh_parse(ssh, pattern, FILES[i].text, strlen(FILES[i].text), depth, scope);
+            return;
+        }
+    }
+    hg_ssh_error(ssh, "include", pattern);
+}
+
+/*
+ * "root+c:1" is `PermitRootLogin yes` in line 1, and `-` any other value. After it, `@` is for
+ * `Match all` and `*` for the other Match blocks.
+ */
+static void check_ssh(const char *text, size_t len, const char *expected, int line)
+{
+    static const char *const NAMES[] = {"root", "password", "kbd", "empty", "pam"};
+    static const char *const SCOPES[] = {"", "@", "*"};
+    struct hg_ssh ssh = {.include = include_memory};
+    struct hg_buf got = {0};
+    char *errors;
+
+    hg_ssh_parse(&ssh, "c", text, len, 0, HG_SSH_GLOBAL);
+    for (size_t i = 0; i < ssh.len; i++) {
+        hg_buf_str(&got, i == 0 ? "" : " ");
+        hg_buf_str(&got, NAMES[ssh.items[i].key]);
+        hg_buf_str(&got, ssh.items[i].on ? "+" : "-");
+        hg_buf_str(&got, SCOPES[ssh.items[i].scope]);
+        hg_buf_str(&got, ssh.items[i].where);
+    }
+    errors = test_join(&ssh.errors);
+    hg_buf_str(&got, ssh.errors.len > 0 ? "!" : "");
+    hg_buf_str(&got, errors);
+    test_text(got.data, expected, __FILE__, line);
+    free(errors);
+    hg_buf_free(&got);
+    hg_ssh_free(&ssh);
+}
+
+#define SSH(text, expected) check_ssh(text, sizeof(text) - 1, expected, __LINE__)
+#define REFUSED "sshd does not accept this value"
+
+static void test_ssh(void)
+{
+    /* Keywords, separators, quotes and comments, as sshd reads them. */
+    SSH("", "");
+    SSH("# PermitRootLogin yes\n\n   \t\n", "");
+    SSH("PermitRootLogin yes", "root+c:1");
+    SSH("permitrootlogin YES\n", "root+c:1");
+    SSH(" \t PermitRootLogin \t yes \t\r\n", "root+c:1");
+    SSH("PermitRootLogin=yes\n", "root+c:1");
+    SSH("PermitRootLogin = yes\n", "root+c:1");
+    SSH("PermitRootLogin == yes\n", "!c:1: " REFUSED);
+    SSH("PermitRootLogin \"yes\"\n", "root+c:1");
+    SSH("PermitRootLogin 'yes'\n", "root+c:1");
+    SSH("PermitRootLogin ye\"s\"\n", "root+c:1");
+    SSH("\"PermitRootLogin\" yes\n", "root+c:1");
+    SSH("PermitRootLogin yes # comment\n", "root+c:1");
+    SSH("PermitRootLogin yes#comment\n", "!c:1: " REFUSED);
+    SSH("PermitRootLogin \"yes\n", "!c:1: unbalanced quotes");
+    SSH("PermitRootLogin\"yes\n", "!c:1: unbalanced quotes");
+    SSH("\"PermitRootLogin yes\n", "!c:1: unbalanced quotes");
+    SSH("PermitRootLogin yes\f\n", "root+c:1");
+    SSH("PermitRootLoginX yes\nXPermitRootLogin yes\n", "");
+    SSH("Banner \"PermitRootLogin yes\"\n", "");
+
+    /* Values. */
+    SSH("PermitRootLogin no\n", "root-c:1");
+    SSH("PermitRootLogin prohibit-password\n", "root-c:1");
+    SSH("PermitRootLogin without-password\n", "root-c:1");
+    SSH("PermitRootLogin forced-commands-only\n", "root-c:1");
+    SSH("PasswordAuthentication prohibit-password\n", "!c:1: " REFUSED);
+    SSH("PermitRootLogin\n", "!c:1: " REFUSED);
+    SSH("PermitRootLogin yes no\n", "!c:1: " REFUSED);
+    SSH("PermitRootLogin maybe\n", "!c:1: " REFUSED);
+    SSH("ChallengeResponseAuthentication no\nKbdInteractiveAuthentication yes\n", "kbd-c:1");
+    SSH("SkeyAuthentication yes\n", "kbd+c:1");
+    SSH("PermitEmptyPasswords yes\nUsePAM yes\nPasswordAuthentication no\n",
+        "empty+c:1 pam+c:2 password-c:3");
+
+    /* The first value wins, except that every Match block can bring its own. */
+    SSH("PermitRootLogin no\nPermitRootLogin yes\n", "root-c:1");
+    SSH("PermitRootLogin no\nMatch User a\n  PermitRootLogin yes\n", "root-c:1 root+*c:3");
+    SSH("Match User a\nPermitRootLogin yes\nPermitRootLogin yes\n", "root+*c:2 root+*c:3");
+    SSH("Match User a\nX y\nMatch all\nPermitRootLogin yes\n", "root+@c:4");
+    SSH("Match ALL\nPermitRootLogin yes\n", "root+@c:2");
+    SSH("PermitRootLogin yes\nMatch all\nPermitRootLogin no\n", "root+c:1 root-@c:3");
+    SSH("Match all\nPermitRootLogin no\nPermitRootLogin yes\n", "root-@c:2");
+    SSH("Match all\nPermitRootLogin no\nMatch User a\nPermitRootLogin yes\n", "root-@c:2");
+    SSH("Match User a\nPermitRootLogin yes\nMatch all\nPermitRootLogin no\n",
+        "root+*c:2 root-@c:4");
+    SSH("Match all\nUsePAM yes\n", "pam+c:2");
+    SSH("UsePAM no\nMatch all\nUsePAM yes\n", "pam-c:1");
+    SSH("Match all User a\nPermitRootLogin yes\n", "root+*c:2");
+    SSH("Match User a\nUsePAM yes\n", "!c:2: sshd does not accept UsePAM inside a Match block");
+
+    /* Include: in place, and a block does not leak out of the file that opens it. */
+    SSH("Include root\nPermitRootLogin no\n", "root+root:1");
+    SSH("PermitRootLogin no\nInclude root\n", "root-c:1");
+    SSH("Include match\nPermitRootLogin no\n", "root+*match:2 root-c:2");
+    SSH("Match User a\nInclude root\n", "root+*root:1");
+    SSH("Match User a\nInclude all\n", "root+*all:2");
+    SSH("Match all\nInclude root\n", "root+@root:1");
+    SSH("Include all\nPermitRootLogin no\n", "root+@all:2");
+    SSH("Include root match\n", "root+root:1 root+*match:2");
+    SSH("Include\n", "!c:1: Include without a file");
+    SSH("Include nothing\n", "!include: nothing");
+    SSH("Include loop\n", "!loop: too many nested Include levels");
+
+    /* Bytes that a text file should not have. */
+    SSH("PermitRootLogin no\0\nPermitRootLogin yes\n", "!c: contains NUL bytes");
+    SSH("\xEF\xBB\xBFPermitRootLogin yes\n", "");
+    SSH("PermitRootLogin \xFF\n", "!c:1: " REFUSED);
+}
+
+/* --- Owners and modes --- */
+
+static void check_mode(uint32_t uid, uint32_t gid, uint32_t mode, bool shadow, const char *expected,
+                       int line)
+{
+    struct hg_meta meta = {.uid = uid, .gid = gid, .mode = mode};
+    struct hg_list problems = {0};
+    char *got;
+
+    if (shadow) {
+        hg_shadow_problems("f", &meta, 42, &problems);
+    } else {
+        hg_config_problems("f", &meta, &problems);
+    }
+    got = test_join(&problems);
+    test_text(got, expected, __FILE__, line);
+    free(got);
+    hg_list_free(&problems);
+}
+
+#define SHADOW(uid, gid, mode, expected) check_mode(uid, gid, mode, true, expected, __LINE__)
+#define CONFIG(uid, gid, mode, expected) check_mode(uid, gid, mode, false, expected, __LINE__)
+
+static void check_group(const char *text, long expected, int line)
+{
+    uint32_t gid = 0;
+    bool found = hg_group_id(text, strlen(text), "shadow", &gid);
+
+    test_number(found ? (long)gid : -1L, expected, __FILE__, line);
+}
+
+static void test_permissions(void)
+{
+    const struct hg_meta meta = {.uid = 0, .gid = 42, .mode = 0640};
+    struct hg_list problems = {0};
+
+    SHADOW(0, 0, 0000, "");
+    SHADOW(0, 0, 0400, "");
+    SHADOW(0, 0, 0640, "");
+    SHADOW(0, 42, 0640, "");
+    SHADOW(0, 7, 0600, "");
+    SHADOW(0, 7, 0640,
+           "f: readable by a group other than root or shadow (mode 0640, uid 0, gid 7)");
+    SHADOW(0, 42, 0660, "f: writable by its group (mode 0660, uid 0, gid 42)");
+    SHADOW(0, 0, 0644, "f: open to every user (mode 0644, uid 0, gid 0)");
+    SHADOW(0, 0, 0602, "f: open to every user (mode 0602, uid 0, gid 0)");
+    SHADOW(0, 0, 0601, "f: open to every user (mode 0601, uid 0, gid 0)");
+    SHADOW(1000, 0, 0600, "f: not owned by root (mode 0600, uid 1000, gid 0)");
+    SHADOW(4294967295U, 0, 0600, "f: not owned by root (mode 0600, uid 4294967295, gid 0)");
+    hg_shadow_problems("f", &meta, 0, &problems); /* a system without that group */
+    CHECK_NUMBER(problems.len, 1);
+    hg_list_free(&problems);
+
+    CONFIG(0, 0, 0644, "");
+    CONFIG(0, 0, 0600, "");
+    CONFIG(0, 0, 0664, "f: writable by its group (mode 0664, uid 0, gid 0)");
+    CONFIG(0, 0, 0646, "f: writable by every user (mode 0646, uid 0, gid 0)");
+    CONFIG(1000, 0, 0644, "f: not owned by root (mode 0644, uid 1000, gid 0)");
+
+    check_group("root:x:0:\nshadow:x:42:\n", 42, __LINE__);
+    check_group("shadow:x:42:a,b", 42, __LINE__);
+    check_group("shadow:x:42", 42, __LINE__);
+    check_group("shadow:x:0:\n", 0, __LINE__);
+    check_group("shadow:x:4294967295:\n", 4294967295L, __LINE__);
+    check_group("shadow:x:4294967296:\n", -1, __LINE__);
+    check_group("shadow:x::\n", -1, __LINE__);
+    check_group("shadow:x:-1:\n", -1, __LINE__);
+    check_group("shadow:x:4x:\n", -1, __LINE__);
+    check_group("shadow:x\n1:42:\n", -1, __LINE__);
+    check_group("shadows:x:42:\nxshadow:x:42:\nshadow", -1, __LINE__);
+    check_group("", -1, __LINE__);
+}
+
+/* --- Score and status --- */
+
+static void test_score(void)
+{
+    struct hg_report report = {.root = "/"};
+    struct hg_result *results = report.results;
+    enum hg_severity severity = HG_LOW;
+
+    CHECK_NUMBER(sizeof(hg_rules) / sizeof(hg_rules[0]), 12);
+    for (size_t i = 0; i < HG_RULES; i++) {
+        char id[] = "HG001";
+
+        id[3] = (char)('0' + (int)((i + 1) / 10));
+        id[4] = (char)('0' + (int)((i + 1) % 10));
+        CHECK_TEXT(hg_rules[i].id, id);
+    }
+    CHECK_NUMBER(hg_score(&report), 100);
+    CHECK(hg_complete(&report));
+    CHECK(!hg_failed_at(&report, HG_LOW));
+
+    results[HG_TCP_LISTEN].status = HG_FAIL; /* medium */
+    CHECK_NUMBER(hg_score(&report), 92);
+    CHECK(hg_failed_at(&report, HG_LOW));
+    CHECK(hg_failed_at(&report, HG_MEDIUM));
+    CHECK(!hg_failed_at(&report, HG_HIGH));
+    results[HG_UDP_LISTEN].status = HG_FAIL; /* low */
+    CHECK_NUMBER(hg_score(&report), 89);
+    results[HG_SSH_ROOT].status = HG_FAIL; /* high */
+    CHECK_NUMBER(hg_score(&report), 74);
+    results[HG_SHADOW].status = HG_FAIL; /* critical */
+    CHECK_NUMBER(hg_score(&report), 49);
+    CHECK(hg_failed_at(&report, HG_CRITICAL));
+    results[HG_SHADOW].status = HG_IGNORED;
+    CHECK_NUMBER(hg_score(&report), 74);
+    CHECK(!hg_failed_at(&report, HG_CRITICAL));
+    for (size_t i = 0; i < HG_RULES; i++) {
+        results[i].status = HG_FAIL;
+    }
+    CHECK_NUMBER(hg_score(&report), 0);
+
+    /* A failure does not hide that something could not be read. */
+    hg_list_add(&results[0].evidence, "b", 1);
+    hg_list_add(&results[0].evidence, "a", 1);
+    hg_list_add(&results[0].evidence, "b", 1);
+    hg_list_add(&results[0].errors, "e", 1);
+    hg_settle(&results[0], true);
+    CHECK_NUMBER(results[0].status, HG_FAIL);
+    CHECK_NUMBER(results[0].evidence.len, 2);
+    CHECK_TEXT(results[0].evidence.items[0], "a");
+    CHECK(!hg_complete(&report));
+    hg_list_free(&results[0].evidence);
+    hg_settle(&results[0], true);
+    CHECK_NUMBER(results[0].status, HG_ERROR);
+    hg_ignore(&results[0]);
+    CHECK_NUMBER(results[0].status, HG_IGNORED);
+    CHECK(hg_complete(&report));
+    hg_settle(&results[0], false);
+    CHECK_NUMBER(results[0].status, HG_SKIPPED);
+
+    /* Nothing audited is not a perfect score. */
+    for (size_t i = 0; i < HG_RULES; i++) {
+        results[i].status = i % 2 == 0 ? HG_SKIPPED : HG_IGNORED;
+    }
+    CHECK(!hg_complete(&report));
+    hg_report_free(&report);
+
+    CHECK(hg_severity_parse("critical", &severity) && severity == HG_CRITICAL);
+    CHECK(!hg_severity_parse("CRITICAL", &severity));
+    CHECK(!hg_severity_parse("", &severity));
+}
+
+/* --- Escaping --- */
+
+static void check_json(const char *text, const char *expected, int line)
+{
+    struct hg_buf got = {0};
+
+    hg_json_string(&got, text);
+    test_text(got.data, expected, __FILE__, line);
+    hg_buf_free(&got);
+}
+
+#define JSON(text, expected) check_json(text, "\"" expected "\"", __LINE__)
+
+static void test_escaping(void)
+{
+    struct hg_report report = {.root = "/a\x1b[2J\n\\b\xC3\xA9"};
+    struct hg_buf text = {0};
+
+    JSON("", "");
+    JSON("/etc/passwd", "/etc/passwd");
+    JSON("a\"b\\c", "a\\\"b\\\\c");
+    JSON("\n\r\t\x01\x1b\x7f", "\\u000a\\u000d\\u0009\\u0001\\u001b\\u007f");
+    JSON("\xC3\xA9 \xE2\x82\xAC \xF0\x9F\x94\x92", "\xC3\xA9 \xE2\x82\xAC \xF0\x9F\x94\x92");
+    JSON("\xC2\x9B[31m", "\\u009b[31m");           /* C1 control */
+    JSON("\xC2\xA0", "\xC2\xA0");                  /* the first that is not */
+    JSON("\xFF", "\\ufffd");
+    JSON("\x80", "\\ufffd");                       /* continuation alone */
+    JSON("a\xC3", "a\\ufffd");                     /* cut */
+    JSON("\xE2\x82", "\\ufffd\\ufffd");
+    JSON("\xC0\xAF", "\\ufffd\\ufffd");            /* overlong `/` */
+    JSON("\xE0\x80\xAF", "\\ufffd\\ufffd\\ufffd");
+    JSON("\xF0\x80\x80\xAF", "\\ufffd\\ufffd\\ufffd\\ufffd");
+    JSON("\xED\xA0\x80", "\\ufffd\\ufffd\\ufffd"); /* surrogate */
+    JSON("\xF4\x90\x80\x80", "\\ufffd\\ufffd\\ufffd\\ufffd");
+    JSON("\xC3\"", "\\ufffd\\\"");                 /* the quote is not swallowed */
+
+    hg_report_text(&report, &text);
+    CHECK(strstr(text.data, "/a\\x1b[2J\\x0a\\\\b\\xc3\\xa9\n") != NULL);
+    hg_buf_free(&text);
+
+    /* Long lists are cut, and say so. */
+    for (unsigned i = 0; i < 21; i++) {
+        struct hg_buf item = {0};
+
+        hg_buf_uint(&item, 100 + i);
+        hg_list_take(&report.results[0].evidence, &item);
+    }
+    hg_settle(&report.results[0], true);
+    hg_report_text(&report, &text);
+    CHECK(strstr(text.data, "- 119\n           - and 1 more\n") != NULL);
+    CHECK(strstr(text.data, "- 120") == NULL);
+    hg_buf_free(&text);
+    hg_report_json(&report, &text);
+    CHECK(strstr(text.data, "\"119\"\n      ],\n      \"evidence_total\": 21") != NULL);
+    hg_buf_free(&text);
+    hg_report_free(&report);
+}
+
+static void test_ssh_limits(void)
+{
+    struct hg_ssh ssh = {.include = include_memory};
+    struct hg_buf text = {0};
+
+    /* The files at the levels 1 to 16 are read, and the next one is an error. */
+    hg_ssh_parse(&ssh, "c", "Include deep\n", 13, 0, HG_SSH_GLOBAL);
+    CHECK_NUMBER(ssh.len, 16);
+    CHECK_NUMBER(ssh.errors.len, 1);
+    hg_ssh_free(&ssh);
+
+    for (size_t i = 0; i <= HG_SSH_MAX_ERRORS; i++) {
+        hg_buf_str(&text, "\"\n");
+    }
+    hg_ssh_parse(&ssh, "c", text.data, text.len, 0, HG_SSH_GLOBAL);
+    CHECK_NUMBER(ssh.errors.len, HG_SSH_MAX_ERRORS);
+    hg_ssh_free(&ssh);
+    hg_buf_free(&text);
+}
+
+/* An empty file is a buffer that was never allocated. */
+static void test_empty_files(void)
+{
+    struct hg_sockets sockets = {0};
+    struct hg_ssh ssh = {.include = include_memory};
+    uint32_t gid = 0;
+
+    CHECK_NUMBER(hg_net_parse(NULL, 0, HG_TCP, false, &sockets), 1);
+    CHECK_NUMBER(sockets.len, 0);
+    hg_ssh_parse(&ssh, "c", NULL, 0, 0, HG_SSH_GLOBAL);
+    CHECK_NUMBER(ssh.len + ssh.errors.len, 0);
+    CHECK(!hg_group_id(NULL, 0, "shadow", &gid));
+}
+
+static void test_buffers(void)
+{
+    struct hg_buf buf = {0};
+    struct hg_list list = {0};
+
+    hg_buf_uint(&buf, UINT64_MAX);
+    hg_buf_str(&buf, " ");
+    hg_buf_uint(&buf, 0);
+    hg_buf_str(&buf, " ");
+    hg_buf_mode(&buf, 04755);
+    hg_buf_str(&buf, " ");
+    hg_buf_mode(&buf, 7);
+    CHECK_TEXT(buf.data, "18446744073709551615 0 4755 0007");
+    hg_buf_free(&buf);
+    for (size_t i = 0; i < 1000; i++) {
+        hg_buf_add(&buf, "0123456789", 10);
+    }
+    CHECK_NUMBER(buf.len, 10000);
+    CHECK_NUMBER(strlen(buf.data), 10000);
+    hg_buf_free(&buf);
+    hg_list_sort(&list);
+    hg_list_take(&list, &buf); /* empty */
+    CHECK_TEXT(list.items[0], "");
+    hg_list_free(&list);
+}
+
+void test_unit(void)
+{
+    test_buffers();
+    test_empty_files();
+    test_ssh_limits();
+    test_sockets();
+    test_ssh();
+    test_permissions();
+    test_score();
+    test_escaping();
+}

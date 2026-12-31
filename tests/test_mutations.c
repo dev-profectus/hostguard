@@ -1,0 +1,156 @@
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "netlisten.h"
+#include "perms.h"
+#include "report.h"
+#include "sshconf.h"
+#include "test.h"
+
+/*
+ * Broken versions of valid inputs, always the same ones. Each is copied to a block of its exact
+ * size, so that the sanitizers and Valgrind see any byte read outside it.
+ */
+#define ROUNDS 20000U
+
+static uint32_t state = 0x9E3779B9U;
+
+static size_t below(size_t limit)
+{
+    state ^= state << 13;
+    state ^= state >> 17;
+    state ^= state << 5;
+    return limit == 0 ? 0 : state % limit;
+}
+
+static char *mutate(const char *seed, size_t *len)
+{
+    static const char NASTY[] = "\0\n\r\"'\\#=: \t*?[~/\xff\xc3\x1b" "0aAF";
+    size_t seed_len = strlen(seed);
+    char *text = hg_copy(seed, seed_len);
+    char *exact;
+    size_t changes = 1 + below(4);
+
+    *len = seed_len;
+    for (size_t i = 0; i < changes && *len > 0; i++) {
+        size_t at = below(*len);
+        size_t count = 1 + below(*len - at);
+
+        switch (below(4)) {
+        case 0: /* one byte becomes another */
+            text[at] = NASTY[below(sizeof(NASTY) - 1)];
+            break;
+        case 1: /* a piece goes missing */
+            memmove(text + at, text + at + count, *len - at - count);
+            *len -= count;
+            break;
+        case 2: /* the end is cut */
+            *len = at;
+            break;
+        default: /* a piece is written over another */
+            memmove(text + below(*len - count + 1), text + at, count);
+            break;
+        }
+    }
+    exact = hg_resize(NULL, *len + 1, 1);
+    exact = hg_resize(exact, *len == 0 ? 1 : *len, 1);
+    memcpy(exact, text, *len);
+    free(text);
+    return exact;
+}
+
+static void include_nothing(void *ctx, struct hg_ssh *ssh, const char *pattern, const char *where,
+                            unsigned depth, enum hg_ssh_scope scope)
+{
+    size_t *calls = ctx;
+
+    (void)ssh;
+    (void)where;
+    (void)depth;
+    (void)scope;
+    *calls += strlen(pattern) < 4096 ? 1U : 0U;
+}
+
+/* Only the escapes of hg_json_string(), no control characters and no quote in the middle. */
+static bool is_json_string(const char *text)
+{
+    size_t len = strlen(text);
+
+    if (len < 2 || text[0] != '"' || text[len - 1] != '"') {
+        return false;
+    }
+    for (size_t i = 1; i < len - 1; i++) {
+        if ((unsigned char)text[i] < 0x20 || text[i] == '"') {
+            return false;
+        }
+        if (text[i] == '\\') {
+            i++;
+            if (text[i] == 'u') {
+                i += 4;
+            } else if (text[i] != '"' && text[i] != '\\') {
+                return false;
+            }
+            if (i >= len - 1) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+void test_mutations(void)
+{
+    static const char TABLE[] =
+        "  sl  local_address rem_address   st tx_queue rx_queue\n"
+        "   0: 00000000:0016 00000000:0000 0A 00000000:00000000 00:00000000\n"
+        "   1: 0100007F:1F90 00000000:0000 0A 00000000:00000000 00:00000000\n";
+    static const char TABLE6[] =
+        "  sl  local_address                         remote_address                        st\n"
+        "   0: 00000000000000000000000000000000:0016 00000000000000000000000000000000:0000 0A 0\n";
+    static const char SSHD[] =
+        "Include /etc/ssh/sshd_config.d/*.conf\n"
+        "PermitRootLogin \"prohibit-password\" # comment\n"
+        "PasswordAuthentication = no\n"
+        "Match User 'a b' Address 10.0.0.0/8\n\tPermitEmptyPasswords yes\n"
+        "Match all\nUsePAM yes\n";
+    static const char GROUP[] = "root:x:0:\nadm:x:4:a,b\nshadow:x:42:\n";
+    size_t bad = 0;
+
+    for (unsigned round = 0; round < ROUNDS; round++) {
+        size_t len;
+        char *text = mutate(round % 2 == 0 ? TABLE : TABLE6, &len);
+        struct hg_sockets sockets = {0};
+        size_t calls = 0;
+        struct hg_ssh ssh = {.include = include_nothing, .ctx = &calls};
+        struct hg_buf json = {0};
+        uint32_t gid = 0;
+        char *name;
+
+        hg_net_parse(text, len, round % 4 < 2 ? HG_TCP : HG_UDP, round % 2 != 0, &sockets);
+        bad += sockets.len > 2 ? 1U : 0U;
+        free(sockets.items);
+        free(text);
+
+        text = mutate(SSHD, &len);
+        hg_ssh_parse(&ssh, "sshd_config", text, len, 0, HG_SSH_GLOBAL);
+        for (size_t i = 0; i < ssh.len; i++) {
+            bad += strncmp(ssh.items[i].where, "sshd_config:", 12) == 0 ? 0U : 1U;
+        }
+        for (size_t i = 0; i < ssh.errors.len; i++) {
+            bad += strncmp(ssh.errors.items[i], "sshd_config:", 12) == 0 ? 0U : 1U;
+        }
+        hg_ssh_free(&ssh);
+        name = hg_copy(text, len);
+        hg_json_string(&json, name);
+        bad += is_json_string(json.data) ? 0U : 1U;
+        hg_buf_free(&json);
+        free(name);
+        free(text);
+
+        text = mutate(GROUP, &len);
+        hg_group_id(text, len, "shadow", &gid);
+        free(text);
+    }
+    CHECK_NUMBER(bad, 0);
+}

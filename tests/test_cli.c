@@ -1,0 +1,216 @@
+#include <fcntl.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include "fs.h"
+#include "report.h"
+#include "test.h"
+
+static const char *program;
+
+#define MAX_ARGUMENTS 48
+
+struct run {
+    int code; /* -1 if a signal ended it */
+    char *out;
+    char *err;
+};
+
+/* `arguments` is split at the spaces. The output goes to `out_path`, or to a file of its own. */
+static struct run run_program(const char *arguments, const char *out_path)
+{
+    struct run result = {.code = -1};
+    char *argv[MAX_ARGUMENTS + 2] = {hg_copy(program, strlen(program))};
+    size_t count = 1;
+    int status = 0;
+    pid_t child;
+
+    while (*arguments != '\0' && count <= MAX_ARGUMENTS) {
+        size_t len = strcspn(arguments, " ");
+
+        argv[count++] = hg_copy(arguments, len);
+        arguments += len + (arguments[len] == ' ' ? 1U : 0U);
+    }
+    fs_file("out", "");
+    child = fork();
+    if (child == 0) {
+        int out = open(out_path != NULL ? out_path : "out", O_WRONLY);
+        int err = open("err", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+
+        if (out < 0 || err < 0 || dup2(out, STDOUT_FILENO) < 0 || dup2(err, STDERR_FILENO) < 0) {
+            _exit(98);
+        }
+        close(out);
+        close(err);
+        execv(argv[0], argv);
+        _exit(98);
+    }
+    CHECK(child > 0 && waitpid(child, &status, 0) == child);
+    result.code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+    result.out = fs_read("out");
+    result.err = fs_read("err");
+    for (size_t i = 0; i < count; i++) {
+        free(argv[i]);
+    }
+    return result;
+}
+
+static void free_run(struct run *result)
+{
+    free(result->out);
+    free(result->err);
+}
+
+/* `out` and `err` have to start like this; "" means that there is nothing. */
+static void check_run(const char *arguments, int code, const char *out, const char *err, int line)
+{
+    struct run result = run_program(arguments, NULL);
+
+    test_number(result.code, code, __FILE__, line);
+    if (out[0] != '\0' && strlen(result.out) > strlen(out)) {
+        result.out[strlen(out)] = '\0';
+    }
+    if (err[0] != '\0' && strlen(result.err) > strlen(err)) {
+        result.err[strlen(err)] = '\0';
+    }
+    test_text(result.out, out, __FILE__, line);
+    test_text(result.err, err, __FILE__, line);
+    free_run(&result);
+}
+
+#define RUN(arguments, code, out, err) check_run(arguments, code, out, err, __LINE__)
+
+static void test_usage(void)
+{
+    RUN("--help", 0, "Usage: hostguard [options]\n", "");
+    RUN("--version", 0, "hostguard " HG_VERSION "\n", "");
+    RUN("--list-rules", 0, "HG001\tmedium\tTCP sockets on every interface\n", "");
+    RUN("--format json --help", 0, "Usage: ", "");
+
+    RUN("--nothing", 2, "", "hostguard: unknown option: \"--nothing\"\n");
+    RUN("-h", 2, "", "hostguard: unknown option: \"-h\"\n");
+    RUN("weak", 2, "", "hostguard: unknown option: \"weak\"\n");
+    RUN("--root", 2, "", "hostguard: missing value: \"--root\"\n");
+    RUN("--root=", 2, "", "hostguard: empty directory: \"--root\"\n");
+    RUN("--root none", 2, "", "hostguard: could not open the --root directory: No such file");
+    RUN("--root weak/etc/group", 2, "", "hostguard: could not open the --root directory: Not a");
+    RUN("--format xml", 2, "", "hostguard: unknown format: \"xml\"\n");
+    RUN("--format \x1b[2J\xff", 2, "", "hostguard: unknown format: \"\\u001b[2J\\ufffd\"\n");
+    RUN("--fail-on HIGH", 2, "", "hostguard: unknown severity: \"HIGH\"\n");
+    RUN("--ignore HG013", 2, "", "hostguard: unknown rule: \"HG013\"\n");
+    RUN("--ignore HG00", 2, "", "hostguard: unknown rule: \"HG00\"\n");
+    RUN("--allow-listen 22", 2, "", "hostguard: not a port like tcp/22: \"22\"\n");
+    RUN("--allow-listen tcp/", 2, "", "hostguard: not a port like tcp/22: \"tcp/\"\n");
+    RUN("--allow-listen tcp/0", 2, "", "hostguard: not a port like tcp/22: \"tcp/0\"\n");
+    RUN("--allow-listen tcp/65536", 2, "", "hostguard: not a port like tcp/22: ");
+    RUN("--allow-listen tcp/4294967318", 2, "", "hostguard: not a port like tcp/22: ");
+    RUN("--allow-listen tcp/+22", 2, "", "hostguard: not a port like tcp/22: ");
+    RUN("--allow-listen sctp/22", 2, "", "hostguard: not a port like tcp/22: ");
+}
+
+#define BY_OWNER "--ignore HG003 --ignore HG004 " /* they need files of root */
+#define SOCKETS_ONLY                                                                              \
+    "--root weak --fail-on low " BY_OWNER "--ignore HG005 --ignore HG006 --ignore HG007 "         \
+    "--ignore HG008 --ignore HG009 --ignore HG010 --ignore HG011 --ignore HG012 "
+#define TEXT "hostguard " HG_VERSION " - "
+
+static void test_exit_codes(void)
+{
+    RUN(BY_OWNER "--root hardened", 0, TEXT "hardened\n", "");
+    RUN(BY_OWNER "--root hardened --fail-on low", 0, TEXT "hardened\n", "");
+    RUN("--root weak", 1, TEXT "weak\n", "");
+    RUN("--root=weak --format=json --fail-on=critical", 1, "{\n", "");
+    RUN("--root weak --fail-on none", 0, TEXT "weak\n", "");
+    /* Without the critical ones, and then without the high ones. */
+    RUN("--root weak --ignore HG003 --ignore HG007 --fail-on critical", 0, TEXT "weak\n", "");
+    RUN(BY_OWNER "--root weak --ignore HG005 --ignore HG007", 1, TEXT "weak\n", "");
+    RUN(BY_OWNER "--root weak --ignore HG005 --ignore HG007 --ignore HG012", 0, TEXT "weak\n", "");
+    /* An incomplete audit is never a success, and a finding weighs more. */
+    RUN("--root hostile", 1, TEXT "hostile\n", "");
+    RUN("--root hostile --fail-on none", 3, TEXT "hostile\n", "");
+    RUN(BY_OWNER "--root hostile --ignore HG005", 3, TEXT "hostile\n", "");
+    RUN("--root void", 3, TEXT "void\n", "");
+    /* Every port allowed but one, and then all of them. */
+    RUN(SOCKETS_ONLY "--allow-listen=tcp/22 --allow-listen=tcp/8080 --allow-listen=tcp/3000 "
+                     "--allow-listen=udp/111",
+        1, TEXT "weak\n", "");
+    RUN(SOCKETS_ONLY "--allow-listen=tcp/22 --allow-listen=tcp/8080 --allow-listen=tcp/3000 "
+                     "--allow-listen=udp/111 --allow-listen udp/5353",
+        0, TEXT "weak\n", "");
+}
+
+static void check_golden(const char *tree, const char *format)
+{
+    struct hg_buf path = {0};
+    struct hg_buf arguments = {0};
+    struct hg_buf expected = {0};
+    struct run first;
+    struct run second;
+    char *golden;
+    char *mark;
+
+    hg_buf_str(&arguments, "--fail-on none --root ");
+    hg_buf_str(&arguments, tree);
+    hg_buf_str(&arguments, " --format ");
+    hg_buf_str(&arguments, format);
+    first = run_program(arguments.data, NULL);
+    second = run_program(arguments.data, NULL);
+    CHECK_TEXT(second.out, first.out);
+    if (geteuid() == 0) {
+        hg_buf_str(&path, "../golden/");
+        hg_buf_str(&path, tree);
+        hg_buf_str(&path, ".");
+        hg_buf_str(&path, format);
+        golden = fs_read(path.data);
+        mark = strstr(golden, "@VERSION@");
+        CHECK(mark != NULL);
+        if (mark != NULL) {
+            hg_buf_add(&expected, golden, (size_t)(mark - golden));
+            hg_buf_str(&expected, HG_VERSION);
+            hg_buf_str(&expected, mark + strlen("@VERSION@"));
+            CHECK_TEXT(first.out, expected.data);
+        }
+        free(golden);
+    }
+    free_run(&first);
+    free_run(&second);
+    hg_buf_free(&path);
+    hg_buf_free(&arguments);
+    hg_buf_free(&expected);
+}
+
+static void test_live_system(void)
+{
+    struct run result = run_program("--format json --fail-on none", NULL);
+
+    CHECK(result.code == 0 || result.code == 3);
+    CHECK(strncmp(result.out, "{\n  \"schema_version\": 1,\n", 25) == 0);
+    /* /proc/net is a link to self/net, and self is another one. */
+    CHECK(strstr(result.out, "/proc/net") == NULL);
+    CHECK_TEXT(result.err, "");
+    free_run(&result);
+
+    result = run_program("--root hardened", "/dev/full");
+    CHECK_NUMBER(result.code, 3);
+    CHECK(strncmp(result.err, "hostguard: could not write the report: ", 39) == 0);
+    free_run(&result);
+}
+
+void test_cli(const char *binary)
+{
+    static const char *const TREES[] = {"hardened", "weak", "ssh-include", "hostile"};
+
+    program = binary;
+    CHECK(chdir("fixtures") == 0);
+    test_usage();
+    test_exit_codes();
+    for (size_t i = 0; i < sizeof(TREES) / sizeof(TREES[0]); i++) {
+        check_golden(TREES[i], "text");
+        check_golden(TREES[i], "json");
+    }
+    test_live_system();
+    CHECK(chdir("..") == 0);
+}

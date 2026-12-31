@@ -1,0 +1,61 @@
+hostguard @VERSION@ - hostile
+
+FAIL     HG001  medium    TCP sockets on every interface
+           - tcp 0.0.0.0:22
+           ! /proc/net/tcp6:1: not in the format of the kernel
+           ! /proc/net/tcp:3: not in the format of the kernel
+           > Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen.
+FAIL     HG002  low       UDP sockets on every interface
+           - udp [::]:53
+           ! /proc/net/udp:1: not in the format of the kernel
+           > Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen.
+FAIL     HG003  critical  Permissions of /etc/shadow
+           - /etc/shadow: open to every user (mode 0644, uid 0, gid 0)
+           > chown root:shadow /etc/shadow && chmod 0640 /etc/shadow (root:root and 0600 where there is no shadow group).
+ERROR    HG004  high      Permissions of the SSH server configuration
+           ! /etc/ssh/self.conf: too many nested Include levels
+           ! /etc/ssh/self.conf:1: too many included files
+           ! /etc/ssh/sshd_config:2: Include of a path that is not supported
+           ! /etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported
+           ! /etc/ssh/sshd_config:3: unbalanced quotes
+           ! /etc/ssh/sshd_config:4: sshd does not accept this value
+           ! /etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block
+FAIL     HG005  high      SSH root login
+           - /etc/ssh/sshd_config:1: PermitRootLogin yes
+           ! /etc/ssh/self.conf: too many nested Include levels
+           ! /etc/ssh/self.conf:1: too many included files
+           ! /etc/ssh/sshd_config:2: Include of a path that is not supported
+           ! /etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported
+           ! /etc/ssh/sshd_config:3: unbalanced quotes
+           ! /etc/ssh/sshd_config:4: sshd does not accept this value
+           ! /etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block
+           > Set PermitRootLogin to no or prohibit-password.
+ERROR    HG006  medium    SSH password login
+           ! /etc/ssh/self.conf: too many nested Include levels
+           ! /etc/ssh/self.conf:1: too many included files
+           ! /etc/ssh/sshd_config:2: Include of a path that is not supported
+           ! /etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported
+           ! /etc/ssh/sshd_config:3: unbalanced quotes
+           ! /etc/ssh/sshd_config:4: sshd does not accept this value
+           ! /etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block
+ERROR    HG007  critical  SSH empty passwords
+           ! /etc/ssh/self.conf: too many nested Include levels
+           ! /etc/ssh/self.conf:1: too many included files
+           ! /etc/ssh/sshd_config:2: Include of a path that is not supported
+           ! /etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported
+           ! /etc/ssh/sshd_config:3: unbalanced quotes
+           ! /etc/ssh/sshd_config:4: sshd does not accept this value
+           ! /etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block
+ERROR    HG008  medium    Packet forwarding between interfaces
+           ! /proc/sys/net/ipv4/ip_forward: not a number
+           ! /proc/sys/net/ipv6/conf/all/forwarding: not a number
+ERROR    HG009  medium    Source address validation (rp_filter)
+           ! /proc/sys/net/ipv4/conf/all/rp_filter: not a number
+ERROR    HG010  low       Kernel addresses and log hidden from users
+           ! /proc/sys/kernel/kptr_restrict: not a number
+ERROR    HG011  medium    Restricted ptrace (Yama)
+           ! /proc/sys/kernel/yama/ptrace_scope: not a number
+PASS     HG012  high      World-writable critical paths
+
+Score: 49/100 | 1 passed, 4 failed, 0 ignored, 0 skipped, 7 with errors
+Incomplete: something could not be read, so the score is not final. Was it run as root?
