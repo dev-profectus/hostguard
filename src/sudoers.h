@@ -19,6 +19,7 @@ struct hg_sudo {
     struct hg_findings *errors;
     hg_sudo_include *include;
     void *ctx;
+    struct hg_findings *evidence; /* where every command may run without a password */
 };
 
 void hg_sudo_parse(struct hg_sudo *sudo, const char *file, const char *text, size_t len,

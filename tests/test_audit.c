@@ -444,6 +444,14 @@ static void test_sudoers_files(void)
     /* What is not there cannot add a rule. */
     CHANGE(SUDOERS, "@include a\n@includedir /b\n@includedir /etc/shadow\n", "P", SUDO_RULE, "");
 
+    /* The last one is in a file that sorts after the other. */
+    fs_file("hardened/etc/sudoers.d/z", "a ALL=NOPASSWD: ALL\n");
+    CHANGE(SUDOERS, "b ALL=(ALL) NOPASSWD: ALL\n@includedir sudoers.d\n", "P 17F", SUDO_RULE,
+           "/etc/sudoers.d/z:1: NOPASSWD: ALL|/etc/sudoers:1: NOPASSWD: ALL");
+    fs_remove("hardened/etc/sudoers.d/z");
+    CHANGE(SUDOERS, "b ALL=NOPASSWD: ls\n", "P 17E", SUDO_RULE,
+           "!/etc/sudoers:1: syntax that is not supported");
+
     if (geteuid() == 0) {
         fs_mode("hardened/etc/sudoers", 0460);
         TREE("hardened", "P 17F", HG_SUDOERS,
@@ -587,7 +595,7 @@ static void test_whole_trees(void)
     TREE("weak", "F", HG_RP_FILTER,
          "net.ipv4.conf.eth0.rp_filter = 0|net.ipv4.conf.wlan0.rp_filter = 0");
     TREE("weak", "F", HG_TCP_LISTEN, "tcp 0.0.0.0:22|tcp 0.0.0.0:8080|tcp [::]:22|tcp [::]:3000");
-    TREE("hostile", "E 1F 2F 3F 5F 12P 13F", HG_SSH_PASSWORDS,
+    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F", HG_SSH_PASSWORDS,
          "!/etc/ssh/self.conf: too many nested Include levels|"
          "/etc/ssh/self.conf:1: too many included files|"
          "/etc/ssh/sshd_config:2: Include of a path that is not supported|"
@@ -632,6 +640,7 @@ static void test_places_of_findings(void)
            "/etc/cron.d|/etc/cron.d/job|/etc/shadow|/etc/ssh/sshd_config|/usr/bin/tool");
     if (geteuid() == 0) {
         PLACES("weak", HG_SSHD_FILE, "/etc/ssh/sshd_config|/etc/ssh/sshd_config");
+        PLACES("weak", HG_SUDOERS, "/etc/sudoers|/etc/sudoers:2");
     }
     /* What is not set has a file, but no line. */
     PLACES("ssh-include", HG_SSH_PASSWORDS, "/etc/ssh/sshd_config:9|/etc/ssh/sshd_config");

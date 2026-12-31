@@ -80,11 +80,14 @@ ERROR    HG016  medium    SSH forwarding and login attempts
            ! /etc/ssh/sshd_config:4: sshd does not accept this value
            ! /etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block
            ! /etc/ssh/sshd_config:7: sshd does not accept this value
-ERROR    HG017  critical  Permissions of the sudoers files
+FAIL     HG017  critical  Sudo without a password and sudoers permissions
+           - /etc/sudoers:1: NOPASSWD: ALL
            ! /etc/self: too many nested include levels
            ! /etc/self:1: too many included files
+           ! /etc/sudoers:1: syntax that is not supported
            ! /etc/sudoers:2: an include with the host name is not supported
            ! /etc/sudoers:3: syntax that is not supported
+           > Take NOPASSWD out of the rules for ALL, or give it only to the commands that need it. chown root:root and chmod go-w each path listed.
 
-Score: 41/100 | 1 passed, 5 failed, 0 ignored, 0 skipped, 11 with errors
+Score: 16/100 | 1 passed, 6 failed, 0 ignored, 0 skipped, 10 with errors
 Incomplete: something could not be read, so the score is not final. Was it run as root?
