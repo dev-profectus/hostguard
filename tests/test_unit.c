@@ -140,7 +140,7 @@ static void check_ssh(const char *text, size_t len, const char *expected, int li
     for (size_t i = 0; i < ssh.len; i++) {
         hg_buf_str(&got, i == 0 ? "" : " ");
         hg_buf_str(&got, NAMES[ssh.items[i].key]);
-        hg_buf_str(&got, ssh.items[i].on ? "+" : "-");
+        hg_buf_str(&got, ssh.items[i].value != 0 ? "+" : "-");
         hg_buf_str(&got, SCOPES[ssh.items[i].scope]);
         hg_place_text(&got, (struct hg_place){ssh.items[i].file, ssh.items[i].line});
     }

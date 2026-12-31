@@ -252,17 +252,29 @@ done:
     hg_buf_free(&path);
 }
 
-/* Lists where `key` is "yes". If nothing sets it and sshd defaults to that, `file` is to blame. */
+/* What sshd uses for a keyword that nothing sets. */
+static const struct {
+    const char *name;
+    long value;
+} SSH_DEFAULTS[HG_SSH_KEYS] = {
+    [HG_SSH_ROOT_LOGIN] = {"PermitRootLogin", 0},
+    [HG_SSH_PASSWORD] = {"PasswordAuthentication", 1},
+    [HG_SSH_KBD_INTERACTIVE] = {"KbdInteractiveAuthentication", 1},
+    [HG_SSH_EMPTY_PASSWORDS] = {"PermitEmptyPasswords", 0},
+    [HG_SSH_USE_PAM] = {"UsePAM", 0},
+};
+
+/* Lists where `key` is "yes". If it is so by default, `file` is the one that has to set it. */
 static void ssh_evidence(const struct hg_ssh *ssh, const char *file, enum hg_ssh_key key,
-                         const char *name, bool on_by_default, const char *note,
-                         struct hg_result *result)
+                         const char *note, struct hg_result *result)
 {
+    const char *name = SSH_DEFAULTS[key].name;
     const struct hg_ssh_setting *rest = hg_ssh_find(ssh, key);
 
     for (size_t i = 0; i < ssh->len; i++) {
         const struct hg_ssh_setting *setting = &ssh->items[i];
 
-        if (setting->key == key && setting->on &&
+        if (setting->key == key && setting->value != 0 &&
             (setting->scope == HG_SSH_MATCH || setting == rest)) {
             struct hg_buf text = {0};
 
@@ -275,7 +287,7 @@ static void ssh_evidence(const struct hg_ssh *ssh, const char *file, enum hg_ssh
             hg_buf_free(&text);
         }
     }
-    if (on_by_default && ssh->errors.len == 0 && rest == NULL) {
+    if (rest == NULL && SSH_DEFAULTS[key].value != 0 && ssh->errors.len == 0) {
         add_text(result, file, name, " is not set (default: yes)", note);
     }
 }
@@ -298,15 +310,12 @@ static void audit_ssh(const struct audit *audit)
         struct hg_result *passwords = &audit->results[HG_SSH_PASSWORDS];
 
         check_ssh_dir(audit, SSH_DIR);
-        ssh_evidence(&ssh, file, HG_SSH_ROOT_LOGIN, "PermitRootLogin", false, "",
-                     &audit->results[HG_SSH_ROOT]);
-        ssh_evidence(&ssh, file, HG_SSH_EMPTY_PASSWORDS, "PermitEmptyPasswords", false, "",
-                     &audit->results[HG_SSH_EMPTY]);
-        ssh_evidence(&ssh, file, HG_SSH_PASSWORD, "PasswordAuthentication", true, "", passwords);
-        if (pam != NULL && pam->on) {
+        ssh_evidence(&ssh, file, HG_SSH_ROOT_LOGIN, "", &audit->results[HG_SSH_ROOT]);
+        ssh_evidence(&ssh, file, HG_SSH_EMPTY_PASSWORDS, "", &audit->results[HG_SSH_EMPTY]);
+        ssh_evidence(&ssh, file, HG_SSH_PASSWORD, "", passwords);
+        if (pam != NULL && pam->value != 0) {
             /* PAM asks for the password through this other method. */
-            ssh_evidence(&ssh, file, HG_SSH_KBD_INTERACTIVE, "KbdInteractiveAuthentication", true,
-                         ", and UsePAM is yes", passwords);
+            ssh_evidence(&ssh, file, HG_SSH_KBD_INTERACTIVE, ", and UsePAM is yes", passwords);
         }
     }
     for (size_t i = 0; i < sizeof(RULES) / sizeof(RULES[0]); i++) {

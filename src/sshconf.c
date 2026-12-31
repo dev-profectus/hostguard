@@ -134,20 +134,26 @@ static bool split_keyword(const char **cursor, const char *end, struct hg_buf *o
     return true;
 }
 
+/* False if sshd does not accept `text` for `key`. */
+static bool parse_value(enum hg_ssh_key key, const char *text, long *value)
+{
+    *value = same_word(text, "yes") ? 1 : 0;
+    if (*value == 1 || same_word(text, "no")) {
+        return true;
+    }
+    return key == HG_SSH_ROOT_LOGIN &&
+           (same_word(text, "prohibit-password") || same_word(text, "without-password") ||
+            same_word(text, "forced-commands-only"));
+}
+
 static void set_option(struct hg_ssh *ssh, enum hg_ssh_key key, const struct hg_list *arguments,
                        const struct context *in)
 {
-    const char *value = arguments->len == 1 ? arguments->items[0] : "";
-    bool on = same_word(value, "yes");
-    bool known = on || same_word(value, "no");
+    long value = 0;
     enum hg_ssh_scope scope = *in->scope;
     const struct hg_ssh_setting *before = hg_ssh_find(ssh, key);
 
-    if (key == HG_SSH_ROOT_LOGIN) {
-        known = known || same_word(value, "prohibit-password") ||
-                same_word(value, "without-password") || same_word(value, "forced-commands-only");
-    }
-    if (!known) {
+    if (arguments->len != 1 || !parse_value(key, arguments->items[0], &value)) {
         hg_config_error(&ssh->errors, in->at, "sshd does not accept this value");
         return;
     }
@@ -167,7 +173,7 @@ static void set_option(struct hg_ssh *ssh, enum hg_ssh_key key, const struct hg_
     ssh->items[ssh->len++] = (struct hg_ssh_setting){
         .key = key,
         .scope = scope,
-        .on = on,
+        .value = value,
         .file = hg_copy(in->at.path, strlen(in->at.path)),
         .line = in->at.line,
     };

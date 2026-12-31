@@ -27,7 +27,7 @@ enum hg_ssh_scope {
 struct hg_ssh_setting {
     enum hg_ssh_key key;
     enum hg_ssh_scope scope;
-    bool on; /* the value is "yes" */
+    long value; /* "yes" is 1, and any other word 0 */
     char *file;
     size_t line;
 };
