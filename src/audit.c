@@ -140,7 +140,7 @@ static void audit_shadow(const struct audit *audit)
     hg_settle(result, io != HG_IO_MISSING);
 }
 
-/* --- HG004 to HG007 --- */
+/* --- HG004 to HG007, HG016 --- */
 
 struct ssh_files {
     const struct audit *audit;
@@ -262,6 +262,9 @@ static const struct {
     [HG_SSH_KBD_INTERACTIVE] = {"KbdInteractiveAuthentication", 1},
     [HG_SSH_EMPTY_PASSWORDS] = {"PermitEmptyPasswords", 0},
     [HG_SSH_USE_PAM] = {"UsePAM", 0},
+    [HG_SSH_X11] = {"X11Forwarding", 0},
+    [HG_SSH_TCP] = {"AllowTcpForwarding", 1},
+    [HG_SSH_DISABLE] = {"DisableForwarding", 0},
 };
 
 /* Lists where `key` is "yes". If it is so by default, `file` is the one that has to set it. */
@@ -292,10 +295,24 @@ static void ssh_evidence(const struct hg_ssh *ssh, const char *file, enum hg_ssh
     }
 }
 
+/* For every connection: a Match block can turn it off again for some of them. */
+static bool forwarding_disabled(const struct hg_ssh *ssh)
+{
+    const struct hg_ssh_setting *rest = hg_ssh_find(ssh, HG_SSH_DISABLE);
+
+    for (size_t i = 0; i < ssh->len; i++) {
+        if (ssh->items[i].key == HG_SSH_DISABLE && ssh->items[i].scope == HG_SSH_MATCH &&
+            ssh->items[i].value == 0) {
+            return false;
+        }
+    }
+    return rest != NULL && rest->value != 0;
+}
+
 static void audit_ssh(const struct audit *audit)
 {
     static const enum hg_rule_index RULES[] = {HG_SSHD_FILE, HG_SSH_ROOT, HG_SSH_PASSWORDS,
-                                               HG_SSH_EMPTY};
+                                               HG_SSH_EMPTY, HG_SSH_FORWARDING};
     struct ssh_files files = {.audit = audit};
     struct hg_ssh ssh = {.include = include_ssh_files, .ctx = &files};
     const char *file = SSHD_CONFIG;
@@ -316,6 +333,10 @@ static void audit_ssh(const struct audit *audit)
         if (pam != NULL && pam->value != 0) {
             /* PAM asks for the password through this other method. */
             ssh_evidence(&ssh, file, HG_SSH_KBD_INTERACTIVE, ", and UsePAM is yes", passwords);
+        }
+        if (!forwarding_disabled(&ssh)) {
+            ssh_evidence(&ssh, file, HG_SSH_X11, "", &audit->results[HG_SSH_FORWARDING]);
+            ssh_evidence(&ssh, file, HG_SSH_TCP, "", &audit->results[HG_SSH_FORWARDING]);
         }
     }
     for (size_t i = 0; i < sizeof(RULES) / sizeof(RULES[0]); i++) {

@@ -5,7 +5,7 @@
   "root": "hostile",
   "score": 41,
   "complete": false,
-  "summary": {"pass": 1, "fail": 5, "ignored": 0, "skipped": 0, "error": 9},
+  "summary": {"pass": 1, "fail": 5, "ignored": 0, "skipped": 0, "error": 10},
   "rules": [
     {
       "id": "HG001",
@@ -66,9 +66,10 @@
         "/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported",
         "/etc/ssh/sshd_config:3: unbalanced quotes",
         "/etc/ssh/sshd_config:4: sshd does not accept this value",
-        "/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block"
+        "/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block",
+        "/etc/ssh/sshd_config:7: sshd does not accept this value"
       ],
-      "errors_total": 7
+      "errors_total": 8
     },
     {
       "id": "HG005",
@@ -87,9 +88,10 @@
         "/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported",
         "/etc/ssh/sshd_config:3: unbalanced quotes",
         "/etc/ssh/sshd_config:4: sshd does not accept this value",
-        "/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block"
+        "/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block",
+        "/etc/ssh/sshd_config:7: sshd does not accept this value"
       ],
-      "errors_total": 7
+      "errors_total": 8
     },
     {
       "id": "HG006",
@@ -106,9 +108,10 @@
         "/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported",
         "/etc/ssh/sshd_config:3: unbalanced quotes",
         "/etc/ssh/sshd_config:4: sshd does not accept this value",
-        "/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block"
+        "/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block",
+        "/etc/ssh/sshd_config:7: sshd does not accept this value"
       ],
-      "errors_total": 7
+      "errors_total": 8
     },
     {
       "id": "HG007",
@@ -125,9 +128,10 @@
         "/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported",
         "/etc/ssh/sshd_config:3: unbalanced quotes",
         "/etc/ssh/sshd_config:4: sshd does not accept this value",
-        "/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block"
+        "/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block",
+        "/etc/ssh/sshd_config:7: sshd does not accept this value"
       ],
-      "errors_total": 7
+      "errors_total": 8
     },
     {
       "id": "HG008",
@@ -236,6 +240,26 @@
         "/proc/sys/fs/suid_dumpable: not a number"
       ],
       "errors_total": 1
+    },
+    {
+      "id": "HG016",
+      "severity": "medium",
+      "status": "error",
+      "title": "SSH forwarding",
+      "fix": "Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/etc/ssh/self.conf: too many nested Include levels",
+        "/etc/ssh/self.conf:1: too many included files",
+        "/etc/ssh/sshd_config:2: Include of a path that is not supported",
+        "/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported",
+        "/etc/ssh/sshd_config:3: unbalanced quotes",
+        "/etc/ssh/sshd_config:4: sshd does not accept this value",
+        "/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block",
+        "/etc/ssh/sshd_config:7: sshd does not accept this value"
+      ],
+      "errors_total": 8
     }
   ]
 }

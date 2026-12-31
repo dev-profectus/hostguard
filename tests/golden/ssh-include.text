@@ -23,5 +23,8 @@ PASS     HG012  high      World-writable critical paths
 SKIPPED  HG013  medium    ICMP redirects and source routing
 SKIPPED  HG014  medium    Unprivileged BPF and kexec disabled
 SKIPPED  HG015  high      Protected links and SUID core dumps
+FAIL     HG016  medium    SSH forwarding
+           - /etc/ssh/match.inc:2: AllowTcpForwarding yes, in a Match block
+           > Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes.
 
-Score: 52/100 | 2 passed, 3 failed, 0 ignored, 10 skipped, 0 with errors
+Score: 44/100 | 2 passed, 4 failed, 0 ignored, 10 skipped, 0 with errors

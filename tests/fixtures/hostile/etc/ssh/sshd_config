@@ -4,3 +4,4 @@ PasswordAuthentication "no
 PermitEmptyPasswords perhaps
 Match User a
 UsePAM yes
+AllowTcpForwarding none

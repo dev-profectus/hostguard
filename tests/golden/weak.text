@@ -69,5 +69,9 @@ FAIL     HG015  high      Protected links and SUID core dumps
            - fs.protected_symlinks = 0
            - fs.suid_dumpable = 2
            > Set fs.protected_hardlinks and fs.protected_symlinks to 1, and fs.suid_dumpable to 0. systemd-coredump sets the last one to 2.
+FAIL     HG016  medium    SSH forwarding
+           - /etc/ssh/sshd_config:5: X11Forwarding yes
+           - AllowTcpForwarding is not set (default: yes)
+           > Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes.
 
-Score: 0/100 | 0 passed, 15 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 0/100 | 0 passed, 16 failed, 0 ignored, 0 skipped, 0 with errors

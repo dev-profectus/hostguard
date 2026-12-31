@@ -20,6 +20,7 @@ ERROR    HG004  high      Permissions of the SSH server configuration
            ! /etc/ssh/sshd_config:3: unbalanced quotes
            ! /etc/ssh/sshd_config:4: sshd does not accept this value
            ! /etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block
+           ! /etc/ssh/sshd_config:7: sshd does not accept this value
 FAIL     HG005  high      SSH root login
            - /etc/ssh/sshd_config:1: PermitRootLogin yes
            ! /etc/ssh/self.conf: too many nested Include levels
@@ -29,6 +30,7 @@ FAIL     HG005  high      SSH root login
            ! /etc/ssh/sshd_config:3: unbalanced quotes
            ! /etc/ssh/sshd_config:4: sshd does not accept this value
            ! /etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block
+           ! /etc/ssh/sshd_config:7: sshd does not accept this value
            > Set PermitRootLogin to no or prohibit-password.
 ERROR    HG006  medium    SSH password login
            ! /etc/ssh/self.conf: too many nested Include levels
@@ -38,6 +40,7 @@ ERROR    HG006  medium    SSH password login
            ! /etc/ssh/sshd_config:3: unbalanced quotes
            ! /etc/ssh/sshd_config:4: sshd does not accept this value
            ! /etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block
+           ! /etc/ssh/sshd_config:7: sshd does not accept this value
 ERROR    HG007  critical  SSH empty passwords
            ! /etc/ssh/self.conf: too many nested Include levels
            ! /etc/ssh/self.conf:1: too many included files
@@ -46,6 +49,7 @@ ERROR    HG007  critical  SSH empty passwords
            ! /etc/ssh/sshd_config:3: unbalanced quotes
            ! /etc/ssh/sshd_config:4: sshd does not accept this value
            ! /etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block
+           ! /etc/ssh/sshd_config:7: sshd does not accept this value
 ERROR    HG008  medium    Packet forwarding between interfaces
            ! /proc/sys/net/ipv4/ip_forward: not a number
            ! /proc/sys/net/ipv6/conf/all/forwarding: not a number
@@ -67,6 +71,15 @@ ERROR    HG014  medium    Unprivileged BPF and kexec disabled
            ! /proc/sys/kernel/unprivileged_bpf_disabled: not a number
 ERROR    HG015  high      Protected links and SUID core dumps
            ! /proc/sys/fs/suid_dumpable: not a number
+ERROR    HG016  medium    SSH forwarding
+           ! /etc/ssh/self.conf: too many nested Include levels
+           ! /etc/ssh/self.conf:1: too many included files
+           ! /etc/ssh/sshd_config:2: Include of a path that is not supported
+           ! /etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported
+           ! /etc/ssh/sshd_config:3: unbalanced quotes
+           ! /etc/ssh/sshd_config:4: sshd does not accept this value
+           ! /etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block
+           ! /etc/ssh/sshd_config:7: sshd does not accept this value
 
-Score: 41/100 | 1 passed, 5 failed, 0 ignored, 0 skipped, 9 with errors
+Score: 41/100 | 1 passed, 5 failed, 0 ignored, 0 skipped, 10 with errors
 Incomplete: something could not be read, so the score is not final. Was it run as root?

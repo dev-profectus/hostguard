@@ -13,6 +13,9 @@ static const struct {
     {"kbdinteractiveauthentication", HG_SSH_KBD_INTERACTIVE},
     {"permitemptypasswords", HG_SSH_EMPTY_PASSWORDS},
     {"usepam", HG_SSH_USE_PAM},
+    {"x11forwarding", HG_SSH_X11},
+    {"allowtcpforwarding", HG_SSH_TCP},
+    {"disableforwarding", HG_SSH_DISABLE},
     {"challengeresponseauthentication", HG_SSH_KBD_INTERACTIVE},
     {"skeyauthentication", HG_SSH_KBD_INTERACTIVE},
 };
@@ -140,6 +143,10 @@ static bool parse_value(enum hg_ssh_key key, const char *text, long *value)
     *value = same_word(text, "yes") ? 1 : 0;
     if (*value == 1 || same_word(text, "no")) {
         return true;
+    }
+    if (key == HG_SSH_TCP) {
+        *value = same_word(text, "all") ? 1 : 0;
+        return *value == 1 || same_word(text, "local") || same_word(text, "remote");
     }
     return key == HG_SSH_ROOT_LOGIN &&
            (same_word(text, "prohibit-password") || same_word(text, "without-password") ||

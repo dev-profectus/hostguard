@@ -130,7 +130,8 @@ static void include_memory(void *ctx, struct hg_ssh *ssh, const char *pattern, s
  */
 static void check_ssh(const char *text, size_t len, const char *expected, int line)
 {
-    static const char *const NAMES[] = {"root", "password", "kbd", "empty", "pam"};
+    static const char *const NAMES[] = {"root", "password", "kbd", "empty",
+                                        "pam",  "x11",      "tcp", "disable"};
     static const char *const SCOPES[] = {"", "@", "*"};
     struct hg_ssh ssh = {.include = include_memory};
     struct hg_buf got = {0};
@@ -191,6 +192,13 @@ static void test_ssh(void)
     SSH("PermitRootLogin maybe\n", "!c:1: " REFUSED);
     SSH("ChallengeResponseAuthentication no\nKbdInteractiveAuthentication yes\n", "kbd-c:1");
     SSH("SkeyAuthentication yes\n", "kbd+c:1");
+    SSH("X11Forwarding yes\nAllowTcpForwarding all\nDisableForwarding no\n",
+        "x11+c:1 tcp+c:2 disable-c:3");
+    SSH("AllowTcpForwarding Yes\n", "tcp+c:1");
+    SSH("AllowTcpForwarding local\n", "tcp-c:1");
+    SSH("AllowTcpForwarding REMOTE\n", "tcp-c:1");
+    SSH("X11Forwarding all\n", "!c:1: " REFUSED);
+    SSH("AllowTcpForwarding prohibit-password\n", "!c:1: " REFUSED);
     SSH("PermitEmptyPasswords yes\nUsePAM yes\nPasswordAuthentication no\n",
         "empty+c:1 pam+c:2 password-c:3");
 

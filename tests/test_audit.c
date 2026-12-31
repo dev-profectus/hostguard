@@ -285,7 +285,7 @@ static void test_redirects(void)
 
 static void test_ssh_rules(void)
 {
-    fs_file("hardened/etc/ssh/safe.conf", "PasswordAuthentication no\n");
+    fs_file("hardened/etc/ssh/safe.conf", "PasswordAuthentication no\nAllowTcpForwarding no\n");
     CHANGE(SSHD, SAFE "PermitRootLogin yes\n", "P 5F", HG_SSH_ROOT,
            "/etc/ssh/sshd_config:2: PermitRootLogin yes");
     CHANGE(SSHD, SAFE "PermitEmptyPasswords yes\n", "P 7F", HG_SSH_EMPTY,
@@ -300,9 +300,10 @@ static void test_ssh_rules(void)
     CHANGE(SSHD, "Match all\n" SAFE, "P", HG_SSH_PASSWORDS, "");
 
     CHANGE(SSHD, SAFE, "P", HG_SSH_PASSWORDS, "");
-    CHANGE(SSHD, "PasswordAuthentication yes\n", "P 6F", HG_SSH_PASSWORDS,
+    CHANGE(SSHD, "PasswordAuthentication yes\n", "P 6F 16F", HG_SSH_PASSWORDS,
            "/etc/ssh/sshd_config:1: PasswordAuthentication yes");
-    CHANGE(SSHD, "", "P 6F", HG_SSH_PASSWORDS, "PasswordAuthentication is not set (default: yes)");
+    CHANGE(SSHD, "", "P 6F 16F", HG_SSH_PASSWORDS,
+           "PasswordAuthentication is not set (default: yes)");
     CHANGE(SSHD, SAFE "UsePAM yes\n", "P 6F", HG_SSH_PASSWORDS,
            "KbdInteractiveAuthentication is not set (default: yes), and UsePAM is yes");
     CHANGE(SSHD, SAFE "UsePAM yes\nChallengeResponseAuthentication yes\n", "P 6F",
@@ -312,11 +313,11 @@ static void test_ssh_rules(void)
     CHANGE(SSHD, SAFE "UsePAM no\nKbdInteractiveAuthentication yes\n", "P", HG_SSH_PASSWORDS, "");
 
     /* What is not understood is never a pass, and hides nothing that was found. */
-    CHANGE(SSHD, "PermitRootLogin yes\nPasswordAuthentication \"no\n", "P 4E 5F 6E 7E",
+    CHANGE(SSHD, "PermitRootLogin yes\nPasswordAuthentication \"no\n", "P 4E 5F 6E 7E 16E",
            HG_SSH_PASSWORDS, "!/etc/ssh/sshd_config:2: unbalanced quotes");
-    CHANGE(SSHD, SAFE "Include */x.conf\n", "P 4E 5E 6E 7E", HG_SSH_ROOT,
+    CHANGE(SSHD, SAFE "Include */x.conf\n", "P 4E 5E 6E 7E 16E", HG_SSH_ROOT,
            "!/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported");
-    CHANGE(SSHD, NULL, "P 4S 5S 6S 7S", HG_SSH_ROOT, "");
+    CHANGE(SSHD, NULL, "P 4S 5S 6S 7S 16S", HG_SSH_ROOT, "");
     fs_dir("hardened/usr/etc");
     fs_dir("hardened/usr/etc/ssh");
     fs_file("hardened/usr/etc/ssh/sshd_config", SAFE "PermitRootLogin yes\n");
@@ -337,14 +338,49 @@ static void test_ssh_rules(void)
 
     /* As in Fedora, where one of the included files is a link. */
     fs_link("/etc/crypto/policy.config", "ssh-include/etc/ssh/sshd_config.d/15-link.conf");
-    TREE("ssh-include", "S 4P 5F 6F 7F 12P", HG_SSH_ROOT,
+    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F", HG_SSH_ROOT,
          "/etc/ssh/sshd_config.d/10-first.conf:3: PermitRootLogin yes, in a Match block");
-    TREE("ssh-include", "S 4P 5F 6F 7F 12P", HG_SSH_PASSWORDS,
+    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F", HG_SSH_PASSWORDS,
          "/etc/ssh/sshd_config:9: PasswordAuthentication yes, in a Match block|"
          "KbdInteractiveAuthentication is not set (default: yes), and UsePAM is yes");
-    TREE("ssh-include", "S 4P 5F 6F 7F 12P", HG_SSH_EMPTY,
+    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F", HG_SSH_EMPTY,
          "/etc/ssh/match.inc:1: PermitEmptyPasswords yes, in a Match block|"
          "/etc/ssh/sshd_config:11: PermitEmptyPasswords yes");
+}
+
+#define FORWARD "PasswordAuthentication no\n"
+#define TCP_DEFAULT "AllowTcpForwarding is not set (default: yes)"
+
+static void test_ssh_forwarding(void)
+{
+    CHANGE(SSHD, FORWARD, "P 16F", HG_SSH_FORWARDING, TCP_DEFAULT);
+    CHANGE(SSHD, FORWARD "AllowTcpForwarding yes\nX11Forwarding yes\n", "P 16F",
+           HG_SSH_FORWARDING,
+           "/etc/ssh/sshd_config:2: AllowTcpForwarding yes|"
+           "/etc/ssh/sshd_config:3: X11Forwarding yes");
+    CHANGE(SSHD, FORWARD "AllowTcpForwarding all\n", "P 16F", HG_SSH_FORWARDING,
+           "/etc/ssh/sshd_config:2: AllowTcpForwarding yes");
+    CHANGE(SSHD, FORWARD "AllowTcpForwarding no\nX11Forwarding no\n", "P", HG_SSH_FORWARDING, "");
+    CHANGE(SSHD, FORWARD "AllowTcpForwarding local\n", "P", HG_SSH_FORWARDING, "");
+    CHANGE(SSHD, FORWARD "AllowTcpForwarding remote\n", "P", HG_SSH_FORWARDING, "");
+    /* The first value wins, and a Match block can bring its own. */
+    CHANGE(SSHD, FORWARD "AllowTcpForwarding no\nAllowTcpForwarding yes\n", "P",
+           HG_SSH_FORWARDING, "");
+    CHANGE(SSHD, FORWARD "AllowTcpForwarding no\nMatch User a\nX11Forwarding yes\n", "P 16F",
+           HG_SSH_FORWARDING, "/etc/ssh/sshd_config:4: X11Forwarding yes, in a Match block");
+
+    /* DisableForwarding is over both of them, unless some connection does not get it. */
+    CHANGE(SSHD, FORWARD "X11Forwarding yes\nDisableForwarding yes\n", "P", HG_SSH_FORWARDING,
+           "");
+    CHANGE(SSHD, FORWARD "DisableForwarding no\n", "P 16F", HG_SSH_FORWARDING, TCP_DEFAULT);
+    CHANGE(SSHD, FORWARD "DisableForwarding yes\nMatch User a\nDisableForwarding no\n", "P 16F",
+           HG_SSH_FORWARDING, TCP_DEFAULT);
+    CHANGE(SSHD, FORWARD "Match User a\nDisableForwarding yes\n", "P 16F", HG_SSH_FORWARDING,
+           TCP_DEFAULT);
+    CHANGE(SSHD, FORWARD "DisableForwarding no\nMatch all\nDisableForwarding yes\n", "P",
+           HG_SSH_FORWARDING, "");
+    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F", HG_SSH_FORWARDING,
+         "/etc/ssh/match.inc:2: AllowTcpForwarding yes, in a Match block");
 }
 
 static void test_permission_rules(void)
@@ -382,7 +418,7 @@ static void test_permission_rules(void)
              "/etc/ssh/sshd_config.d/: writable by its group (mode 0775, uid 0, gid 0)");
         fs_mode("hardened/etc/ssh/sshd_config.d", 0755);
         fs_mode("ssh-include/etc/crypto", 0775);
-        TREE("ssh-include", "S 4F 5F 6F 7F 12P", HG_SSHD_FILE,
+        TREE("ssh-include", "S 4F 5F 6F 7F 12P 16F", HG_SSHD_FILE,
              "/etc/crypto/: writable by its group (mode 0775, uid 0, gid 0)");
         fs_mode("ssh-include/etc/crypto", 0755);
         CHECK(chown("hardened/etc/ssh", 1234, 0) == 0);
@@ -398,7 +434,7 @@ static void test_permission_rules(void)
         fs_mode("hardened/etc/shadow", 0);
         fs_mode("hardened/etc/ssh/sshd_config", 0);
         audit_tree("hardened", &report);
-        check_letters(&report, "P 3F 4F 5E 6E 7E", __LINE__);
+        check_letters(&report, "P 3F 4F 5E 6E 7E 16E", __LINE__);
         check_result(&report, HG_SSH_ROOT, "!/etc/ssh/sshd_config: Permission denied", __LINE__);
         CHECK_NUMBER(report.results[HG_SHADOW].errors.len, 0);
         CHECK(!hg_complete(&report));
@@ -447,7 +483,8 @@ static void test_whole_trees(void)
          "/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported|"
          "/etc/ssh/sshd_config:3: unbalanced quotes|"
          "/etc/ssh/sshd_config:4: sshd does not accept this value|"
-         "/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block");
+         "/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block|"
+         "/etc/ssh/sshd_config:7: sshd does not accept this value");
 
     /* Nothing there: on a tree the rules do not apply, on the running system it is an error. */
     fs_dir("void");
@@ -517,6 +554,7 @@ void test_audit(void)
     test_kernel_rules();
     test_redirects();
     test_ssh_rules();
+    test_ssh_forwarding();
     test_permission_rules();
     TREE("hardened", "P", HG_RULES, ""); /* every change was undone */
     CHECK(chdir("..") == 0);

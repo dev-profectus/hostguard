@@ -5,7 +5,7 @@
   "root": "hardened",
   "score": 100,
   "complete": true,
-  "summary": {"pass": 15, "fail": 0, "ignored": 0, "skipped": 0, "error": 0},
+  "summary": {"pass": 16, "fail": 0, "ignored": 0, "skipped": 0, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -167,6 +167,17 @@
       "status": "pass",
       "title": "Protected links and SUID core dumps",
       "fix": "Set fs.protected_hardlinks and fs.protected_symlinks to 1, and fs.suid_dumpable to 0. systemd-coredump sets the last one to 2.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG016",
+      "severity": "medium",
+      "status": "pass",
+      "title": "SSH forwarding",
+      "fix": "Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes.",
       "evidence": [],
       "evidence_total": 0,
       "errors": [],

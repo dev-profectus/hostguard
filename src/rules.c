@@ -43,6 +43,9 @@ const struct hg_rule hg_rules[HG_RULES] = {
     [HG_FILE_LINKS] = {"HG015", HG_HIGH, "Protected links and SUID core dumps",
                        "Set fs.protected_hardlinks and fs.protected_symlinks to 1, and "
                        "fs.suid_dumpable to 0. systemd-coredump sets the last one to 2."},
+    [HG_SSH_FORWARDING] = {"HG016", HG_MEDIUM, "SSH forwarding",
+                           "Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding "
+                           "to yes."},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

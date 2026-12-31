@@ -1,1 +1,2 @@
 PermitEmptyPasswords yes
+AllowTcpForwarding all

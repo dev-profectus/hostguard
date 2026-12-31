@@ -25,6 +25,7 @@ enum hg_rule_index {
     HG_REDIRECTS,
     HG_BPF_KEXEC,
     HG_FILE_LINKS,
+    HG_SSH_FORWARDING,
     HG_RULES
 };
 
