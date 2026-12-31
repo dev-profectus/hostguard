@@ -1,0 +1,8 @@
+# The rules of the system are in the directory.
+Defaults use_pty, env_reset
+Defaults secure_path="/usr/sbin:/usr/bin:/sbin:/bin"
+Cmnd_Alias REPORTS = /usr/bin/journalctl --unit=backup, /usr/bin/df
+
+root ALL=(ALL:ALL) ALL
+%sudo ALL=(ALL:ALL) ALL
+@includedir /etc/sudoers.d

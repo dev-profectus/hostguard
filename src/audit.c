@@ -5,10 +5,11 @@
 #include <string.h>
 
 #include "sshconf.h"
+#include "sudoers.h"
 
 #define MAX_CONFIG ((size_t)1024 * 1024)
-#define MAX_SSH_TOTAL ((size_t)4 * 1024 * 1024)
-#define MAX_SSH_FILES 256U
+#define MAX_CONFIG_TOTAL ((size_t)4 * 1024 * 1024)
+#define MAX_CONFIG_FILES 256U
 #define MAX_TABLE ((size_t)16 * 1024 * 1024)
 #define MAX_SYSCTL ((size_t)4096)
 #define MAX_NAMES ((size_t)10000)
@@ -18,6 +19,8 @@
 #define SSHD_CONFIG SSH_DIR "sshd_config"
 /* Where openSUSE keeps its own copy, used while the other one does not exist. */
 #define SSHD_VENDOR_CONFIG "/usr/etc/ssh/sshd_config"
+#define SUDOERS "/etc/sudoers"
+#define SUDOERS_VENDOR "/usr/etc/sudoers"
 
 struct audit {
     struct hg_root *root;
@@ -137,61 +140,73 @@ static void audit_shadow(const struct audit *audit)
     hg_settle(result, io != HG_IO_MISSING);
 }
 
-/* --- HG004 to HG007, HG016 --- */
+/* --- HG004 to HG007, HG016 and HG017: files that include others --- */
 
-struct ssh_files {
+struct config {
     const struct audit *audit;
+    struct hg_findings *owners; /* the files that others can change */
+    struct hg_findings *errors;
     size_t files;
     size_t includes;
     size_t bytes;
     bool stopped;
 };
 
-static bool ssh_limit(struct ssh_files *files, struct hg_ssh *ssh, struct hg_place at)
+static bool config_limit(struct config *config, struct hg_place at)
 {
-    if (!files->stopped && (files->files > MAX_SSH_FILES || files->includes > MAX_SSH_FILES ||
-                            files->bytes > MAX_SSH_TOTAL)) {
-        files->stopped = true;
-        hg_config_error(&ssh->errors, at, "too many included files");
+    if (!config->stopped &&
+        (config->files > MAX_CONFIG_FILES || config->includes > MAX_CONFIG_FILES ||
+         config->bytes > MAX_CONFIG_TOTAL)) {
+        config->stopped = true;
+        hg_config_error(config->errors, at, "too many included files");
     }
-    return files->stopped;
+    return config->stopped;
 }
 
 /* Whoever can change the directory can replace what is inside. */
-static void check_ssh_dir(const struct audit *audit, const char *path)
+static void check_config_dir(struct config *config, const char *path)
 {
+    struct hg_root *root = config->audit->root;
     struct hg_meta meta;
 
-    if (hg_root_stat(audit->root, path, &meta) == HG_IO_OK) {
-        hg_config_problems(path, &meta, &audit->results[HG_SSHD_FILE].evidence);
+    if (hg_root_stat(root, path, &meta) == HG_IO_OK) {
+        hg_config_problems(path, &meta, config->owners);
     }
 }
 
-static enum hg_io read_ssh_file(struct ssh_files *files, struct hg_ssh *ssh, const char *path,
-                                unsigned depth, enum hg_ssh_scope scope)
+static enum hg_io read_config(struct config *config, const char *path, struct hg_buf *text)
 {
-    const struct audit *audit = files->audit;
+    struct hg_root *root = config->audit->root;
     const struct hg_place at = {path, 0};
-    struct hg_buf text = {0};
     struct hg_meta meta;
-    enum hg_io io = hg_root_stat(audit->root, path, &meta);
+    enum hg_io io = hg_root_stat(root, path, &meta);
 
-    files->files++;
-    if (ssh_limit(files, ssh, at)) {
+    config->files++;
+    if (config_limit(config, at)) {
         return HG_IO_ERROR;
     }
     if (io == HG_IO_OK) {
         /* Its owner and mode count even if it cannot be opened. */
-        hg_config_problems(path, &meta, &audit->results[HG_SSHD_FILE].evidence);
-        io = hg_root_read(audit->root, path, MAX_CONFIG, &text, &meta);
+        hg_config_problems(path, &meta, config->owners);
+        io = hg_root_read(root, path, MAX_CONFIG, text, &meta);
     }
     if (io == HG_IO_ERROR) {
-        hg_config_error(&ssh->errors, at, audit->root->why);
+        hg_config_error(config->errors, at, root->why);
     } else if (io == HG_IO_OK) {
-        files->bytes += text.len;
-        if (!ssh_limit(files, ssh, at)) {
-            hg_ssh_parse(ssh, path, text.data, text.len, depth, scope);
-        }
+        config->bytes += text->len;
+        io = config_limit(config, at) ? HG_IO_ERROR : HG_IO_OK;
+    }
+    return io;
+}
+
+static enum hg_io read_ssh_file(struct config *config, struct hg_ssh *ssh, const char *path,
+                                unsigned depth, enum hg_ssh_scope scope)
+{
+    struct hg_buf text = {0};
+    enum hg_io io = read_config(config, path, &text);
+
+    if (io == HG_IO_OK) {
+        hg_ssh_parse(ssh, path, text.data, text.len, depth, scope);
     }
     hg_buf_free(&text);
     return io;
@@ -200,15 +215,15 @@ static enum hg_io read_ssh_file(struct ssh_files *files, struct hg_ssh *ssh, con
 static void include_ssh_files(void *ctx, struct hg_ssh *ssh, const char *pattern,
                               struct hg_place at, unsigned depth, enum hg_ssh_scope scope)
 {
-    struct ssh_files *files = ctx;
-    const struct audit *audit = files->audit;
+    struct config *config = ctx;
+    struct hg_root *root = config->audit->root;
     struct hg_buf path = {0};
     struct hg_list names = {0};
     const char *base;
     char *dir;
 
-    files->includes++;
-    if (ssh_limit(files, ssh, at)) {
+    config->includes++;
+    if (config_limit(config, at)) {
         return;
     }
     if (pattern[0] == '\0' || pattern[0] == '~') {
@@ -226,11 +241,11 @@ static void include_ssh_files(void *ctx, struct hg_ssh *ssh, const char *pattern
                         "Include with a wildcard in a directory is not supported");
         goto done;
     }
-    check_ssh_dir(audit, dir);
+    check_config_dir(config, dir);
     if (strpbrk(base, "*?[\\") == NULL) {
-        read_ssh_file(files, ssh, path.data, depth, scope);
-    } else if (hg_root_names(audit->root, dir, MAX_NAMES, &names) == HG_IO_ERROR) {
-        hg_config_error(&ssh->errors, (struct hg_place){dir, 0}, audit->root->why);
+        read_ssh_file(config, ssh, path.data, depth, scope);
+    } else if (hg_root_names(root, dir, MAX_NAMES, &names) == HG_IO_ERROR) {
+        hg_config_error(&ssh->errors, (struct hg_place){dir, 0}, root->why);
     } else {
         for (size_t i = 0; i < names.len; i++) {
             if (fnmatch(base, names.items[i], FNM_PERIOD) == 0) {
@@ -238,7 +253,7 @@ static void include_ssh_files(void *ctx, struct hg_ssh *ssh, const char *pattern
 
                 hg_buf_str(&file, dir);
                 hg_buf_str(&file, names.items[i]);
-                read_ssh_file(files, ssh, file.data, depth, scope);
+                read_ssh_file(config, ssh, file.data, depth, scope);
                 hg_buf_free(&file);
             }
         }
@@ -326,20 +341,23 @@ static void audit_ssh(const struct audit *audit)
 {
     static const enum hg_rule_index RULES[] = {HG_SSHD_FILE, HG_SSH_ROOT, HG_SSH_PASSWORDS,
                                                HG_SSH_EMPTY, HG_SSH_FORWARDING};
-    struct ssh_files files = {.audit = audit};
-    struct hg_ssh ssh = {.include = include_ssh_files, .ctx = &files};
+    struct config config = {.audit = audit, .owners = &audit->results[HG_SSHD_FILE].evidence};
+    struct hg_ssh ssh = {.include = include_ssh_files, .ctx = &config};
     const char *file = SSHD_CONFIG;
-    enum hg_io io = read_ssh_file(&files, &ssh, file, 0, HG_SSH_GLOBAL);
+    enum hg_io io;
+
+    config.errors = &ssh.errors;
+    io = read_ssh_file(&config, &ssh, file, 0, HG_SSH_GLOBAL);
 
     if (io == HG_IO_MISSING) {
         file = SSHD_VENDOR_CONFIG;
-        io = read_ssh_file(&files, &ssh, file, 0, HG_SSH_GLOBAL);
+        io = read_ssh_file(&config, &ssh, file, 0, HG_SSH_GLOBAL);
     }
     if (io != HG_IO_MISSING) {
         const struct hg_ssh_setting *pam = hg_ssh_find(&ssh, HG_SSH_USE_PAM);
         struct hg_result *passwords = &audit->results[HG_SSH_PASSWORDS];
 
-        check_ssh_dir(audit, SSH_DIR);
+        check_config_dir(&config, SSH_DIR);
         ssh_evidence(&ssh, file, HG_SSH_ROOT_LOGIN, "", &audit->results[HG_SSH_ROOT]);
         ssh_evidence(&ssh, file, HG_SSH_EMPTY_PASSWORDS, "", &audit->results[HG_SSH_EMPTY]);
         ssh_evidence(&ssh, file, HG_SSH_PASSWORD, "", passwords);
@@ -366,6 +384,109 @@ static void audit_ssh(const struct audit *audit)
         hg_settle(result, io != HG_IO_MISSING);
     }
     hg_ssh_free(&ssh);
+}
+
+/* --- HG017 --- */
+
+/* The directory of `path`, with the last `/`. */
+static char *directory_of(const char *path)
+{
+    return hg_copy(path, (size_t)(strrchr(path, '/') + 1 - path));
+}
+
+static enum hg_io read_sudoers(struct config *config, struct hg_sudo *sudo, const char *path,
+                               unsigned depth)
+{
+    struct hg_buf text = {0};
+    enum hg_io io = read_config(config, path, &text);
+
+    if (io != HG_IO_MISSING) {
+        char *dir = directory_of(path);
+
+        check_config_dir(config, dir);
+        free(dir);
+    }
+    if (io == HG_IO_OK) {
+        hg_sudo_parse(sudo, path, text.data, text.len, depth);
+    }
+    hg_buf_free(&text);
+    return io;
+}
+
+/* As sudo, without the names that have a dot or end in `~`, and without what is not a file. */
+static void read_sudoers_dir(struct config *config, struct hg_sudo *sudo, const char *dir,
+                             unsigned depth)
+{
+    struct hg_root *root = config->audit->root;
+    struct hg_list names = {0};
+
+    check_config_dir(config, dir);
+    if (hg_root_names(root, dir, MAX_NAMES, &names) == HG_IO_ERROR) {
+        hg_config_error(config->errors, (struct hg_place){dir, 0}, root->why);
+    }
+    for (size_t i = 0; i < names.len; i++) {
+        const char *name = names.items[i];
+        struct hg_buf path = {0};
+        struct hg_meta meta;
+
+        if (strchr(name, '.') != NULL || name[strlen(name) - 1] == '~') {
+            continue;
+        }
+        hg_buf_str(&path, dir);
+        hg_buf_str(&path, name);
+        if (hg_root_stat(root, path.data, &meta) != HG_IO_OK || meta.type == HG_FILE) {
+            read_sudoers(config, sudo, path.data, depth);
+        }
+        hg_buf_free(&path);
+    }
+    hg_list_free(&names);
+}
+
+static void include_sudoers(void *ctx, struct hg_sudo *sudo, const char *name, bool directory,
+                            struct hg_place at, unsigned depth)
+{
+    struct config *config = ctx;
+    struct hg_buf path = {0};
+
+    config->includes++;
+    if (config_limit(config, at)) {
+        return;
+    }
+    if (strstr(name, "%h") != NULL) {
+        hg_config_error(config->errors, at, "an include with the host name is not supported");
+        return;
+    }
+    if (name[0] != '/') {
+        char *dir = directory_of(at.path);
+
+        hg_buf_str(&path, dir);
+        free(dir);
+    }
+    hg_buf_str(&path, name);
+    if (directory) {
+        hg_buf_str(&path, path.data[path.len - 1] == '/' ? "" : "/");
+        read_sudoers_dir(config, sudo, path.data, depth);
+    } else {
+        read_sudoers(config, sudo, path.data, depth);
+    }
+    hg_buf_free(&path);
+}
+
+static void audit_sudoers(const struct audit *audit)
+{
+    struct hg_result *result = &audit->results[HG_SUDOERS];
+    struct config config = {
+        .audit = audit,
+        .owners = &result->evidence,
+        .errors = &result->errors,
+    };
+    struct hg_sudo sudo = {.errors = &result->errors, .include = include_sudoers, .ctx = &config};
+    enum hg_io io = read_sudoers(&config, &sudo, SUDOERS, 0);
+
+    if (io == HG_IO_MISSING) {
+        io = read_sudoers(&config, &sudo, SUDOERS_VENDOR, 0);
+    }
+    hg_settle(result, io != HG_IO_MISSING);
 }
 
 /* --- HG008 to HG011, HG013 to HG015 --- */
@@ -738,6 +859,7 @@ void hg_audit(struct hg_root *root, const struct hg_options *options, struct hg_
     audit_redirects(&audit);
     audit_sysctls(&audit, HG_BPF_KEXEC);
     audit_sysctls(&audit, HG_FILE_LINKS);
+    audit_sudoers(&audit);
     for (size_t i = 0; i < HG_RULES; i++) {
         if (options->ignored[i]) {
             hg_ignore(&report->results[i]);

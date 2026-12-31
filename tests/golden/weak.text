@@ -74,5 +74,8 @@ FAIL     HG016  medium    SSH forwarding and login attempts
            - /etc/ssh/sshd_config:6: MaxAuthTries 10
            - AllowTcpForwarding is not set (default: yes)
            > Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes, and MaxAuthTries to 4 or less.
+FAIL     HG017  critical  Permissions of the sudoers files
+           - /etc/sudoers: writable by its group (mode 0664, uid 0, gid 0)
+           > chown root:root and chmod go-w each path listed.
 
-Score: 0/100 | 0 passed, 16 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 0/100 | 0 passed, 17 failed, 0 ignored, 0 skipped, 0 with errors

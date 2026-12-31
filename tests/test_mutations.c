@@ -6,6 +6,7 @@
 #include "perms.h"
 #include "report.h"
 #include "sshconf.h"
+#include "sudoers.h"
 #include "test.h"
 
 /*
@@ -72,6 +73,29 @@ static void include_nothing(void *ctx, struct hg_ssh *ssh, const char *pattern, 
     *calls += strlen(pattern) < 4096 ? 1U : 0U;
 }
 
+static void include_no_sudoers(void *ctx, struct hg_sudo *sudo, const char *path, bool directory,
+                               struct hg_place at, unsigned depth)
+{
+    size_t *calls = ctx;
+
+    (void)sudo;
+    (void)directory;
+    (void)at;
+    (void)depth;
+    *calls += strlen(path) < 4096 ? 1U : 0U;
+}
+
+/* How many are not about a line of `path`. */
+static size_t misplaced(const struct hg_findings *list, const char *path)
+{
+    size_t bad = 0;
+
+    for (size_t i = 0; i < list->len; i++) {
+        bad += strcmp(list->items[i].path, path) == 0 ? 0U : 1U;
+    }
+    return bad;
+}
+
 /* Only the escapes of hg_json_string(), no control characters and no quote in the middle. */
 static bool is_json_string(const char *text)
 {
@@ -116,6 +140,12 @@ void test_mutations(void)
         "MaxAuthTries 6\n"
         "Match User 'a b' Address 10.0.0.0/8\n\tPermitEmptyPasswords yes\n"
         "Match all\nUsePAM yes\n";
+    static const char SUDOERS[] =
+        "Defaults env_reset, secure_path=\"/bin:/usr\\\"\", !lecture # comment\n"
+        "Defaults!/bin/ls, A !authenticate\n"
+        "Cmnd_Alias A = /bin/a b\\, c, !B : B = ^/c$ ^d$, ALL\n"
+        "%a, #1 b, !10.0.0.0/8 = (c : d) CWD=/e NOEXEC: \\\n NOPASSWD: sha224:61 A, ALL\n"
+        "@include \"/f g\"\n#includedir h\\ i\n";
     static const char GROUP[] = "root:x:0:\nadm:x:4:a,b\nshadow:x:42:\n";
     size_t bad = 0;
 
@@ -125,6 +155,8 @@ void test_mutations(void)
         struct hg_sockets sockets = {0};
         size_t calls = 0;
         struct hg_ssh ssh = {.include = include_nothing, .ctx = &calls};
+        struct hg_findings errors = {0};
+        struct hg_sudo sudo = {.errors = &errors, .include = include_no_sudoers, .ctx = &calls};
         struct hg_buf json = {0};
         uint32_t gid = 0;
         char *name;
@@ -139,15 +171,19 @@ void test_mutations(void)
         for (size_t i = 0; i < ssh.len; i++) {
             bad += strcmp(ssh.items[i].file, "sshd_config") == 0 && ssh.items[i].line > 0 ? 0U : 1U;
         }
-        for (size_t i = 0; i < ssh.errors.len; i++) {
-            bad += strcmp(ssh.errors.items[i].path, "sshd_config") == 0 ? 0U : 1U;
-        }
+        bad += misplaced(&ssh.errors, "sshd_config");
         hg_ssh_free(&ssh);
         name = hg_copy(text, len);
         hg_json_string(&json, name);
         bad += is_json_string(json.data) ? 0U : 1U;
         hg_buf_free(&json);
         free(name);
+        free(text);
+
+        text = mutate(SUDOERS, &len);
+        hg_sudo_parse(&sudo, "sudoers", text, len, 0);
+        bad += misplaced(&errors, "sudoers");
+        hg_findings_free(&errors);
         free(text);
 
         text = mutate(GROUP, &len);

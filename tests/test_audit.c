@@ -22,10 +22,12 @@ static void audit_tree(const char *tree, struct hg_report *report)
 /*
  * `expected` has the status of most rules and then, by number, the rules with another one: in
  * "P 9F" every rule passes and HG009 fails. The letters are Pass, Fail, Ignored, Skipped and
- * Error, for files that belong to root; without it, HG003 and HG004 also fail for the owner.
+ * Error, for files that belong to root; without it, HG003, HG004 and HG017 also fail for the
+ * owner.
  */
 static void check_letters(const struct hg_report *report, const char *expected, int line)
 {
+    static const enum hg_rule_index OWNERS[] = {HG_SHADOW, HG_SSHD_FILE, HG_SUDOERS};
     char got[HG_RULES + 1] = {0};
     char wanted[HG_RULES + 1] = {0};
     const char *cursor = expected + 1;
@@ -45,9 +47,11 @@ static void check_letters(const struct hg_report *report, const char *expected, 
         wanted[rule] = *end;
         cursor = end + 1;
     }
-    for (size_t i = HG_SHADOW; i <= HG_SSHD_FILE; i++) {
-        if (geteuid() != 0 && (wanted[i] == 'P' || wanted[i] == 'E')) {
-            wanted[i] = 'F';
+    for (size_t i = 0; i < sizeof(OWNERS) / sizeof(OWNERS[0]); i++) {
+        char *letter = &wanted[OWNERS[i]];
+
+        if (geteuid() != 0 && (*letter == 'P' || *letter == 'E')) {
+            *letter = 'F';
         }
     }
     test_text(got, wanted, __FILE__, line);
@@ -400,6 +404,93 @@ static void test_ssh_tries(void)
            "!/etc/ssh/sshd_config:3: sshd does not accept this value");
 }
 
+#define SUDOERS "etc/sudoers"
+/* Without root, the evidence has the owner of every file. */
+#define SUDO_RULE (geteuid() == 0 ? HG_SUDOERS : HG_RULES)
+
+/* Each file is small enough, but not all of them together. */
+static void test_sudoers_size(void)
+{
+    char path[] = "hardened/etc/sudoers.d/m0";
+    char *digit = &path[sizeof(path) - 2];
+    struct hg_buf text = {0};
+
+    for (size_t i = 0; i < 100000; i++) {
+        hg_buf_str(&text, "##########");
+    }
+    for (; *digit < '5'; (*digit)++) {
+        fs_file(path, text.data);
+    }
+    TREE("hardened", "P 17E", SUDO_RULE, "!/etc/sudoers.d/m4: too many included files");
+    while (*digit > '0') {
+        (*digit)--;
+        fs_remove(path);
+    }
+    hg_buf_free(&text);
+}
+
+static void test_sudoers_files(void)
+{
+    static const char PIECE[] = "hardened/etc/sudoers.d/backup";
+
+    CHANGE(SUDOERS, NULL, "P 17S", HG_SUDOERS, "");
+    CHANGE(SUDOERS, "", "P", SUDO_RULE, "");
+    CHANGE(SUDOERS, "@include %h\n", "P 17E", SUDO_RULE,
+           "!/etc/sudoers:1: an include with the host name is not supported");
+    CHANGE(SUDOERS, "@include sudoers.d\n", "P 17E", SUDO_RULE,
+           "!/etc/sudoers.d: not a regular file");
+    CHANGE(SUDOERS, "@include sudoers\n", "P 17E", SUDO_RULE,
+           "!/etc/sudoers: too many nested include levels");
+    /* What is not there cannot add a rule. */
+    CHANGE(SUDOERS, "@include a\n@includedir /b\n@includedir /etc/shadow\n", "P", SUDO_RULE, "");
+
+    if (geteuid() == 0) {
+        fs_mode("hardened/etc/sudoers", 0460);
+        TREE("hardened", "P 17F", HG_SUDOERS,
+             "/etc/sudoers: writable by its group (mode 0460, uid 0, gid 0)");
+        fs_mode("hardened/etc/sudoers", 0440);
+        CHECK(chown(PIECE, 1234, 0) == 0);
+        TREE("hardened", "P 17F", HG_SUDOERS,
+             "/etc/sudoers.d/backup: not owned by root (mode 0644, uid 1234, gid 0)");
+        CHANGE(SUDOERS, "@include sudoers.d/backup\n", "P 17F", HG_SUDOERS,
+               "/etc/sudoers.d/backup: not owned by root (mode 0644, uid 1234, gid 0)");
+        CHANGE(SUDOERS, "@includedir sudoers.d/\n", "P 17F", HG_SUDOERS,
+               "/etc/sudoers.d/backup: not owned by root (mode 0644, uid 1234, gid 0)");
+        CHANGE(SUDOERS, "", "P", HG_SUDOERS, "");
+        /* The names that sudo leaves out, and what is not a file. */
+        CHECK(rename(PIECE, "hardened/etc/sudoers.d/backup.old") == 0);
+        TREE("hardened", "P", HG_SUDOERS, "");
+        fs_mode("hardened/etc/sudoers.d", 0775); /* someone could add a file */
+        TREE("hardened", "P 17F", HG_SUDOERS,
+             "/etc/sudoers.d/: writable by its group (mode 0775, uid 0, gid 0)");
+        fs_mode("hardened/etc/sudoers.d", 0755);
+        CHECK(rename("hardened/etc/sudoers.d/backup.old", "hardened/etc/sudoers.d/backup~") == 0);
+        TREE("hardened", "P", HG_SUDOERS, "");
+        CHECK(rename("hardened/etc/sudoers.d/backup~", PIECE) == 0);
+        CHECK(chown(PIECE, 0, 0) == 0);
+        fs_fifo("hardened/etc/sudoers.d/pipe");
+        TREE("hardened", "P", HG_SUDOERS, "");
+        fs_remove("hardened/etc/sudoers.d/pipe");
+
+        fs_mode("hardened/etc/sudoers.d", 0775);
+        TREE("hardened", "P 17F", HG_SUDOERS,
+             "/etc/sudoers.d/: writable by its group (mode 0775, uid 0, gid 0)");
+        fs_mode("hardened/etc/sudoers.d", 0755);
+        fs_mode("hardened/etc", 0775);
+        TREE("hardened", "P 17F", HG_SUDOERS,
+             "/etc/: writable by its group (mode 0775, uid 0, gid 0)");
+        fs_mode("hardened/etc", 0755);
+    }
+
+    fs_dir("hardened/usr/etc");
+    fs_file("hardened/usr/etc/sudoers", "@include %h\n");
+    CHANGE(SUDOERS, NULL, "P 17E", SUDO_RULE,
+           "!/usr/etc/sudoers:1: an include with the host name is not supported");
+    TREE("hardened", "P", SUDO_RULE, ""); /* the one in /etc is used instead */
+    fs_remove("hardened/usr/etc/sudoers");
+    fs_remove("hardened/usr/etc");
+}
+
 static void test_permission_rules(void)
 {
     static const char STRANGE[] = "hardened/etc/a\x1b[2J\"\\\n\xff";
@@ -450,12 +541,15 @@ static void test_permission_rules(void)
         /* /etc/shadow is judged without opening it; sshd_config has to be read. */
         fs_mode("hardened/etc/shadow", 0);
         fs_mode("hardened/etc/ssh/sshd_config", 0);
+        fs_mode("hardened/etc/sudoers.d", 0);
         audit_tree("hardened", &report);
-        check_letters(&report, "P 3F 4F 5E 6E 7E 16E", __LINE__);
+        check_letters(&report, "P 3F 4F 5E 6E 7E 12E 16E", __LINE__);
         check_result(&report, HG_SSH_ROOT, "!/etc/ssh/sshd_config: Permission denied", __LINE__);
         CHECK_NUMBER(report.results[HG_SHADOW].errors.len, 0);
+        CHECK_NUMBER(report.results[HG_SUDOERS].errors.len, 1);
         CHECK(!hg_complete(&report));
         hg_report_free(&report);
+        fs_mode("hardened/etc/sudoers.d", 0755);
         fs_mode("hardened/etc/ssh/sshd_config", 0644);
         fs_mode("hardened/etc/shadow", 0640);
     }
@@ -550,6 +644,7 @@ static void prepare(void)
     fs_mode("hostile/etc/shadow", 0644);
     fs_mode("weak/etc/shadow", 0666);
     fs_mode("weak/etc/ssh/sshd_config", 0666);
+    fs_mode("weak/etc/sudoers", 0664);
     fs_mode("weak/etc/cron.d", 0777);
     fs_mode("weak/etc/cron.d/job", 0666);
     fs_mode("weak/usr/bin/tool", 0777);
@@ -573,6 +668,8 @@ void test_audit(void)
     test_ssh_rules();
     test_ssh_forwarding();
     test_ssh_tries();
+    test_sudoers_files();
+    test_sudoers_size();
     test_permission_rules();
     TREE("hardened", "P", HG_RULES, ""); /* every change was undone */
     CHECK(chdir("..") == 0);

@@ -5,7 +5,7 @@
   "root": "weak",
   "score": 0,
   "complete": true,
-  "summary": {"pass": 0, "fail": 16, "ignored": 0, "skipped": 0, "error": 0},
+  "summary": {"pass": 0, "fail": 17, "ignored": 0, "skipped": 0, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -238,6 +238,19 @@
         "AllowTcpForwarding is not set (default: yes)"
       ],
       "evidence_total": 3,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG017",
+      "severity": "critical",
+      "status": "fail",
+      "title": "Permissions of the sudoers files",
+      "fix": "chown root:root and chmod go-w each path listed.",
+      "evidence": [
+        "/etc/sudoers: writable by its group (mode 0664, uid 0, gid 0)"
+      ],
+      "evidence_total": 1,
       "errors": [],
       "errors_total": 0
     }

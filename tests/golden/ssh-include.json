@@ -5,7 +5,7 @@
   "root": "ssh-include",
   "score": 44,
   "complete": true,
-  "summary": {"pass": 2, "fail": 4, "ignored": 0, "skipped": 10, "error": 0},
+  "summary": {"pass": 2, "fail": 4, "ignored": 0, "skipped": 11, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -190,6 +190,17 @@
         "/etc/ssh/match.inc:2: AllowTcpForwarding yes, in a Match block"
       ],
       "evidence_total": 1,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG017",
+      "severity": "critical",
+      "status": "skipped",
+      "title": "Permissions of the sudoers files",
+      "fix": "chown root:root and chmod go-w each path listed.",
+      "evidence": [],
+      "evidence_total": 0,
       "errors": [],
       "errors_total": 0
     }

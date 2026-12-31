@@ -111,7 +111,7 @@ static void test_usage(void)
     RUN("--allow-listen sctp/22", 2, "", "hostguard: not a port like tcp/22: ");
 }
 
-#define BY_OWNER "--ignore HG003 --ignore HG004 " /* they need files of root */
+#define BY_OWNER "--ignore HG003 --ignore HG004 --ignore HG017 " /* they need files of root */
 #define TEXT "hostguard " HG_VERSION " - "
 
 /* A tree with nothing but the sockets of "weak". */
@@ -151,7 +151,8 @@ static void test_exit_codes(void)
     RUN("--root=weak --format=json --fail-on=critical", 1, "{\n", "");
     RUN("--root weak --fail-on none", 0, TEXT "weak\n", "");
     /* Without the critical ones, and then without the high ones. */
-    RUN("--root weak --ignore HG003 --ignore HG007 --fail-on critical", 0, TEXT "weak\n", "");
+    RUN("--root weak --ignore HG003 --ignore HG007 --ignore HG017 --fail-on critical", 0,
+        TEXT "weak\n", "");
     RUN(BY_OWNER "--root weak --ignore HG005 --ignore HG007", 1, TEXT "weak\n", "");
     RUN(BY_OWNER "--root weak --ignore HG005 --ignore HG007 --ignore HG012 --ignore HG015", 0,
         TEXT "weak\n", "");

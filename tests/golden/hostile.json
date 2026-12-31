@@ -5,7 +5,7 @@
   "root": "hostile",
   "score": 41,
   "complete": false,
-  "summary": {"pass": 1, "fail": 5, "ignored": 0, "skipped": 0, "error": 10},
+  "summary": {"pass": 1, "fail": 5, "ignored": 0, "skipped": 0, "error": 11},
   "rules": [
     {
       "id": "HG001",
@@ -260,6 +260,22 @@
         "/etc/ssh/sshd_config:7: sshd does not accept this value"
       ],
       "errors_total": 8
+    },
+    {
+      "id": "HG017",
+      "severity": "critical",
+      "status": "error",
+      "title": "Permissions of the sudoers files",
+      "fix": "chown root:root and chmod go-w each path listed.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/etc/self: too many nested include levels",
+        "/etc/self:1: too many included files",
+        "/etc/sudoers:2: an include with the host name is not supported",
+        "/etc/sudoers:3: syntax that is not supported"
+      ],
+      "errors_total": 4
     }
   ]
 }
