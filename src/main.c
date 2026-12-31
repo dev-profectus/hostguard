@@ -1,0 +1,247 @@
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "audit.h"
+#include "report.h"
+
+#define EXIT_FINDINGS 1
+#define EXIT_USAGE 2
+
+static const char USAGE[] =
+    "Usage: hostguard [options]\n"
+    "\n"
+    "Read-only hardening audit of a Linux system. Run it as root to read everything.\n"
+    "\n"
+    "  --root <dir>            Audit the system tree in <dir> instead of the running one\n"
+    "  --format <text|json>    Output format (default: text)\n"
+    "  --fail-on <severity>    none, low, medium, high or critical (default: high)\n"
+    "  --allow-listen <port>   Port that may listen on every interface, as tcp/22 or udp/53;\n"
+    "                          can be repeated\n"
+    "  --ignore <rule>         Accept the risk of a rule, as HG008; can be repeated\n"
+    "  --list-rules            Show the rules and exit\n"
+    "  --version               Show the version and exit\n"
+    "  --help                  Show this help and exit\n"
+    "\n"
+    "Exit codes: 0 nothing at the --fail-on severity or above, 1 something is, 2 wrong usage,\n"
+    "3 the audit is incomplete.\n";
+
+struct arguments {
+    const char *root;
+    bool json;
+    bool can_fail;
+    enum hg_severity threshold;
+    struct hg_port *allowed;
+    size_t allowed_cap;
+    struct hg_options options;
+};
+
+/* `argument` can come from a script, so nothing of it is printed as it is. */
+static int usage_error(const char *problem, const char *argument)
+{
+    struct hg_buf text = {0};
+
+    hg_json_string(&text, argument);
+    fprintf(stderr, "hostguard: %s: %s\nTry 'hostguard --help'.\n", problem, text.data);
+    hg_buf_free(&text);
+    return EXIT_USAGE;
+}
+
+static bool parse_port(const char *text, struct hg_port *port)
+{
+    unsigned long number = 0;
+
+    if (strncmp(text, "tcp/", 4) == 0) {
+        port->proto = HG_TCP;
+    } else if (strncmp(text, "udp/", 4) == 0) {
+        port->proto = HG_UDP;
+    } else {
+        return false;
+    }
+    for (text += 4; *text != '\0'; text++) {
+        if (*text < '0' || *text > '9') {
+            return false;
+        }
+        number = number * 10 + (unsigned long)(*text - '0');
+        if (number > UINT16_MAX) {
+            return false;
+        }
+    }
+    port->number = (uint16_t)number;
+    return number > 0;
+}
+
+static bool parse_rule(const char *text, size_t *index)
+{
+    for (size_t i = 0; i < HG_RULES; i++) {
+        if (strcmp(text, hg_rules[i].id) == 0) {
+            *index = i;
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Returns 0 or an exit code. */
+static int set_option(struct arguments *arguments, const char *name, const char *value)
+{
+    if (strcmp(name, "--root") == 0) {
+        arguments->root = value;
+        return *value == '\0' ? usage_error("empty directory", name) : 0;
+    }
+    if (strcmp(name, "--format") == 0) {
+        arguments->json = strcmp(value, "json") == 0;
+        return arguments->json || strcmp(value, "text") == 0
+                   ? 0
+                   : usage_error("unknown format", value);
+    }
+    if (strcmp(name, "--fail-on") == 0) {
+        arguments->can_fail = strcmp(value, "none") != 0;
+        return !arguments->can_fail || hg_severity_parse(value, &arguments->threshold)
+                   ? 0
+                   : usage_error("unknown severity", value);
+    }
+    if (strcmp(name, "--allow-listen") == 0) {
+        struct hg_port port;
+
+        if (!parse_port(value, &port)) {
+            return usage_error("not a port like tcp/22", value);
+        }
+        arguments->allowed = hg_grow(arguments->allowed, arguments->options.allowed_len,
+                                     &arguments->allowed_cap, sizeof(*arguments->allowed));
+        arguments->allowed[arguments->options.allowed_len++] = port;
+        return 0;
+    }
+    if (strcmp(name, "--ignore") == 0) {
+        size_t index = 0;
+
+        if (!parse_rule(value, &index)) {
+            return usage_error("unknown rule", value);
+        }
+        arguments->options.ignored[index] = true;
+        return 0;
+    }
+    return usage_error("unknown option", name);
+}
+
+static bool takes_value(const char *name)
+{
+    static const char *const NAMES[] = {"--root", "--format", "--fail-on", "--allow-listen",
+                                        "--ignore"};
+
+    for (size_t i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]); i++) {
+        if (strcmp(name, NAMES[i]) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Accepts `--name value` and `--name=value`. */
+static int parse_arguments(int argc, char **argv, struct arguments *arguments)
+{
+    for (int i = 1; i < argc; i++) {
+        size_t len = strncmp(argv[i], "--", 2) == 0 ? strcspn(argv[i], "=") : strlen(argv[i]);
+        const char *value = argv[i][len] == '=' ? argv[i] + len + 1 : NULL;
+        char *name = hg_copy(argv[i], len);
+        int code;
+
+        if (!takes_value(name)) {
+            code = usage_error("unknown option", argv[i]);
+        } else if (value == NULL && i + 1 == argc) {
+            code = usage_error("missing value", name);
+        } else {
+            code = set_option(arguments, name, value != NULL ? value : argv[++i]);
+        }
+        free(name);
+        if (code != 0) {
+            return code;
+        }
+    }
+    return 0;
+}
+
+static int print(const char *text, size_t len)
+{
+    if (fwrite(text, 1, len, stdout) != len || fflush(stdout) != 0) {
+        fprintf(stderr, "hostguard: could not write the report: %s\n", strerror(errno));
+        return HG_EXIT_INCOMPLETE;
+    }
+    return 0;
+}
+
+static int list_rules(void)
+{
+    struct hg_buf text = {0};
+    int code;
+
+    for (size_t i = 0; i < HG_RULES; i++) {
+        hg_buf_str(&text, hg_rules[i].id);
+        hg_buf_str(&text, "\t");
+        hg_buf_str(&text, hg_severity_name(hg_rules[i].severity));
+        hg_buf_str(&text, "\t");
+        hg_buf_str(&text, hg_rules[i].title);
+        hg_buf_str(&text, "\n");
+    }
+    code = print(text.data, text.len);
+    hg_buf_free(&text);
+    return code;
+}
+
+static int run(const struct arguments *arguments)
+{
+    struct hg_report report = {.root = arguments->root};
+    struct hg_root root;
+    struct hg_buf text = {0};
+    int code;
+
+    if (hg_root_open(&root, arguments->root) != HG_IO_OK) {
+        fprintf(stderr, "hostguard: could not open the --root directory: %s\n", root.why);
+        return EXIT_USAGE;
+    }
+    hg_audit(&root, &arguments->options, &report);
+    hg_root_close(&root);
+    if (arguments->json) {
+        hg_report_json(&report, &text);
+    } else {
+        hg_report_text(&report, &text);
+    }
+    code = print(text.data, text.len);
+    if (code == 0 && arguments->can_fail && hg_failed_at(&report, arguments->threshold)) {
+        code = EXIT_FINDINGS;
+    } else if (!hg_complete(&report)) {
+        code = HG_EXIT_INCOMPLETE;
+    }
+    hg_buf_free(&text);
+    hg_report_free(&report);
+    return code;
+}
+
+int main(int argc, char **argv)
+{
+    struct arguments arguments = {.root = NULL, .can_fail = true, .threshold = HG_HIGH};
+    int code;
+
+    /* These three win over anything else in the command line. */
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--help") == 0) {
+            return print(USAGE, sizeof(USAGE) - 1);
+        }
+        if (strcmp(argv[i], "--version") == 0) {
+            return print("hostguard " HG_VERSION "\n", sizeof("hostguard " HG_VERSION "\n") - 1);
+        }
+        if (strcmp(argv[i], "--list-rules") == 0) {
+            return list_rules();
+        }
+    }
+    code = parse_arguments(argc, argv, &arguments);
+    if (code == 0) {
+        arguments.options.live = arguments.root == NULL;
+        arguments.root = arguments.options.live ? "/" : arguments.root;
+        arguments.options.allowed = arguments.allowed;
+        code = run(&arguments);
+    }
+    free(arguments.allowed);
+    return code;
+}
