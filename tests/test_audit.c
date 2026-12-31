@@ -57,8 +57,8 @@ static void check_letters(const struct hg_report *report, const char *expected, 
 static void check_result(const struct hg_report *report, size_t rule, const char *expected,
                          int line)
 {
-    char *evidence = test_join(&report->results[rule].evidence);
-    char *errors = test_join(&report->results[rule].errors);
+    char *evidence = test_texts(&report->results[rule].evidence);
+    char *errors = test_texts(&report->results[rule].errors);
     struct hg_buf got = {0};
 
     hg_buf_str(&got, evidence);
@@ -80,6 +80,19 @@ static void check_tree(const char *tree, const char *letters, size_t rule, const
     if (rule < HG_RULES) {
         check_result(&report, rule, detail, line);
     }
+    hg_report_free(&report);
+}
+
+/* The files that the evidence of a rule points to. */
+static void check_places(const char *tree, size_t rule, const char *expected, int line)
+{
+    struct hg_report report;
+    char *got;
+
+    audit_tree(tree, &report);
+    got = test_places(&report.results[rule].evidence);
+    test_text(got, expected, __FILE__, line);
+    free(got);
     hg_report_free(&report);
 }
 
@@ -107,6 +120,7 @@ static void check_change(const char *path, const char *text, const char *letters
 #define CHANGE(path, text, letters, rule, detail)                                                 \
     check_change(path, text, letters, rule, detail, __LINE__)
 #define TREE(tree, letters, rule, detail) check_tree(tree, letters, rule, detail, __LINE__)
+#define PLACES(tree, rule, expected) check_places(tree, rule, expected, __LINE__)
 
 #define HEADING "  sl  local_address rem_address   st tx_queue\n"
 #define V6_ANY "00000000000000000000000000000000"
@@ -368,6 +382,24 @@ static void test_whole_trees(void)
     options.ignored[HG_WORLD_WRITABLE] = false;
 }
 
+static void test_places_of_findings(void)
+{
+    PLACES("weak", HG_TCP_LISTEN, "/proc/net/tcp|/proc/net/tcp|/proc/net/tcp6|/proc/net/tcp6");
+    PLACES("weak", HG_SSH_ROOT, "/etc/ssh/sshd_config:1");
+    PLACES("weak", HG_FORWARDING,
+           "/proc/sys/net/ipv4/ip_forward|/proc/sys/net/ipv6/conf/all/forwarding");
+    PLACES("weak", HG_RP_FILTER,
+           "/proc/sys/net/ipv4/conf/eth0/rp_filter|/proc/sys/net/ipv4/conf/wlan0/rp_filter");
+    PLACES("weak", HG_PTRACE, "/proc/sys/kernel/yama/ptrace_scope");
+    PLACES("weak", HG_WORLD_WRITABLE,
+           "/etc/cron.d|/etc/cron.d/job|/etc/shadow|/etc/ssh/sshd_config|/usr/bin/tool");
+    if (geteuid() == 0) {
+        PLACES("weak", HG_SSHD_FILE, "/etc/ssh/sshd_config|/etc/ssh/sshd_config");
+    }
+    /* What is not set has a file, but no line. */
+    PLACES("ssh-include", HG_SSH_PASSWORDS, "/etc/ssh/sshd_config:9|/etc/ssh/sshd_config");
+}
+
 /* What Git does not keep of the fixtures. */
 static void prepare(void)
 {
@@ -391,6 +423,7 @@ void test_audit(void)
     CHECK(chdir("fixtures") == 0);
     prepare();
     test_whole_trees();
+    test_places_of_findings();
     test_network_rules();
     test_kernel_rules();
     test_ssh_rules();

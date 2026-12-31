@@ -60,13 +60,13 @@ static char *mutate(const char *seed, size_t *len)
     return exact;
 }
 
-static void include_nothing(void *ctx, struct hg_ssh *ssh, const char *pattern, const char *where,
+static void include_nothing(void *ctx, struct hg_ssh *ssh, const char *pattern, struct hg_place at,
                             unsigned depth, enum hg_ssh_scope scope)
 {
     size_t *calls = ctx;
 
     (void)ssh;
-    (void)where;
+    (void)at;
     (void)depth;
     (void)scope;
     *calls += strlen(pattern) < 4096 ? 1U : 0U;
@@ -135,10 +135,10 @@ void test_mutations(void)
         text = mutate(SSHD, &len);
         hg_ssh_parse(&ssh, "sshd_config", text, len, 0, HG_SSH_GLOBAL);
         for (size_t i = 0; i < ssh.len; i++) {
-            bad += strncmp(ssh.items[i].where, "sshd_config:", 12) == 0 ? 0U : 1U;
+            bad += strcmp(ssh.items[i].file, "sshd_config") == 0 && ssh.items[i].line > 0 ? 0U : 1U;
         }
         for (size_t i = 0; i < ssh.errors.len; i++) {
-            bad += strncmp(ssh.errors.items[i], "sshd_config:", 12) == 0 ? 0U : 1U;
+            bad += strcmp(ssh.errors.items[i].path, "sshd_config") == 0 ? 0U : 1U;
         }
         hg_ssh_free(&ssh);
         name = hg_copy(text, len);

@@ -110,18 +110,18 @@ static const struct memory_file FILES[] = {
     {"deep", "Include deep\nMatch User a\nPermitRootLogin yes\n"},
 };
 
-static void include_memory(void *ctx, struct hg_ssh *ssh, const char *pattern, const char *where,
+static void include_memory(void *ctx, struct hg_ssh *ssh, const char *pattern, struct hg_place at,
                            unsigned depth, enum hg_ssh_scope scope)
 {
     (void)ctx;
-    (void)where;
+    (void)at;
     for (size_t i = 0; i < sizeof(FILES) / sizeof(FILES[0]); i++) {
         if (strcmp(pattern, FILES[i].pattern) == 0) {
             hg_ssh_parse(ssh, pattern, FILES[i].text, strlen(FILES[i].text), depth, scope);
             return;
         }
     }
-    hg_ssh_error(ssh, "include", pattern);
+    hg_config_error(&ssh->errors, (struct hg_place){"include", 0}, pattern);
 }
 
 /*
@@ -142,9 +142,9 @@ static void check_ssh(const char *text, size_t len, const char *expected, int li
         hg_buf_str(&got, NAMES[ssh.items[i].key]);
         hg_buf_str(&got, ssh.items[i].on ? "+" : "-");
         hg_buf_str(&got, SCOPES[ssh.items[i].scope]);
-        hg_buf_str(&got, ssh.items[i].where);
+        hg_place_text(&got, (struct hg_place){ssh.items[i].file, ssh.items[i].line});
     }
-    errors = test_join(&ssh.errors);
+    errors = test_texts(&ssh.errors);
     hg_buf_str(&got, ssh.errors.len > 0 ? "!" : "");
     hg_buf_str(&got, errors);
     test_text(got.data, expected, __FILE__, line);
@@ -235,7 +235,7 @@ static void check_mode(uint32_t uid, uint32_t gid, uint32_t mode, bool shadow, c
                        int line)
 {
     struct hg_meta meta = {.uid = uid, .gid = gid, .mode = mode};
-    struct hg_list problems = {0};
+    struct hg_findings problems = {0};
     char *got;
 
     if (shadow) {
@@ -243,10 +243,10 @@ static void check_mode(uint32_t uid, uint32_t gid, uint32_t mode, bool shadow, c
     } else {
         hg_config_problems("f", &meta, &problems);
     }
-    got = test_join(&problems);
+    got = test_texts(&problems);
     test_text(got, expected, __FILE__, line);
     free(got);
-    hg_list_free(&problems);
+    hg_findings_free(&problems);
 }
 
 #define SHADOW(uid, gid, mode, expected) check_mode(uid, gid, mode, true, expected, __LINE__)
@@ -263,7 +263,7 @@ static void check_group(const char *text, long expected, int line)
 static void test_permissions(void)
 {
     const struct hg_meta meta = {.uid = 0, .gid = 42, .mode = 0640};
-    struct hg_list problems = {0};
+    struct hg_findings problems = {0};
 
     SHADOW(0, 0, 0000, "");
     SHADOW(0, 0, 0400, "");
@@ -280,7 +280,7 @@ static void test_permissions(void)
     SHADOW(4294967295U, 0, 0600, "f: not owned by root (mode 0600, uid 4294967295, gid 0)");
     hg_shadow_problems("f", &meta, 0, &problems); /* a system without that group */
     CHECK_NUMBER(problems.len, 1);
-    hg_list_free(&problems);
+    hg_findings_free(&problems);
 
     CONFIG(0, 0, 0644, "");
     CONFIG(0, 0, 0600, "");
@@ -342,16 +342,31 @@ static void test_score(void)
     CHECK_NUMBER(hg_score(&report), 0);
 
     /* A failure does not hide that something could not be read. */
-    hg_list_add(&results[0].evidence, "b", 1);
-    hg_list_add(&results[0].evidence, "a", 1);
-    hg_list_add(&results[0].evidence, "b", 1);
-    hg_list_add(&results[0].errors, "e", 1);
+    hg_find_at(&results[0].evidence, (struct hg_place){"b", 0}, "x");
+    hg_find_at(&results[0].evidence, (struct hg_place){"a", 2}, "x");
+    hg_find_at(&results[0].evidence, (struct hg_place){"b", 0}, "x");
+    hg_find_at(&results[0].errors, (struct hg_place){"e", 0}, "x");
     hg_settle(&results[0], true);
     CHECK_NUMBER(results[0].status, HG_FAIL);
     CHECK_NUMBER(results[0].evidence.len, 2);
-    CHECK_TEXT(results[0].evidence.items[0], "a");
+    CHECK_TEXT(results[0].evidence.items[0].text, "a:2: x");
+    CHECK_TEXT(results[0].evidence.items[0].path, "a");
+    CHECK_NUMBER(results[0].evidence.items[0].line, 2);
+    CHECK_TEXT(results[0].evidence.items[1].text, "b: x");
     CHECK(!hg_complete(&report));
-    hg_list_free(&results[0].evidence);
+    hg_findings_free(&results[0].evidence);
+
+    /* Of a text that is repeated, the first line stays. */
+    for (size_t at = 3; at > 0; at--) {
+        struct hg_buf text = {0};
+
+        hg_buf_str(&text, "x");
+        hg_find(&results[0].evidence, (struct hg_place){"a", at}, &text);
+    }
+    hg_settle(&results[0], true);
+    CHECK_NUMBER(results[0].evidence.len, 1);
+    CHECK_NUMBER(results[0].evidence.items[0].line, 1);
+    hg_findings_free(&results[0].evidence);
     hg_settle(&results[0], true);
     CHECK_NUMBER(results[0].status, HG_ERROR);
     hg_ignore(&results[0]);
@@ -417,7 +432,7 @@ static void test_escaping(void)
         struct hg_buf item = {0};
 
         hg_buf_uint(&item, 100 + i);
-        hg_list_take(&report.results[0].evidence, &item);
+        hg_find(&report.results[0].evidence, (struct hg_place){"/f", 0}, &item);
     }
     hg_settle(&report.results[0], true);
     hg_report_text(&report, &text);
@@ -441,11 +456,11 @@ static void test_ssh_limits(void)
     CHECK_NUMBER(ssh.errors.len, 1);
     hg_ssh_free(&ssh);
 
-    for (size_t i = 0; i <= HG_SSH_MAX_ERRORS; i++) {
+    for (size_t i = 0; i <= HG_MAX_CONFIG_ERRORS; i++) {
         hg_buf_str(&text, "\"\n");
     }
     hg_ssh_parse(&ssh, "c", text.data, text.len, 0, HG_SSH_GLOBAL);
-    CHECK_NUMBER(ssh.errors.len, HG_SSH_MAX_ERRORS);
+    CHECK_NUMBER(ssh.errors.len, HG_MAX_CONFIG_ERRORS);
     hg_ssh_free(&ssh);
     hg_buf_free(&text);
 }

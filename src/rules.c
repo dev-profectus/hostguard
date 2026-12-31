@@ -61,8 +61,8 @@ const char *hg_status_name(enum hg_status status)
 
 void hg_settle(struct hg_result *result, bool applies)
 {
-    hg_list_sort(&result->evidence);
-    hg_list_sort(&result->errors);
+    hg_findings_sort(&result->evidence);
+    hg_findings_sort(&result->errors);
     if (result->evidence.len > 0) {
         result->status = HG_FAIL;
     } else if (result->errors.len > 0) {
@@ -74,8 +74,8 @@ void hg_settle(struct hg_result *result, bool applies)
 
 void hg_ignore(struct hg_result *result)
 {
-    hg_list_free(&result->evidence);
-    hg_list_free(&result->errors);
+    hg_findings_free(&result->evidence);
+    hg_findings_free(&result->errors);
     result->status = HG_IGNORED;
 }
 
@@ -124,7 +124,7 @@ bool hg_failed_at(const struct hg_report *report, enum hg_severity threshold)
 void hg_report_free(struct hg_report *report)
 {
     for (size_t i = 0; i < HG_RULES; i++) {
-        hg_list_free(&report->results[i].evidence);
-        hg_list_free(&report->results[i].errors);
+        hg_findings_free(&report->results[i].evidence);
+        hg_findings_free(&report->results[i].errors);
     }
 }

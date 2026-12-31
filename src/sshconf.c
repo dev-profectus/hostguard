@@ -17,8 +17,8 @@ static const struct {
     {"skeyauthentication", HG_SSH_KBD_INTERACTIVE},
 };
 
-struct place {
-    const char *where;
+struct context {
+    struct hg_place at;
     unsigned depth;
     enum hg_ssh_scope outer; /* where the file itself was included */
     enum hg_ssh_scope *scope;
@@ -46,19 +46,6 @@ static bool is_blank(char c)
     return c == ' ' || c == '\t' || c == '\r';
 }
 
-void hg_ssh_error(struct hg_ssh *ssh, const char *where, const char *problem)
-{
-    struct hg_buf text = {0};
-
-    if (ssh->errors.len == HG_SSH_MAX_ERRORS) {
-        return;
-    }
-    hg_buf_str(&text, where);
-    hg_buf_str(&text, ": ");
-    hg_buf_str(&text, problem);
-    hg_list_take(&ssh->errors, &text);
-}
-
 const struct hg_ssh_setting *hg_ssh_find(const struct hg_ssh *ssh, enum hg_ssh_key key)
 {
     return ssh->rest[key] == 0 ? NULL : &ssh->items[ssh->rest[key] - 1];
@@ -67,10 +54,10 @@ const struct hg_ssh_setting *hg_ssh_find(const struct hg_ssh *ssh, enum hg_ssh_k
 void hg_ssh_free(struct hg_ssh *ssh)
 {
     for (size_t i = 0; i < ssh->len; i++) {
-        free(ssh->items[i].where);
+        free(ssh->items[i].file);
     }
     free(ssh->items);
-    hg_list_free(&ssh->errors);
+    hg_findings_free(&ssh->errors);
     *ssh = (struct hg_ssh){0};
 }
 
@@ -148,12 +135,12 @@ static bool split_keyword(const char **cursor, const char *end, struct hg_buf *o
 }
 
 static void set_option(struct hg_ssh *ssh, enum hg_ssh_key key, const struct hg_list *arguments,
-                       const struct place *at)
+                       const struct context *in)
 {
     const char *value = arguments->len == 1 ? arguments->items[0] : "";
     bool on = same_word(value, "yes");
     bool known = on || same_word(value, "no");
-    enum hg_ssh_scope scope = *at->scope;
+    enum hg_ssh_scope scope = *in->scope;
     const struct hg_ssh_setting *before = hg_ssh_find(ssh, key);
 
     if (key == HG_SSH_ROOT_LOGIN) {
@@ -161,12 +148,13 @@ static void set_option(struct hg_ssh *ssh, enum hg_ssh_key key, const struct hg_
                 same_word(value, "without-password") || same_word(value, "forced-commands-only");
     }
     if (!known) {
-        hg_ssh_error(ssh, at->where, "sshd does not accept this value");
+        hg_config_error(&ssh->errors, in->at, "sshd does not accept this value");
         return;
     }
     if (key == HG_SSH_USE_PAM) {
         if (scope == HG_SSH_MATCH) {
-            hg_ssh_error(ssh, at->where, "sshd does not accept UsePAM inside a Match block");
+            hg_config_error(&ssh->errors, in->at,
+                            "sshd does not accept UsePAM inside a Match block");
             return;
         }
         scope = HG_SSH_GLOBAL; /* it is not set again for each connection */
@@ -180,7 +168,8 @@ static void set_option(struct hg_ssh *ssh, enum hg_ssh_key key, const struct hg_
         .key = key,
         .scope = scope,
         .on = on,
-        .where = hg_copy(at->where, strlen(at->where)),
+        .file = hg_copy(in->at.path, strlen(in->at.path)),
+        .line = in->at.line,
     };
     if (scope != HG_SSH_MATCH) {
         ssh->rest[key] = ssh->len;
@@ -188,33 +177,33 @@ static void set_option(struct hg_ssh *ssh, enum hg_ssh_key key, const struct hg_
 }
 
 static void apply(struct hg_ssh *ssh, const char *keyword, const struct hg_list *arguments,
-                  const struct place *at)
+                  const struct context *in)
 {
     if (same_word(keyword, "match")) {
         bool all = arguments->len == 1 && same_word(arguments->items[0], "all");
 
-        *at->scope = all && at->outer != HG_SSH_MATCH ? HG_SSH_MATCH_ALL : HG_SSH_MATCH;
+        *in->scope = all && in->outer != HG_SSH_MATCH ? HG_SSH_MATCH_ALL : HG_SSH_MATCH;
         return;
     }
     if (same_word(keyword, "include")) {
         if (arguments->len == 0) {
-            hg_ssh_error(ssh, at->where, "Include without a file");
+            hg_config_error(&ssh->errors, in->at, "Include without a file");
         }
         for (size_t i = 0; i < arguments->len; i++) {
-            ssh->include(ssh->ctx, ssh, arguments->items[i], at->where, at->depth + 1, *at->scope);
+            ssh->include(ssh->ctx, ssh, arguments->items[i], in->at, in->depth + 1, *in->scope);
         }
         return;
     }
     for (size_t i = 0; i < sizeof(KEYWORDS) / sizeof(KEYWORDS[0]); i++) {
         if (same_word(keyword, KEYWORDS[i].name)) {
-            set_option(ssh, KEYWORDS[i].key, arguments, at);
+            set_option(ssh, KEYWORDS[i].key, arguments, in);
             return;
         }
     }
 }
 
 static void parse_line(struct hg_ssh *ssh, const char *cursor, const char *end,
-                       const struct place *at)
+                       const struct context *in)
 {
     struct hg_buf keyword = {0};
     struct hg_list arguments = {0};
@@ -229,9 +218,9 @@ static void parse_line(struct hg_ssh *ssh, const char *cursor, const char *end,
         return;
     }
     if (split_keyword(&cursor, end, &keyword) && split_arguments(cursor, end, &arguments)) {
-        apply(ssh, keyword.data, &arguments, at);
+        apply(ssh, keyword.data, &arguments, in);
     } else {
-        hg_ssh_error(ssh, at->where, "unbalanced quotes");
+        hg_config_error(&ssh->errors, in->at, "unbalanced quotes");
     }
     hg_buf_free(&keyword);
     hg_list_free(&arguments);
@@ -246,7 +235,8 @@ void hg_ssh_parse(struct hg_ssh *ssh, const char *file, const char *text, size_t
     size_t number = 1;
 
     if (depth > HG_SSH_MAX_DEPTH) {
-        hg_ssh_error(ssh, file, "too many nested Include levels");
+        hg_config_error(&ssh->errors, (struct hg_place){file, 0},
+                        "too many nested Include levels");
         return;
     }
     if (len == 0) { /* `text` may be NULL */
@@ -254,23 +244,18 @@ void hg_ssh_parse(struct hg_ssh *ssh, const char *file, const char *text, size_t
     }
     end = text + len;
     if (memchr(text, '\0', len) != NULL) {
-        hg_ssh_error(ssh, file, "contains NUL bytes");
+        hg_config_error(&ssh->errors, (struct hg_place){file, 0}, "contains NUL bytes");
         return;
     }
     while (cursor < end) {
         const char *stop = memchr(cursor, '\n', (size_t)(end - cursor));
-        struct hg_buf where = {0};
-        struct place at = {.depth = depth, .outer = scope, .scope = &current};
+        const struct context in = {
+            .at = {file, number}, .depth = depth, .outer = scope, .scope = &current};
 
         if (stop == NULL) {
             stop = end;
         }
-        hg_buf_str(&where, file);
-        hg_buf_str(&where, ":");
-        hg_buf_uint(&where, number);
-        at.where = where.data;
-        parse_line(ssh, cursor, stop, &at);
-        hg_buf_free(&where);
+        parse_line(ssh, cursor, stop, &in);
         cursor = stop < end ? stop + 1 : end;
         number++;
     }

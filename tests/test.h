@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#include "buf.h"
+#include "findings.h"
 
 /* A failed check is counted and printed, and the test goes on. */
 void test_check(bool ok, const char *file, int line, const char *what);
@@ -17,6 +17,8 @@ void test_number(long got, long expected, const char *file, int line);
 
 /* The items separated by `|`, to be freed by the caller. */
 char *test_join(const struct hg_list *list);
+char *test_texts(const struct hg_findings *list);
+char *test_places(const struct hg_findings *list);
 
 void test_unit(void);
 void test_mutations(void);

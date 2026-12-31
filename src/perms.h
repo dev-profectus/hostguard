@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "buf.h"
+#include "findings.h"
 
 enum hg_type { HG_FILE, HG_DIR, HG_LINK, HG_OTHER };
 
@@ -23,8 +23,8 @@ bool hg_group_id(const char *text, size_t len, const char *name, uint32_t *gid);
 
 /* `shadow_gid` is 0, the group of root, when the system has no "shadow" group. */
 void hg_shadow_problems(const char *path, const struct hg_meta *meta, uint32_t shadow_gid,
-                        struct hg_list *out);
+                        struct hg_findings *out);
 /* For files that anybody may read but only root may change. */
-void hg_config_problems(const char *path, const struct hg_meta *meta, struct hg_list *out);
+void hg_config_problems(const char *path, const struct hg_meta *meta, struct hg_findings *out);
 
 #endif

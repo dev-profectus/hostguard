@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#include "buf.h"
+#include "findings.h"
 
 enum hg_severity { HG_LOW, HG_MEDIUM, HG_HIGH, HG_CRITICAL };
 
@@ -45,8 +45,8 @@ enum hg_status {
 
 struct hg_result {
     enum hg_status status;
-    struct hg_list evidence;
-    struct hg_list errors; /* a rule that failed can also have them */
+    struct hg_findings evidence;
+    struct hg_findings errors; /* a rule that failed can also have them */
 };
 
 struct hg_report {

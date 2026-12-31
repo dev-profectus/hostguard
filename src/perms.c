@@ -45,13 +45,11 @@ bool hg_group_id(const char *text, size_t len, const char *name, uint32_t *gid)
     return false;
 }
 
-static void add_problem(struct hg_list *out, const char *path, const struct hg_meta *meta,
+static void add_problem(struct hg_findings *out, const char *path, const struct hg_meta *meta,
                         const char *problem)
 {
     struct hg_buf text = {0};
 
-    hg_buf_str(&text, path);
-    hg_buf_str(&text, ": ");
     hg_buf_str(&text, problem);
     hg_buf_str(&text, " (mode ");
     hg_buf_mode(&text, meta->mode);
@@ -60,11 +58,12 @@ static void add_problem(struct hg_list *out, const char *path, const struct hg_m
     hg_buf_str(&text, ", gid ");
     hg_buf_uint(&text, meta->gid);
     hg_buf_str(&text, ")");
-    hg_list_take(out, &text);
+    hg_find_at(out, (struct hg_place){path, 0}, text.data);
+    hg_buf_free(&text);
 }
 
 void hg_shadow_problems(const char *path, const struct hg_meta *meta, uint32_t shadow_gid,
-                        struct hg_list *out)
+                        struct hg_findings *out)
 {
     if (meta->uid != 0) {
         add_problem(out, path, meta, "not owned by root");
@@ -80,7 +79,7 @@ void hg_shadow_problems(const char *path, const struct hg_meta *meta, uint32_t s
     }
 }
 
-void hg_config_problems(const char *path, const struct hg_meta *meta, struct hg_list *out)
+void hg_config_problems(const char *path, const struct hg_meta *meta, struct hg_findings *out)
 {
     if (meta->uid != 0) {
         add_problem(out, path, meta, "not owned by root");

@@ -46,6 +46,30 @@ char *test_join(const struct hg_list *list)
     return text.data;
 }
 
+char *test_texts(const struct hg_findings *list)
+{
+    struct hg_buf text = {0};
+
+    hg_buf_str(&text, "");
+    for (size_t i = 0; i < list->len; i++) {
+        hg_buf_str(&text, i == 0 ? "" : "|");
+        hg_buf_str(&text, list->items[i].text);
+    }
+    return text.data;
+}
+
+char *test_places(const struct hg_findings *list)
+{
+    struct hg_buf text = {0};
+
+    hg_buf_str(&text, "");
+    for (size_t i = 0; i < list->len; i++) {
+        hg_buf_str(&text, i == 0 ? "" : "|");
+        hg_place_text(&text, (struct hg_place){list->items[i].path, list->items[i].line});
+    }
+    return text.data;
+}
+
 int main(int argc, char **argv)
 {
     test_unit();

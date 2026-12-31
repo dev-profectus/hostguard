@@ -4,12 +4,10 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#include "buf.h"
+#include "findings.h"
 
 /* The same limit as sshd. */
 #define HG_SSH_MAX_DEPTH 16U
-/* More are not kept: with the first one, the result is already incomplete. */
-#define HG_SSH_MAX_ERRORS 1000U
 
 enum hg_ssh_key {
     HG_SSH_ROOT_LOGIN,
@@ -29,15 +27,16 @@ enum hg_ssh_scope {
 struct hg_ssh_setting {
     enum hg_ssh_key key;
     enum hg_ssh_scope scope;
-    bool on;     /* the value is "yes" */
-    char *where; /* file:line */
+    bool on; /* the value is "yes" */
+    char *file;
+    size_t line;
 };
 
 struct hg_ssh;
 
 /* Parses with hg_ssh_parse() every file that the pattern of an Include names. */
-typedef void hg_ssh_include(void *ctx, struct hg_ssh *ssh, const char *pattern, const char *where,
-                            unsigned depth, enum hg_ssh_scope scope);
+typedef void hg_ssh_include(void *ctx, struct hg_ssh *ssh, const char *pattern,
+                            struct hg_place at, unsigned depth, enum hg_ssh_scope scope);
 
 /*
  * The values that some connection can get. sshd uses the first one of the Match blocks that select
@@ -50,7 +49,7 @@ struct hg_ssh {
     size_t len;
     size_t cap;
     size_t rest[HG_SSH_KEYS]; /* 1 + the position of what hg_ssh_find() returns, or 0 */
-    struct hg_list errors;
+    struct hg_findings errors;
     hg_ssh_include *include;
     void *ctx;
 };
@@ -59,7 +58,6 @@ void hg_ssh_parse(struct hg_ssh *ssh, const char *file, const char *text, size_t
                   unsigned depth, enum hg_ssh_scope scope);
 /* The value for the connections that no Match block selects, or NULL. */
 const struct hg_ssh_setting *hg_ssh_find(const struct hg_ssh *ssh, enum hg_ssh_key key);
-void hg_ssh_error(struct hg_ssh *ssh, const char *where, const char *problem);
 void hg_ssh_free(struct hg_ssh *ssh);
 
 #endif

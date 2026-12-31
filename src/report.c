@@ -24,11 +24,11 @@ static void text_escaped(struct hg_buf *out, const char *text)
     }
 }
 
-static void text_list(struct hg_buf *out, const char *mark, const struct hg_list *list)
+static void text_list(struct hg_buf *out, const char *mark, const struct hg_findings *list)
 {
     for (size_t i = 0; i < list->len && i < HG_SHOWN; i++) {
         hg_buf_str(out, mark);
-        text_escaped(out, list->items[i]);
+        text_escaped(out, list->items[i].text);
         hg_buf_str(out, "\n");
     }
     if (list->len > HG_SHOWN) {
@@ -154,14 +154,14 @@ void hg_json_string(struct hg_buf *out, const char *text)
     hg_buf_str(out, "\"");
 }
 
-static void json_list(struct hg_buf *out, const char *name, const struct hg_list *list)
+static void json_list(struct hg_buf *out, const char *name, const struct hg_findings *list)
 {
     hg_buf_str(out, ",\n      \"");
     hg_buf_str(out, name);
     hg_buf_str(out, "\": [");
     for (size_t i = 0; i < list->len && i < HG_SHOWN; i++) {
         hg_buf_str(out, i == 0 ? "\n        " : ",\n        ");
-        hg_json_string(out, list->items[i]);
+        hg_json_string(out, list->items[i].text);
     }
     hg_buf_str(out, list->len > 0 ? "\n      ],\n      \"" : "],\n      \"");
     hg_buf_str(out, name);

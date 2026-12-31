@@ -25,20 +25,21 @@ struct audit {
     struct hg_result *results;
 };
 
-static void add_text(struct hg_list *list, const char *first, const char *second,
-                     const char *third)
+/* Evidence that does not start with the path. */
+static void add_text(struct hg_result *result, const char *path, const char *first,
+                     const char *second, const char *third)
 {
     struct hg_buf text = {0};
 
     hg_buf_str(&text, first);
     hg_buf_str(&text, second);
     hg_buf_str(&text, third);
-    hg_list_take(list, &text);
+    hg_find(&result->evidence, (struct hg_place){path, 0}, &text);
 }
 
 static void add_error(struct hg_result *result, const char *path, const char *why)
 {
-    add_text(&result->errors, path, ": ", why);
+    hg_find_at(&result->errors, (struct hg_place){path, 0}, why);
 }
 
 /* For the rules that read /proc: on the running system it has to be there. */
@@ -76,13 +77,8 @@ static bool read_table(const struct audit *audit, struct hg_result *result, cons
         size_t line = hg_net_parse(text.data, text.len, proto, v6, sockets);
 
         if (line != 0) {
-            struct hg_buf where = {0};
-
-            hg_buf_str(&where, path);
-            hg_buf_str(&where, ":");
-            hg_buf_uint(&where, line);
-            add_error(result, where.data, "not in the format of the kernel");
-            hg_buf_free(&where);
+            hg_find_at(&result->errors, (struct hg_place){path, line},
+                       "not in the format of the kernel");
         }
     }
     hg_buf_free(&text);
@@ -100,6 +96,7 @@ static void audit_sockets(const struct audit *audit, enum hg_proto proto)
     bool v6 = read_table(audit, result, v6_path, proto, true, &sockets);
 
     for (size_t i = 0; i < sockets.len; i++) {
+        struct hg_place at = {sockets.items[i].v6 ? v6_path : v4_path, 0};
         struct hg_buf text = {0};
 
         if (is_allowed(audit->options, proto, sockets.items[i].port)) {
@@ -108,7 +105,7 @@ static void audit_sockets(const struct audit *audit, enum hg_proto proto)
         hg_buf_str(&text, tcp ? "tcp " : "udp ");
         hg_buf_str(&text, sockets.items[i].v6 ? "[::]:" : "0.0.0.0:");
         hg_buf_uint(&text, sockets.items[i].port);
-        hg_list_take(&result->evidence, &text);
+        hg_find(&result->evidence, at, &text);
     }
     free(sockets.items);
     settle_proc(audit, result, v4 || v6, v4_path);
@@ -153,12 +150,12 @@ struct ssh_files {
     bool stopped;
 };
 
-static bool ssh_limit(struct ssh_files *files, struct hg_ssh *ssh, const char *where)
+static bool ssh_limit(struct ssh_files *files, struct hg_ssh *ssh, struct hg_place at)
 {
     if (!files->stopped && (files->files > MAX_SSH_FILES || files->includes > MAX_SSH_FILES ||
                             files->bytes > MAX_SSH_TOTAL)) {
         files->stopped = true;
-        hg_ssh_error(ssh, where, "too many included files");
+        hg_config_error(&ssh->errors, at, "too many included files");
     }
     return files->stopped;
 }
@@ -177,12 +174,13 @@ static enum hg_io read_ssh_file(struct ssh_files *files, struct hg_ssh *ssh, con
                                 unsigned depth, enum hg_ssh_scope scope)
 {
     const struct audit *audit = files->audit;
+    const struct hg_place at = {path, 0};
     struct hg_buf text = {0};
     struct hg_meta meta;
     enum hg_io io = hg_root_stat(audit->root, path, &meta);
 
     files->files++;
-    if (ssh_limit(files, ssh, path)) {
+    if (ssh_limit(files, ssh, at)) {
         return HG_IO_ERROR;
     }
     if (io == HG_IO_OK) {
@@ -191,10 +189,10 @@ static enum hg_io read_ssh_file(struct ssh_files *files, struct hg_ssh *ssh, con
         io = hg_root_read(audit->root, path, MAX_CONFIG, &text, &meta);
     }
     if (io == HG_IO_ERROR) {
-        hg_ssh_error(ssh, path, audit->root->why);
+        hg_config_error(&ssh->errors, at, audit->root->why);
     } else if (io == HG_IO_OK) {
         files->bytes += text.len;
-        if (!ssh_limit(files, ssh, path)) {
+        if (!ssh_limit(files, ssh, at)) {
             hg_ssh_parse(ssh, path, text.data, text.len, depth, scope);
         }
     }
@@ -203,7 +201,7 @@ static enum hg_io read_ssh_file(struct ssh_files *files, struct hg_ssh *ssh, con
 }
 
 static void include_ssh_files(void *ctx, struct hg_ssh *ssh, const char *pattern,
-                              const char *where, unsigned depth, enum hg_ssh_scope scope)
+                              struct hg_place at, unsigned depth, enum hg_ssh_scope scope)
 {
     struct ssh_files *files = ctx;
     const struct audit *audit = files->audit;
@@ -213,11 +211,11 @@ static void include_ssh_files(void *ctx, struct hg_ssh *ssh, const char *pattern
     char *dir;
 
     files->includes++;
-    if (ssh_limit(files, ssh, where)) {
+    if (ssh_limit(files, ssh, at)) {
         return;
     }
     if (pattern[0] == '\0' || pattern[0] == '~') {
-        hg_ssh_error(ssh, where, "Include of a path that is not supported");
+        hg_config_error(&ssh->errors, at, "Include of a path that is not supported");
         return;
     }
     if (pattern[0] != '/') {
@@ -227,14 +225,15 @@ static void include_ssh_files(void *ctx, struct hg_ssh *ssh, const char *pattern
     base = strrchr(path.data, '/') + 1;
     dir = hg_copy(path.data, (size_t)(base - path.data));
     if (strpbrk(dir, "*?[\\") != NULL) {
-        hg_ssh_error(ssh, where, "Include with a wildcard in a directory is not supported");
+        hg_config_error(&ssh->errors, at,
+                        "Include with a wildcard in a directory is not supported");
         goto done;
     }
     check_ssh_dir(audit, dir);
     if (strpbrk(base, "*?[\\") == NULL) {
         read_ssh_file(files, ssh, path.data, depth, scope);
     } else if (hg_root_names(audit->root, dir, MAX_NAMES, &names) == HG_IO_ERROR) {
-        hg_ssh_error(ssh, dir, audit->root->why);
+        hg_config_error(&ssh->errors, (struct hg_place){dir, 0}, audit->root->why);
     } else {
         for (size_t i = 0; i < names.len; i++) {
             if (fnmatch(base, names.items[i], FNM_PERIOD) == 0) {
@@ -253,9 +252,10 @@ done:
     hg_buf_free(&path);
 }
 
-/* Lists where `key` is "yes" and, if nothing sets it and sshd defaults to it, says so. */
-static void ssh_evidence(const struct hg_ssh *ssh, enum hg_ssh_key key, const char *name,
-                         bool on_by_default, const char *note, struct hg_result *result)
+/* Lists where `key` is "yes". If nothing sets it and sshd defaults to that, `file` is to blame. */
+static void ssh_evidence(const struct hg_ssh *ssh, const char *file, enum hg_ssh_key key,
+                         const char *name, bool on_by_default, const char *note,
+                         struct hg_result *result)
 {
     const struct hg_ssh_setting *rest = hg_ssh_find(ssh, key);
 
@@ -266,17 +266,17 @@ static void ssh_evidence(const struct hg_ssh *ssh, enum hg_ssh_key key, const ch
             (setting->scope == HG_SSH_MATCH || setting == rest)) {
             struct hg_buf text = {0};
 
-            hg_buf_str(&text, setting->where);
-            hg_buf_str(&text, ": ");
             hg_buf_str(&text, name);
             hg_buf_str(&text, " yes");
             hg_buf_str(&text, note);
             hg_buf_str(&text, setting->scope == HG_SSH_MATCH ? ", in a Match block" : "");
-            hg_list_take(&result->evidence, &text);
+            hg_find_at(&result->evidence, (struct hg_place){setting->file, setting->line},
+                       text.data);
+            hg_buf_free(&text);
         }
     }
     if (on_by_default && ssh->errors.len == 0 && rest == NULL) {
-        add_text(&result->evidence, name, " is not set (default: yes)", note);
+        add_text(result, file, name, " is not set (default: yes)", note);
     }
 }
 
@@ -286,24 +286,26 @@ static void audit_ssh(const struct audit *audit)
                                                HG_SSH_EMPTY};
     struct ssh_files files = {.audit = audit};
     struct hg_ssh ssh = {.include = include_ssh_files, .ctx = &files};
-    enum hg_io io = read_ssh_file(&files, &ssh, SSHD_CONFIG, 0, HG_SSH_GLOBAL);
+    const char *file = SSHD_CONFIG;
+    enum hg_io io = read_ssh_file(&files, &ssh, file, 0, HG_SSH_GLOBAL);
 
     if (io == HG_IO_MISSING) {
-        io = read_ssh_file(&files, &ssh, SSHD_VENDOR_CONFIG, 0, HG_SSH_GLOBAL);
+        file = SSHD_VENDOR_CONFIG;
+        io = read_ssh_file(&files, &ssh, file, 0, HG_SSH_GLOBAL);
     }
     if (io != HG_IO_MISSING) {
         const struct hg_ssh_setting *pam = hg_ssh_find(&ssh, HG_SSH_USE_PAM);
         struct hg_result *passwords = &audit->results[HG_SSH_PASSWORDS];
 
         check_ssh_dir(audit, SSH_DIR);
-        ssh_evidence(&ssh, HG_SSH_ROOT_LOGIN, "PermitRootLogin", false, "",
+        ssh_evidence(&ssh, file, HG_SSH_ROOT_LOGIN, "PermitRootLogin", false, "",
                      &audit->results[HG_SSH_ROOT]);
-        ssh_evidence(&ssh, HG_SSH_EMPTY_PASSWORDS, "PermitEmptyPasswords", false, "",
+        ssh_evidence(&ssh, file, HG_SSH_EMPTY_PASSWORDS, "PermitEmptyPasswords", false, "",
                      &audit->results[HG_SSH_EMPTY]);
-        ssh_evidence(&ssh, HG_SSH_PASSWORD, "PasswordAuthentication", true, "", passwords);
+        ssh_evidence(&ssh, file, HG_SSH_PASSWORD, "PasswordAuthentication", true, "", passwords);
         if (pam != NULL && pam->on) {
             /* PAM asks for the password through this other method. */
-            ssh_evidence(&ssh, HG_SSH_KBD_INTERACTIVE, "KbdInteractiveAuthentication", true,
+            ssh_evidence(&ssh, file, HG_SSH_KBD_INTERACTIVE, "KbdInteractiveAuthentication", true,
                          ", and UsePAM is yes", passwords);
         }
     }
@@ -311,7 +313,11 @@ static void audit_ssh(const struct audit *audit)
         struct hg_result *result = &audit->results[RULES[i]];
 
         for (size_t j = 0; j < ssh.errors.len; j++) {
-            hg_list_add(&result->errors, ssh.errors.items[j], strlen(ssh.errors.items[j]));
+            const struct hg_finding *error = &ssh.errors.items[j];
+            struct hg_buf text = {0};
+
+            hg_buf_str(&text, error->text);
+            hg_find(&result->errors, (struct hg_place){error->path, error->line}, &text);
         }
         hg_settle(result, io != HG_IO_MISSING);
     }
@@ -359,14 +365,14 @@ static enum hg_io read_sysctl(const struct audit *audit, struct hg_result *resul
     return io;
 }
 
-static void add_value(struct hg_result *result, const char *name, long value)
+static void add_value(struct hg_result *result, const char *path, const char *name, long value)
 {
     struct hg_buf text = {0};
 
     hg_buf_str(&text, name);
     hg_buf_str(&text, value < 0 ? " = -" : " = ");
     hg_buf_uint(&text, (uint64_t)(value < 0 ? -value : value));
-    hg_list_take(&result->evidence, &text);
+    hg_find(&result->evidence, (struct hg_place){path, 0}, &text);
 }
 
 struct sysctl {
@@ -387,7 +393,7 @@ static void audit_pair(const struct audit *audit, enum hg_rule_index rule,
 
         applies = applies || io != HG_IO_MISSING;
         if (io == HG_IO_OK && (value == 0) == zero_is_bad) {
-            add_value(result, pair[i].name, value);
+            add_value(result, pair[i].path, pair[i].name, value);
         }
     }
     settle_proc(audit, result, applies, pair[0].path);
@@ -428,7 +434,7 @@ static void audit_rp_filter(const struct audit *audit)
         hg_buf_str(&path, "/rp_filter");
         /* An interface can go away while this runs. */
         if (read_sysctl(audit, result, path.data, &value) == HG_IO_OK && value == 0) {
-            add_text(&result->evidence, "net.ipv4.conf.", name, ".rp_filter = 0");
+            add_text(result, path.data, "net.ipv4.conf.", name, ".rp_filter = 0");
         }
         hg_buf_free(&path);
     }
@@ -439,6 +445,7 @@ static void audit_rp_filter(const struct audit *audit)
 static void audit_ptrace(const struct audit *audit)
 {
     const char *path = "/proc/sys/kernel/yama/ptrace_scope";
+    const char *kernel = "/proc/sys/kernel";
     struct hg_result *result = &audit->results[HG_PTRACE];
     struct hg_meta meta;
     long value = 0;
@@ -446,14 +453,14 @@ static void audit_ptrace(const struct audit *audit)
     enum hg_io io = read_sysctl(audit, result, path, &value);
 
     if (io == HG_IO_OK && value == 0) {
-        add_value(result, "kernel.yama.ptrace_scope", value);
+        add_value(result, path, "kernel.yama.ptrace_scope", value);
     } else if (io == HG_IO_MISSING) {
-        io = hg_root_stat(audit->root, "/proc/sys/kernel", &meta);
+        io = hg_root_stat(audit->root, kernel, &meta);
         applies = io != HG_IO_MISSING;
         if (io == HG_IO_OK) {
-            add_text(&result->evidence, "the Yama security module is not enabled", "", "");
+            add_text(result, kernel, "the Yama security module is not enabled", "", "");
         } else if (io == HG_IO_ERROR) {
-            add_error(result, "/proc/sys/kernel", audit->root->why);
+            add_error(result, kernel, audit->root->why);
         }
     }
     settle_proc(audit, result, applies, path);
@@ -472,7 +479,7 @@ static void visit_path(void *ctx, const char *path, const struct hg_meta *meta)
         hg_buf_str(&text, " (mode ");
         hg_buf_mode(&text, meta->mode);
         hg_buf_str(&text, ")");
-        hg_list_take(&result->evidence, &text);
+        hg_find(&result->evidence, (struct hg_place){path, 0}, &text);
     }
 }
 
