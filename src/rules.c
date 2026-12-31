@@ -47,8 +47,8 @@ const struct hg_rule hg_rules[HG_RULES] = {
                            "Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding "
                            "to yes, and MaxAuthTries to 4 or less."},
     [HG_SUDOERS] = {"HG017", HG_CRITICAL, "Sudo without a password and sudoers permissions",
-                    "Take NOPASSWD out of the rules for ALL, or give it only to the commands that "
-                    "need it. chown root:root and chmod go-w each path listed."},
+                    "Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the "
+                    "commands that need it. chown root:root and chmod go-w each path listed."},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

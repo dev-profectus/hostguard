@@ -198,7 +198,7 @@
       "severity": "critical",
       "status": "skipped",
       "title": "Sudo without a password and sudoers permissions",
-      "fix": "Take NOPASSWD out of the rules for ALL, or give it only to the commands that need it. chown root:root and chmod go-w each path listed.",
+      "fix": "Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the commands that need it. chown root:root and chmod go-w each path listed.",
       "evidence": [],
       "evidence_total": 0,
       "errors": [],

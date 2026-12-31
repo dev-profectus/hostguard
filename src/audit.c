@@ -480,17 +480,13 @@ static void audit_sudoers(const struct audit *audit)
         .owners = &result->evidence,
         .errors = &result->errors,
     };
-    struct hg_sudo sudo = {
-        .errors = &result->errors,
-        .include = include_sudoers,
-        .ctx = &config,
-        .evidence = &result->evidence,
-    };
+    struct hg_sudo sudo = {.errors = &result->errors, .include = include_sudoers, .ctx = &config};
     enum hg_io io = read_sudoers(&config, &sudo, SUDOERS, 0);
 
     if (io == HG_IO_MISSING) {
         io = read_sudoers(&config, &sudo, SUDOERS_VENDOR, 0);
     }
+    hg_sudo_finish(&sudo, &result->evidence);
     hg_settle(result, io != HG_IO_MISSING);
 }
 

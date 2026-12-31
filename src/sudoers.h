@@ -8,6 +8,18 @@
 
 /* The same limit as sudo. */
 #define HG_SUDO_MAX_DEPTH 128U
+#define HG_SUDO_MAX_COMMANDS 100000U
+
+/* A command in a list: only ALL and the names of other lists matter. */
+struct hg_sudo_command {
+    char *alias; /* the list it is in, or NULL if it is one that needs no password */
+    char *name;  /* "ALL" or an alias */
+    bool negated;
+    const char *why; /* it needs no password, with the line that says so */
+    char *file;
+    size_t line;
+    bool seen[2];
+};
 
 struct hg_sudo;
 
@@ -19,10 +31,17 @@ struct hg_sudo {
     struct hg_findings *errors;
     hg_sudo_include *include;
     void *ctx;
-    struct hg_findings *evidence; /* where every command may run without a password */
+    /* Filled in by the parser, and all freed by hg_sudo_finish(). */
+    struct hg_sudo_command *commands;
+    size_t len;
+    size_t cap;
+    struct hg_findings defaults; /* where "Defaults !authenticate" is */
 };
 
 void hg_sudo_parse(struct hg_sudo *sudo, const char *file, const char *text, size_t len,
                    unsigned depth);
+/* After the last file, because an alias may come after its use: adds to `evidence` every place
+ * where all the commands may run without a password. */
+void hg_sudo_finish(struct hg_sudo *sudo, struct hg_findings *evidence);
 
 #endif

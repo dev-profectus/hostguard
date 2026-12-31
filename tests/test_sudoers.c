@@ -11,6 +11,7 @@ static const struct {
     const char *text;
 } FILES[] = {
     {"all", "a ALL=NOPASSWD: ALL\n"},
+    {"alias", "Cmnd_Alias FROM_FILE = ALL\n"},
     {"loop", "@include loop\n"},
 };
 
@@ -39,12 +40,13 @@ static void check_sudoers(const char *text, size_t len, const char *expected, in
     struct hg_buf got = {0};
     struct hg_findings evidence = {0};
     struct hg_findings errors = {0};
-    struct hg_sudo sudo = {
-        .errors = &errors, .include = include_memory, .ctx = &got, .evidence = &evidence};
+    struct hg_sudo sudo = {.errors = &errors, .include = include_memory, .ctx = &got};
     char *list;
 
     hg_buf_str(&got, "");
     hg_sudo_parse(&sudo, "c", text, len, 0);
+    hg_sudo_finish(&sudo, &evidence);
+    hg_findings_sort(&evidence);
     list = test_texts(&evidence);
     hg_buf_str(&got, list);
     free(list);
@@ -174,8 +176,83 @@ static void test_rules(void)
     SUDO("Defaults:a b=\"\\\" NOPASSWD: ALL\"\nHost_Alias A = b\nRunas_Alias A = b\n", "");
 }
 
+#define OPEN "Defaults !authenticate"
+#define NESTED ", through an alias"
+
+static void test_aliases(void)
+{
+    SUDO("Cmnd_Alias A = ALL\na ALL=NOPASSWD: A\n", "c:2: " ALL NESTED);
+    SUDO("a ALL=NOPASSWD: A\nCmd_Alias A = /bin/ls, ALL\n", "c:1: " ALL NESTED);
+    SUDO("a ALL=NOPASSWD: FROM_FILE\n@include alias\n", "c:1: " ALL NESTED);
+    SUDO("Cmnd_Alias A = /bin/ls : B1_ = \\\n ALL:C=D, B1_\na ALL=NOPASSWD: C\n",
+         "c:3: " ALL NESTED);
+    SUDO("Cmnd_Alias A = B : B = C : C = A, B, ALL\na ALL=NOPASSWD: A\n", "c:2: " ALL NESTED);
+
+    SUDO("Cmnd_Alias A = ALL\na ALL=A, NOPASSWD: !A, B\n", "");
+    SUDO("Cmnd_Alias A = /bin/ls, B\na ALL=NOPASSWD: A\n", "");
+    SUDO("User_Alias A = ALL\na ALL=NOPASSWD: A\n", "");
+    /* `!` makes an alias deny what it allowed, and allow what it denied. */
+    SUDO("Cmnd_Alias A = !ALL\na ALL=NOPASSWD: A\nb ALL=NOPASSWD: !A\n", "c:3: " ALL NESTED);
+    SUDO("Cmnd_Alias A = !B : B = !ALL\na ALL=NOPASSWD: A\n", "c:2: " ALL NESTED);
+
+    SUDO("Cmnd_Alias\nCmnd_Alias a = ALL\nCmnd_Alias A\nCmnd_Alias ALL = ALL\nCmnd_Alias A = b\n",
+         "!c:1: " REFUSED "|c:2: " REFUSED "|c:3: " REFUSED "|c:4: " REFUSED "|c:5: " REFUSED);
+}
+
+static void test_defaults(void)
+{
+    SUDO("Defaults !authenticate\n", "c:1: " OPEN);
+    SUDO("Defaults\tenv_reset, secure_path = \"/a:/b\", c += d\\ e ,\\\n ! authenticate\n",
+         "c:2: " OPEN);
+    SUDO("Defaults:a !authenticate\nDefaults@b !authenticate\nDefaults> c !authenticate\n",
+         "c:1: " OPEN "|c:2: " OPEN "|c:3: " OPEN);
+    SUDO("Defaults:\"a b\" , %:c, !d !authenticate\n", "c:1: " OPEN);
+    SUDO("Defaults a=\"!authenticate\", b=!authenticate\n", "!c:1: " REFUSED);
+    SUDO("Defaults a=\", !authenticate\", !b, !!authenticate, c -= d\n", "");
+    SUDO("Defaults !authenticated\n", "");
+
+    /* The last line wins, unless it is only for some users or hosts. */
+    SUDO("Defaults:a !authenticate\nDefaults !authenticate\nDefaults authenticate\n", "");
+    SUDO("Defaults !authenticate\nDefaults:a authenticate\n", "c:1: " OPEN);
+
+    /* Those with commands are read after all the others. */
+    SUDO("Defaults!ALL !authenticate\nDefaults authenticate\n", "c:1: " OPEN);
+    SUDO("Defaults!/bin/ls, /bin/a\\ b !authenticate\n", "");
+    SUDO("Defaults!ALL authenticate\nDefaults!!ALL !authenticate\n", "");
+    SUDO("Defaults! A !authenticate\nCmnd_Alias A = ALL\n", "c:1: " OPEN NESTED);
+
+    SUDO("Defaults\nDefaults A\nDefaults a=\nDefaults a b\nDefaults: a\nDefaults!a b\n",
+         "!c:1: " REFUSED "|c:2: " REFUSED "|c:3: " REFUSED "|c:4: " REFUSED "|c:5: " REFUSED
+         "|c:6: " REFUSED);
+}
+
+static void test_too_many_commands(void)
+{
+    struct hg_findings errors = {0};
+    struct hg_findings evidence = {0};
+    struct hg_sudo sudo = {.errors = &errors};
+    struct hg_buf text = {0};
+
+    hg_buf_str(&text, "a ALL=NOPASSWD: ALL");
+    for (size_t i = 0; i < HG_SUDO_MAX_COMMANDS; i++) {
+        hg_buf_str(&text, ",ALL");
+    }
+    hg_sudo_parse(&sudo, "c", text.data, text.len, 0);
+    CHECK_NUMBER(sudo.len, HG_SUDO_MAX_COMMANDS);
+    CHECK_NUMBER(errors.len, 1);
+    hg_sudo_finish(&sudo, &evidence);
+    hg_findings_sort(&evidence);
+    CHECK_NUMBER(evidence.len, 1);
+    hg_findings_free(&evidence);
+    hg_findings_free(&errors);
+    hg_buf_free(&text);
+}
+
 void test_sudoers(void)
 {
     test_includes();
     test_rules();
+    test_aliases();
+    test_defaults();
+    test_too_many_commands();
 }

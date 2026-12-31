@@ -157,10 +157,7 @@ void test_mutations(void)
         struct hg_ssh ssh = {.include = include_nothing, .ctx = &calls};
         struct hg_findings errors = {0};
         struct hg_findings evidence = {0};
-        struct hg_sudo sudo = {.errors = &errors,
-                               .include = include_no_sudoers,
-                               .ctx = &calls,
-                               .evidence = &evidence};
+        struct hg_sudo sudo = {.errors = &errors, .include = include_no_sudoers, .ctx = &calls};
         struct hg_buf json = {0};
         uint32_t gid = 0;
         char *name;
@@ -186,6 +183,7 @@ void test_mutations(void)
 
         text = mutate(SUDOERS, &len);
         hg_sudo_parse(&sudo, "sudoers", text, len, 0);
+        hg_sudo_finish(&sudo, &evidence);
         bad += misplaced(&errors, "sudoers") + misplaced(&evidence, "sudoers");
         hg_findings_free(&errors);
         hg_findings_free(&evidence);

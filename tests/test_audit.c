@@ -448,6 +448,10 @@ static void test_sudoers_files(void)
     fs_file("hardened/etc/sudoers.d/z", "a ALL=NOPASSWD: ALL\n");
     CHANGE(SUDOERS, "b ALL=(ALL) NOPASSWD: ALL\n@includedir sudoers.d\n", "P 17F", SUDO_RULE,
            "/etc/sudoers.d/z:1: NOPASSWD: ALL|/etc/sudoers:1: NOPASSWD: ALL");
+    fs_file("hardened/etc/sudoers.d/z", "Cmnd_Alias Z = ALL\nDefaults:a !authenticate\n");
+    CHANGE(SUDOERS, "b ALL=(ALL) NOPASSWD: Z\n@includedir sudoers.d\n", "P 17F", SUDO_RULE,
+           "/etc/sudoers.d/z:2: Defaults !authenticate|"
+           "/etc/sudoers:1: NOPASSWD: ALL, through an alias");
     fs_remove("hardened/etc/sudoers.d/z");
     CHANGE(SUDOERS, "b ALL=NOPASSWD: ls\n", "P 17E", SUDO_RULE,
            "!/etc/sudoers:1: syntax that is not supported");
@@ -640,7 +644,7 @@ static void test_places_of_findings(void)
            "/etc/cron.d|/etc/cron.d/job|/etc/shadow|/etc/ssh/sshd_config|/usr/bin/tool");
     if (geteuid() == 0) {
         PLACES("weak", HG_SSHD_FILE, "/etc/ssh/sshd_config|/etc/ssh/sshd_config");
-        PLACES("weak", HG_SUDOERS, "/etc/sudoers|/etc/sudoers:2");
+        PLACES("weak", HG_SUDOERS, "/etc/sudoers|/etc/sudoers:1|/etc/sudoers:2");
     }
     /* What is not set has a file, but no line. */
     PLACES("ssh-include", HG_SSH_PASSWORDS, "/etc/ssh/sshd_config:9|/etc/ssh/sshd_config");
