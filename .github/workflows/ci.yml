@@ -11,6 +11,110 @@ permissions:
   contents: read
 
 jobs:
+  # The runner is fixed: with -Werror, a newer compiler could fail without any change here.
+  build:
+    name: Build & Tests (${{ matrix.cc }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build with -Werror
+        run: make CC=${{ matrix.cc }}
+
+      - name: Tests as a normal user and as root
+        run: |
+          make check CC=${{ matrix.cc }}
+          sudo make check CC=${{ matrix.cc }}
+
+      - name: The binary cannot run programs, open sockets or write files
+        run: |
+          nm -D --undefined-only build/hostguard | awk '{print $NF}' | sed 's/@.*//' | sort | tee symbols.txt
+          if grep -E '^(_*(system|popen|fork|vfork|clone|exec[a-z]*|posix_spawn[a-z]*|socket|connect|bind|send[a-z]*|dlopen)(_chk)?|_*(strcpy|strcat|sprintf|vsprintf|gets|scanf)(_chk)?|(unlink|rename|link|symlink|mkdir|mkfifo|mknod|chmod|fchmod|chown|fchown|lchown)(at)?|creat|truncate|ftruncate|write|pwrite|setuid|setgid)$' symbols.txt; then
+            echo "a function that this program must not use"
+            exit 1
+          fi
+
+      - name: The hardening flags reached the binary
+        run: |
+          readelf -hW build/hostguard | grep -q 'Type:.*DYN'
+          readelf -lW build/hostguard | grep -q GNU_RELRO
+          readelf -dW build/hostguard | grep -q BIND_NOW
+          grep -q __stack_chk_fail symbols.txt
+          grep -q _chk symbols.txt
+
+      - name: Audit this runner
+        run: |
+          audit() { "$@" --format json --fail-on none > report.json || test $? = 3; }
+          audit ./build/hostguard
+          jq -e '.schema_version == 1 and (.rules | length) == 12' report.json
+          audit sudo ./build/hostguard
+          jq -e '.complete and (.rules | length) == 12' report.json
+          sudo ./build/hostguard --fail-on none
+
+  sanitizers:
+    name: ASan & UBSan (${{ matrix.cc }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Tests with the sanitizers
+        run: |
+          make check CC=${{ matrix.cc }} SANITIZE=1
+          sudo make check CC=${{ matrix.cc }} SANITIZE=1
+
+  valgrind:
+    name: Valgrind (${{ matrix.user }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        user: [runner, root]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Valgrind
+        run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends valgrind
+
+      - name: Tests under memcheck
+        env:
+          RUN: valgrind -q --trace-children=yes --leak-check=full --show-leak-kinds=all --errors-for-leak-kinds=all --error-exitcode=99
+        run: sudo -u ${{ matrix.user }} make check RUN="$RUN"
+
+  static-analysis:
+    name: cppcheck
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install cppcheck
+        run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends cppcheck
+
+      - name: Run cppcheck
+        run: |
+          cppcheck --version
+          cppcheck --std=c11 --enable=warning,performance,portability --check-level=exhaustive \
+            --error-exitcode=1 --inline-suppr --quiet -D_XOPEN_SOURCE=700 -Isrc src tests
+
   secret-scan:
     name: Secret Scan (Gitleaks)
     runs-on: ubuntu-24.04
