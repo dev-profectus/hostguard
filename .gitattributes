@@ -1,0 +1,4 @@
+* text=auto eol=lf
+
+# Read byte by byte by the tests: line endings and NUL bytes are part of the input.
+tests/fixtures/** -text
