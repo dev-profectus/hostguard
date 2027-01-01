@@ -32,7 +32,7 @@ struct hg_ssh_setting {
     enum hg_ssh_key key;
     enum hg_ssh_scope scope;
     long value; /* "yes" is 1, as is "all", and any other word 0. MaxAuthTries has a number */
-    char *file;
+    const char *file;
     size_t line;
 };
 
@@ -53,6 +53,7 @@ struct hg_ssh {
     size_t len;
     size_t cap;
     size_t rest[HG_SSH_KEYS]; /* 1 + the position of what hg_ssh_find() returns, or 0 */
+    struct hg_list files; /* the names that the settings point to */
     struct hg_findings errors;
     hg_ssh_include *include;
     void *ctx;

@@ -58,10 +58,8 @@ const struct hg_ssh_setting *hg_ssh_find(const struct hg_ssh *ssh, enum hg_ssh_k
 
 void hg_ssh_free(struct hg_ssh *ssh)
 {
-    for (size_t i = 0; i < ssh->len; i++) {
-        free(ssh->items[i].file);
-    }
     free(ssh->items);
+    hg_list_free(&ssh->files);
     hg_findings_free(&ssh->errors);
     *ssh = (struct hg_ssh){0};
 }
@@ -204,7 +202,7 @@ static void set_option(struct hg_ssh *ssh, enum hg_ssh_key key, const struct hg_
         .key = key,
         .scope = scope,
         .value = value,
-        .file = hg_copy(in->at.path, strlen(in->at.path)),
+        .file = in->at.path,
         .line = in->at.line,
     };
     if (scope != HG_SSH_MATCH) {
@@ -283,6 +281,9 @@ void hg_ssh_parse(struct hg_ssh *ssh, const char *file, const char *text, size_t
         hg_config_error(&ssh->errors, (struct hg_place){file, 0}, "contains NUL bytes");
         return;
     }
+    /* One copy for all the settings of the file: one in each could take up gigabytes. */
+    hg_list_add(&ssh->files, file, strlen(file));
+    file = ssh->files.items[ssh->files.len - 1];
     while (cursor < end) {
         const char *stop = memchr(cursor, '\n', (size_t)(end - cursor));
         const struct context in = {

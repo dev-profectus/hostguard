@@ -645,6 +645,12 @@ static void test_ssh_limits(void)
     CHECK_NUMBER(ssh.errors.len, 1);
     hg_ssh_free(&ssh);
 
+    hg_ssh_parse(&ssh, "c", "Match User a\nUseDNS no\nX11Forwarding no\nX11Forwarding no\n", 57,
+                 0, HG_SSH_GLOBAL);
+    CHECK_NUMBER(ssh.len, 2);
+    CHECK(ssh.items[0].file == ssh.items[1].file); /* a copy in each could be gigabytes */
+    hg_ssh_free(&ssh);
+
     for (size_t i = 0; i <= HG_MAX_CONFIG_ERRORS; i++) {
         hg_buf_str(&text, "\"\n");
     }

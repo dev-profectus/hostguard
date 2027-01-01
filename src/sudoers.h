@@ -12,11 +12,11 @@
 
 /* A command in a list: only ALL and the names of other lists matter. */
 struct hg_sudo_command {
-    char *alias; /* the list it is in, or NULL if it is one that needs no password */
-    char *name;  /* "ALL" or an alias */
+    const char *alias; /* the list it is in, or NULL if it is one that needs no password */
+    char *name;        /* "ALL" or an alias */
     bool negated;
     const char *why; /* it needs no password, with the line that says so */
-    char *file;
+    const char *file;
     size_t line;
     bool seen[2];
 };
@@ -36,6 +36,7 @@ struct hg_sudo {
     size_t len;
     size_t cap;
     struct hg_findings defaults; /* where "Defaults !authenticate" is */
+    struct hg_list names;        /* of the files and lists, that many commands share */
 };
 
 void hg_sudo_parse(struct hg_sudo *sudo, const char *file, const char *text, size_t len,

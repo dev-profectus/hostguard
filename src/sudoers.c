@@ -382,7 +382,15 @@ static bool read_command(struct lexer *lexer, bool arguments, struct command *co
     return is_alias(command->name);
 }
 
-static void add_command(struct hg_sudo *sudo, const char *file, struct word alias,
+/* A copy that lasts until hg_sudo_finish(). */
+static const char *keep_name(struct hg_sudo *sudo, const char *name, size_t len)
+{
+    hg_list_add(&sudo->names, name, len);
+    return sudo->names.items[sudo->names.len - 1];
+}
+
+/* `file` and `alias` are kept as they are: a copy in each command could take up gigabytes. */
+static void add_command(struct hg_sudo *sudo, const char *file, const char *alias,
                         const struct command *command, const char *why)
 {
     if (command->name.len == 0) {
@@ -395,11 +403,11 @@ static void add_command(struct hg_sudo *sudo, const char *file, struct word alia
     sudo->commands =
         hg_grow(sudo->commands, sudo->len, &sudo->cap, sizeof(*sudo->commands));
     sudo->commands[sudo->len++] = (struct hg_sudo_command){
-        .alias = why == NULL ? hg_copy(alias.start, alias.len) : NULL,
+        .alias = alias,
         .name = hg_copy(command->name.start, command->name.len),
         .negated = command->negated,
         .why = why,
-        .file = hg_copy(file, strlen(file)),
+        .file = file,
         .line = command->line,
     };
 }
@@ -407,11 +415,7 @@ static void add_command(struct hg_sudo *sudo, const char *file, struct word alia
 static void drop_commands(struct hg_sudo *sudo, size_t len)
 {
     while (sudo->len > len) {
-        const struct hg_sudo_command *command = &sudo->commands[--sudo->len];
-
-        free(command->alias);
-        free(command->name);
-        free(command->file);
+        free(sudo->commands[--sudo->len].name);
     }
 }
 
@@ -501,7 +505,7 @@ static bool parse_rule(struct hg_sudo *sudo, struct lexer *lexer)
                 return false;
             }
             if (nopasswd) {
-                add_command(sudo, lexer->at.path, (struct word){0}, &command, "NOPASSWD: ALL");
+                add_command(sudo, lexer->at.path, NULL, &command, "NOPASSWD: ALL");
             }
         } while (take(lexer, ','));
     } while (take(lexer, ':'));
@@ -513,6 +517,7 @@ static bool parse_aliases(struct hg_sudo *sudo, struct lexer *lexer)
 {
     do {
         struct word alias;
+        const char *name;
 
         skip_blanks(lexer);
         alias = next_word(lexer);
@@ -520,13 +525,14 @@ static bool parse_aliases(struct hg_sudo *sudo, struct lexer *lexer)
         if (!is_alias(alias) || is_word(alias, "ALL") || !take(lexer, '=')) {
             return false;
         }
+        name = keep_name(sudo, alias.start, alias.len);
         do {
             struct command command;
 
             if (!read_command(lexer, true, &command)) {
                 return false;
             }
-            add_command(sudo, lexer->at.path, alias, &command, NULL);
+            add_command(sudo, lexer->at.path, name, &command, NULL);
         } while (take(lexer, ','));
     } while (take(lexer, ':'));
     return at_end(lexer);
@@ -627,7 +633,7 @@ static bool parse_defaults(struct hg_sudo *sudo, struct lexer *lexer)
 
             ok = read_command(lexer, false, &command);
             if (ok) {
-                add_command(sudo, at.path, (struct word){0}, &command, WHY);
+                add_command(sudo, at.path, NULL, &command, WHY);
             }
         } while (ok && take(lexer, ','));
     } else if (scope != '\0') {
@@ -761,7 +767,7 @@ void hg_sudo_parse(struct hg_sudo *sudo, const char *file, const char *text, siz
         hg_config_error(sudo->errors, lexer.at, "contains NUL bytes");
         return;
     }
-    lexer = (struct lexer){text, text + len, {file, 1}};
+    lexer = (struct lexer){text, text + len, {keep_name(sudo, file, strlen(file)), 1}};
     while (lexer.cursor < lexer.end) {
         if (!parse_entry(sudo, &lexer, depth)) {
             hg_config_error(sudo->errors, lexer.at, "syntax that is not supported");
@@ -855,4 +861,5 @@ void hg_sudo_finish(struct hg_sudo *sudo, struct hg_findings *evidence)
     drop_commands(sudo, 0);
     free(sudo->commands);
     hg_findings_free(&sudo->defaults);
+    hg_list_free(&sudo->names);
 }

@@ -248,6 +248,34 @@ static void test_too_many_commands(void)
     hg_buf_free(&text);
 }
 
+/* A long name that many commands share is kept once. */
+static void test_long_names(void)
+{
+    struct hg_findings errors = {0};
+    struct hg_findings evidence = {0};
+    struct hg_sudo sudo = {.errors = &errors};
+    struct hg_buf text = {0};
+    size_t start;
+
+    hg_buf_str(&text, "Cmnd_Alias ");
+    start = text.len;
+    for (size_t i = 0; i < 100000; i++) {
+        hg_buf_str(&text, "A");
+    }
+    hg_buf_str(&text, " = /bin/a");
+    for (size_t i = 0; i < 50000; i++) { /* a copy in each of them would be 5 GB */
+        hg_buf_str(&text, ",ALL");
+    }
+    hg_sudo_parse(&sudo, "c", text.data, text.len, 0);
+    CHECK_NUMBER(sudo.len, 50000);
+    CHECK(sudo.commands[0].alias == sudo.commands[49999].alias);
+    CHECK(sudo.commands[0].file == sudo.commands[49999].file);
+    CHECK(strncmp(sudo.commands[0].alias, text.data + start, 100000) == 0);
+    hg_sudo_finish(&sudo, &evidence);
+    CHECK_NUMBER(evidence.len + errors.len, 0);
+    hg_buf_free(&text);
+}
+
 void test_sudoers(void)
 {
     test_includes();
@@ -255,4 +283,5 @@ void test_sudoers(void)
     test_aliases();
     test_defaults();
     test_too_many_commands();
+    test_long_names();
 }
