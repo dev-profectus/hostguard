@@ -24,6 +24,8 @@
 #define SSHD_CONFIG SSH_DIR "sshd_config"
 /* Where openSUSE keeps its own copy, used while the other one does not exist. */
 #define SSHD_VENDOR_CONFIG "/usr/etc/ssh/sshd_config"
+#define LOGIN_DEFS "/etc/login.defs"
+#define LOGIN_DEFS_VENDOR "/usr/etc/login.defs"
 #define SUDOERS "/etc/sudoers"
 #define SUDOERS_VENDOR "/usr/etc/sudoers"
 
@@ -694,15 +696,19 @@ static void audit_mounts(const struct audit *audit)
 typedef void config_parser(const char *file, const char *text, size_t len,
                            struct hg_findings *evidence, struct hg_findings *errors);
 
-/* For the rules about the text of one file. */
+/* For the rules about the text of one file. `vendor` is used while `path` does not exist. */
 static void audit_file(const struct audit *audit, enum hg_rule_index rule, const char *path,
-                       config_parser *parse)
+                       const char *vendor, config_parser *parse)
 {
     struct hg_result *result = &audit->results[rule];
     struct hg_buf text = {0};
     struct hg_meta meta;
     enum hg_io io = hg_root_read(audit->root, path, MAX_CONFIG, &text, &meta);
 
+    if (io == HG_IO_MISSING && vendor != NULL) {
+        path = vendor;
+        io = hg_root_read(audit->root, path, MAX_CONFIG, &text, &meta);
+    }
     if (io == HG_IO_ERROR) {
         add_error(result, path, audit->root->why);
     } else if (io == HG_IO_OK) {
@@ -1122,11 +1128,11 @@ void hg_audit(struct hg_root *root, const struct hg_options *options, struct hg_
     audit_sysctls(&audit, HG_BPF_KEXEC);
     audit_sysctls(&audit, HG_FILE_LINKS);
     audit_sudoers(&audit);
-    audit_file(&audit, HG_ACCOUNTS, "/etc/passwd", hg_passwd_parse);
+    audit_file(&audit, HG_ACCOUNTS, "/etc/passwd", NULL, hg_passwd_parse);
     audit_cron(&audit);
     audit_mounts(&audit);
     audit_sysctls(&audit, HG_ASLR_COOKIES);
-    audit_file(&audit, HG_UMASK, "/etc/login.defs", hg_login_defs_parse);
+    audit_file(&audit, HG_UMASK, LOGIN_DEFS, LOGIN_DEFS_VENDOR, hg_login_defs_parse);
     for (size_t i = 0; i < HG_RULES; i++) {
         if (options->ignored[i]) {
             hg_ignore(&report->results[i]);

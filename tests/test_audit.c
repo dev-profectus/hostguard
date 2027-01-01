@@ -892,6 +892,13 @@ static void test_umask(void)
     CHANGE(LOGIN, "UMASK x\n", "P 22E", HG_UMASK,
            "!/etc/login.defs:1: UMASK is not an octal number up to 0777");
     CHANGE(LOGIN, NULL, "P 22S", HG_UMASK, "");
+    /* The one of openSUSE, used while the other does not exist. */
+    fs_dir("hardened/usr/etc");
+    fs_file("hardened/usr/etc/login.defs", "UMASK 022\n");
+    TREE("hardened", "P", HG_UMASK, "");
+    CHANGE(LOGIN, NULL, "P 22F", HG_UMASK, "/usr/etc/login.defs:1: UMASK 022");
+    fs_remove("hardened/usr/etc/login.defs");
+    fs_remove("hardened/usr/etc");
     fs_mode("hardened/" LOGIN, 0);
     if (geteuid() != 0) {
         TREE("hardened", "P 22E", HG_UMASK, "!/etc/login.defs: Permission denied");

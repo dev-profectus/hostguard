@@ -170,7 +170,7 @@ Score: 85/100 | 20 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors, 1 in t
 - HG017 reads the `sudoers` files, and not the rules of LDAP or SSSD, nor `/etc/sudoers-rs`. An `@include` with `%h` is reported as an error.
 - HG019 does not look at the jobs of each user in `/var/spool/cron`, nor at the programs that a job runs.
 - HG020 reads how the file systems are mounted now, not `/etc/fstab`.
-- HG022 reads `/etc/login.defs`. A shell, PAM or a service can set another umask.
+- HG022 reads `/etc/login.defs`, or `/usr/etc/login.defs` without it, but not `/etc/login.defs.d`. A shell, PAM or a service can set another umask.
 - HG018 cannot see an empty password inside `/etc/shadow`, that is never opened, nor the accounts that are not in `/etc/passwd`.
 - `Include` with a wildcard in a directory (`/etc/*/x.conf`) and the options in the command line of `sshd` are not followed. The first is reported as an error; the second is not.
 
