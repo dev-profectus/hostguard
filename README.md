@@ -18,7 +18,7 @@ sudo ./build/hostguard
 ```
 
 ```text
-hostguard 0.1.0 - /
+hostguard 0.2.0 - /
 
 FAIL     HG001  medium    TCP sockets on every interface
            - tcp 0.0.0.0:22
@@ -138,7 +138,7 @@ In a workflow, see [GitHub Action](#github-action).
 {
   "schema_version": 1,
   "tool": "hostguard",
-  "tool_version": "0.1.0",
+  "tool_version": "0.2.0",
   "root": "/",
   "score": 92,
   "complete": true,
@@ -185,7 +185,11 @@ steps:
       ignore: HG001, HG002
 ```
 
-No release has the action yet. Instead of `<commit>`, put the full SHA of a commit of `main` that you have looked at.
+Instead of `<commit>`, put the full SHA of the commit of a release, so that what runs cannot change later. This prints the one of `v0.2.0`:
+
+```bash
+git ls-remote https://github.com/dev-profectus/hostguard 'refs/tags/v0.2.0^{}'
+```
 
 | Input | Default | |
 | :--- | :--- | :--- |

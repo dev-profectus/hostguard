@@ -4,7 +4,7 @@
 #include "buf.h"
 #include "rules.h"
 
-#define HG_VERSION "0.1.0"
+#define HG_VERSION "0.2.0"
 /* Items shown of each list; the reports also say how many there are. */
 #define HG_SHOWN 20U
 /* In SARIF, that is for programs. GitHub takes 25000 in total. */

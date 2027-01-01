@@ -1,6 +1,6 @@
 # Security audit
 
-A review of all the C code of hostguard, done as an attacker would, on 2027-01-01 over the code after `0.1.0` (`128fd16`). It is a review by the project itself, and not by an independent third party.
+A review of all the C code of hostguard, done as an attacker would, on 2027-01-01 over the code after `0.1.0` (`128fd16`). It is a review by the project itself, and not by an independent third party. The fixes are in `0.2.0`.
 
 ## Who the attacker is
 

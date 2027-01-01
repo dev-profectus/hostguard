@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+
+## [0.2.0] - 2027-01-01
 A host that passed with `0.1.0` can now fail, also with the default `--fail-on high`: `HG015` fails where systemd-coredump is in use, and `HG017` with the `NOPASSWD: ALL` of many cloud images. Without root, `HG017` ends in an error, because only root can read `sudoers`. Use `--ignore` for what you accept.
 
 ### Added
