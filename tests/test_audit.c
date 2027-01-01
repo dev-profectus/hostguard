@@ -200,6 +200,14 @@ static void test_kernel_rules(void)
            "net.ipv4.conf.eth0.rp_filter = 0"); /* it went away */
     fs_remove("hardened/proc/sys/net/ipv4/conf/a0");
 
+    /* A VLAN has a dot in its name, and sysctl only finds it like this. */
+    fs_dir("hardened/proc/sys/net/ipv4/conf/eth0.100");
+    fs_file("hardened/proc/sys/net/ipv4/conf/eth0.100/rp_filter", "0\n");
+    CHANGE("proc/sys/net/ipv4/conf/all/rp_filter", "0\n", "P 9F", HG_RP_FILTER,
+           "net.ipv4.conf.eth0.rp_filter = 0|net.ipv4.conf.eth0/100.rp_filter = 0");
+    fs_remove("hardened/proc/sys/net/ipv4/conf/eth0.100/rp_filter");
+    fs_remove("hardened/proc/sys/net/ipv4/conf/eth0.100");
+
     CHANGE("proc/sys/kernel/kptr_restrict", "0\n", "P 10F", HG_KERNEL_LEAKS,
            "kernel.kptr_restrict = 0");
     CHANGE("proc/sys/kernel/kptr_restrict", "2\n", "P", HG_KERNEL_LEAKS, "");

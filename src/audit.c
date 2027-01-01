@@ -585,13 +585,13 @@ static enum hg_io read_sysctl(const struct audit *audit, struct hg_result *resul
     return io;
 }
 
-/* As in sysctl.conf: the path without /proc/sys/ and with dots. */
+/* As in sysctl.conf: the path without /proc/sys/ and with dots, and a dot of eth0.100 as `/`. */
 static void add_value(struct hg_result *result, const char *path, long value)
 {
     struct hg_buf text = {0};
 
     for (const char *c = path + strlen("/proc/sys/"); *c != '\0'; c++) {
-        hg_buf_add(&text, *c == '/' ? "." : c, 1);
+        hg_buf_add(&text, *c == '/' ? "." : (*c == '.' ? "/" : c), 1);
     }
     hg_buf_str(&text, value < 0 ? " = -" : " = ");
     hg_buf_uint(&text, (uint64_t)(value < 0 ? -value : value));
