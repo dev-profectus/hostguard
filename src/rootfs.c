@@ -11,6 +11,8 @@
 #define MAX_DEPTH 64
 #define MAX_LINKS 40U /* as the kernel */
 #define MAX_PENDING 65536U
+/* In all the links of an audit. Each of 10,000 names could have 40 links of 2000 steps. */
+#define MAX_STEPS 1000000U
 #define MAX_TREE_DEPTH 32U
 
 #define OPEN_DIR (O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
@@ -145,6 +147,11 @@ static enum hg_io resolve(struct hg_root *root, const char *path, struct place *
         char *name;
         char *rest;
 
+        root->steps += links > 0 ? 1U : 0U;
+        if (root->steps > MAX_STEPS) {
+            result = fail(root, "too many steps through symbolic links");
+            break;
+        }
         cursor += strspn(cursor, "/");
         left = strlen(cursor);
         len = strcspn(cursor, "/");
@@ -212,8 +219,7 @@ static enum hg_io resolve(struct hg_root *root, const char *path, struct place *
 
 enum hg_io hg_root_open(struct hg_root *root, const char *dir)
 {
-    root->why = NULL;
-    root->has_weak = false;
+    *root = (struct hg_root){0};
     root->fd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     return root->fd < 0 ? fail(root, strerror(errno)) : HG_IO_OK;
 }

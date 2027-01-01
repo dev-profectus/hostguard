@@ -781,6 +781,47 @@ static void test_cron(void)
     fs_remove("hardened/etc/cron.daily/sub");
 }
 
+/* A chain of 39 links of 1600 steps, for 30 names: with 10,000 names it took hours. */
+static void test_slow_links(void)
+{
+    struct hg_report report;
+    struct hg_buf name = {0};
+    struct hg_buf target = {0};
+
+    fs_dir("hardened/l");
+    fs_dir("hardened/l/d");
+    fs_file("hardened/l/39", "");
+    for (unsigned i = 0; i < 69; i++) {
+        hg_buf_str(&name, i < 39 ? "hardened/l/" : "hardened/etc/cron.daily/");
+        hg_buf_uint(&name, i);
+        hg_buf_str(&target, i < 39 ? "" : "/l/");
+        for (unsigned j = 0; i < 39 && j < 800; j++) {
+            hg_buf_str(&target, "d/../");
+        }
+        hg_buf_uint(&target, i < 39 ? i + 1 : 0);
+        fs_link(target.data, name.data);
+        hg_buf_free(&target);
+        hg_buf_free(&name);
+    }
+    audit_tree("hardened", &report);
+    CHECK(report.results[HG_CRON].errors.len > 0 && report.results[HG_CRON].errors.len < 30);
+    for (size_t i = 0; i < report.results[HG_CRON].errors.len; i++) {
+        CHECK(strstr(report.results[HG_CRON].errors.items[i].text,
+                     ": too many steps through symbolic links") != NULL);
+    }
+    CHECK(!hg_complete(&report));
+    hg_report_free(&report);
+    for (unsigned i = 0; i < 69; i++) {
+        hg_buf_str(&name, i < 39 ? "hardened/l/" : "hardened/etc/cron.daily/");
+        hg_buf_uint(&name, i);
+        fs_remove(name.data);
+        hg_buf_free(&name);
+    }
+    fs_remove("hardened/l/39");
+    fs_remove("hardened/l/d");
+    fs_remove("hardened/l");
+}
+
 #define LOGIN "etc/login.defs"
 
 static void test_umask(void)
@@ -1132,6 +1173,7 @@ void test_audit(void)
     test_swapped_file();
     test_accounts();
     test_cron();
+    test_slow_links();
     test_mounts();
     test_umask();
     test_permission_rules();
