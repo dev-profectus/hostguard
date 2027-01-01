@@ -6,6 +6,14 @@ if [[ $RUNNER_OS != Linux ]]; then
   echo "::error::hostguard only works on Linux"
   exit 2
 fi
+# What the baseline does not have would be in it the next time, and already in the SARIF file.
+for file in "$HG_REPORT_FILE" "$HG_SARIF_FILE"; do
+  if [[ -n $HG_BASELINE && $file -ef $HG_BASELINE ]]; then
+    echo "::error::report-file and sarif-file cannot be the file of the baseline"
+    echo "exit-code=2" >> "$GITHUB_OUTPUT"
+    exit 2
+  fi
+done
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 # Without the environment of the job, where CC or MAKEFLAGS would change the build.

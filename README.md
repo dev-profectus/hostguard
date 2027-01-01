@@ -243,7 +243,7 @@ git ls-remote https://github.com/dev-profectus/hostguard 'refs/tags/v0.2.0^{}'
 | `format` | `text` | Format of the report in the log. With `markdown`, it is also in the summary of the job |
 | `ignore` | | Rules, separated by spaces, commas or new lines |
 | `allow-listen` | | Ports such as `tcp/22`, separated in the same way |
-| `baseline` | | Earlier report in JSON. The step fails only on what is not in it |
+| `baseline` | | Earlier report in JSON. The step fails only on what is not in it. It cannot be the `report-file` or the `sarif-file` |
 | `report-file` | | File for a copy of the report |
 | `sarif-file` | | File for a SARIF report, from a second audit with the same options |
 | `sudo` | `true` | Use `sudo` if it needs no password |

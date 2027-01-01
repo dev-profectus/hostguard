@@ -166,6 +166,17 @@ jobs:
           fail-on: none
           report-file: broken.txt
 
+      - name: A report over its own baseline
+        id: over
+        continue-on-error: true
+        uses: ./
+        with:
+          root: ${{ runner.temp }}/weak
+          format: json
+          baseline: baseline.json
+          report-file: ./baseline.json
+          sarif-file: over.sarif
+
       - name: This runner, with lists
         id: runner
         uses: ./
@@ -201,14 +212,16 @@ jobs:
             ${{ steps.known.outcome }} ${{ steps.known.outputs.exit-code }}
             ${{ steps.new.outcome }} ${{ steps.new.outputs.exit-code }}
             ${{ steps.broken.outcome }} ${{ steps.broken.outputs.exit-code }}
+            ${{ steps.over.outcome }} ${{ steps.over.outputs.exit-code }}
             ${{ steps.runner.outcome }} ${{ steps.runner.outputs.exit-code }}
             ${{ steps.hostile.outcome }} ${{ steps.hostile.outputs.exit-code }}
             ${{ steps.option.outcome }} ${{ steps.option.outputs.exit-code }}
         run: |
-          test "$RESULTS" = "success 0 failure 1 success 0 failure 1 failure 2 success 0 failure 2 failure 2"
+          test "$RESULTS" = "success 0 failure 1 success 0 failure 1 failure 2 failure 2 success 0 failure 2 failure 2"
           test ! -e pwned
           test ! -e hostile.txt
           test ! -e broken.txt
+          test ! -e over.sarif
           jq -e '.complete and .score == 100' clean.json
           jq -e '.runs[0].properties.score == 100 and .runs[0].results == []' clean.sarif
           jq -e '[.rules[] | select(.status == "ignored").id] == ["HG001", "HG002", "HG017"]' runner.json
