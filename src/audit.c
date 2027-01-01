@@ -16,6 +16,7 @@
 #define MAX_TABLE ((size_t)16 * 1024 * 1024)
 #define MAX_SYSCTL ((size_t)4096)
 #define MAX_NAMES ((size_t)10000)
+#define MAX_WEAK_DIRS 1000U
 #define MAX_PATTERN ((size_t)255) /* as a file name: fnmatch() can be slow with a long one */
 #define MAX_WALK ((size_t)200000)
 
@@ -155,7 +156,7 @@ struct config {
     size_t names; /* in the directories included */
     size_t bytes;
     bool stopped;
-    struct hg_meta weak; /* the last directory reported for being on the way */
+    struct hg_metas weak; /* the directories that were already reported */
 };
 
 static bool config_limit(struct config *config, struct hg_place at)
@@ -186,12 +187,36 @@ static bool same_file(const struct hg_meta *a, const struct hg_meta *b)
     return a->dev == b->dev && a->ino == b->ino;
 }
 
-/* Once for each directory, as many files can go through the same one. */
-static void check_way(struct config *config, const char *path, const struct hg_root *seen)
+/* False if it was already there. */
+static bool add_weak(struct config *config, const struct hg_meta *dir)
 {
-    if (seen->has_weak && !same_file(&seen->weak, &config->weak)) {
-        config->weak = seen->weak;
-        hg_way_problem(path, &seen->weak, config->owners);
+    struct hg_metas *weak = &config->weak;
+
+    for (size_t i = 0; i < weak->len; i++) {
+        if (same_file(&weak->items[i], dir)) {
+            return false;
+        }
+    }
+    weak->items = hg_grow(weak->items, weak->len, &weak->cap, sizeof(*weak->items));
+    weak->items[weak->len++] = *dir;
+    return true;
+}
+
+/*
+ * Once for each directory, as many files can go through the same one. All of them, and not only
+ * the first: that one may be in a baseline.
+ */
+static void check_way(struct config *config, const char *path, const struct hg_metas *seen)
+{
+    for (size_t i = 0; i < seen->len; i++) {
+        if (config->weak.len >= MAX_WEAK_DIRS) { /* each one is compared with all of them */
+            hg_config_error(config->errors, (struct hg_place){path, 0},
+                            "too many directories that others can change");
+            return;
+        }
+        if (add_weak(config, &seen->items[i])) {
+            hg_way_problem(path, &seen->items[i], config->owners);
+        }
     }
 }
 
@@ -203,9 +228,11 @@ static void check_config_dir(struct config *config, const char *path)
 
     if (hg_root_stat(root, path, &meta) == HG_IO_OK) {
         hg_config_problems(path, &meta, config->owners);
-        check_way(config, path, root);
+        check_way(config, path, &root->weak);
         /* What is wrong with it was said by its name, and not again for each file inside. */
-        config->weak = hg_replaceable(&meta, &(struct hg_meta){0}) ? meta : config->weak;
+        if (hg_replaceable(&meta, &(struct hg_meta){0})) {
+            add_weak(config, &meta);
+        }
     }
 }
 
@@ -219,7 +246,8 @@ static enum hg_io read_config(struct config *config, const char *path, struct hg
 {
     struct hg_root *root = config->audit->root;
     const struct hg_place at = {path, 0};
-    struct hg_root seen;
+    struct hg_metas seen;
+    const char *why;
     struct hg_meta meta = {0}; /* without any problem, if nothing is known */
     enum hg_io io;
 
@@ -229,7 +257,9 @@ static enum hg_io read_config(struct config *config, const char *path, struct hg
     }
     /* All of it in one look: between two, someone could put another file there. */
     io = hg_root_read(root, path, MAX_CONFIG, text, &meta);
-    seen = *root;
+    why = root->why;
+    seen = root->weak; /* the next path has its own */
+    root->weak = (struct hg_metas){0};
     hg_config_problems(path, &meta, config->owners);
     if (io != HG_IO_MISSING) {
         char *dir = directory_of(path);
@@ -238,8 +268,9 @@ static enum hg_io read_config(struct config *config, const char *path, struct hg
         free(dir);
         check_way(config, path, &seen);
     }
+    free(seen.items);
     if (io == HG_IO_ERROR) {
-        hg_config_error(config->errors, at, seen.why);
+        hg_config_error(config->errors, at, why);
     } else if (io == HG_IO_OK) {
         config->bytes += text->len;
         io = config_limit(config, at) ? HG_IO_ERROR : HG_IO_OK;
@@ -430,6 +461,7 @@ static void audit_ssh(const struct audit *audit)
         }
         hg_settle(result, io != HG_IO_MISSING);
     }
+    free(config.weak.items);
     hg_ssh_free(&ssh);
 }
 
@@ -523,6 +555,7 @@ static void audit_sudoers(const struct audit *audit)
     if (io == HG_IO_MISSING) {
         io = read_sudoers(&config, &sudo, SUDOERS_VENDOR, 0);
     }
+    free(config.weak.items);
     hg_sudo_finish(&sudo, &result->evidence);
     hg_settle(result, io != HG_IO_MISSING);
 }
@@ -540,7 +573,7 @@ static bool check_cron_file(struct config *config, const char *path)
         hg_config_error(config->errors, (struct hg_place){path, 0}, root->why);
     } else if (io == HG_IO_OK && meta.type == HG_FILE) {
         hg_config_problems(path, &meta, config->owners);
-        check_way(config, path, root);
+        check_way(config, path, &root->weak);
     }
     return io != HG_IO_MISSING;
 }
@@ -588,6 +621,7 @@ static void audit_cron(const struct audit *audit)
     for (size_t i = 0; i < sizeof(DIRS) / sizeof(DIRS[0]); i++) {
         applies = check_cron_dir(&config, DIRS[i]) || applies;
     }
+    free(config.weak.items);
     hg_settle(result, applies);
 }
 

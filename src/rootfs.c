@@ -89,11 +89,15 @@ static bool look_up(struct hg_root *root, struct place *at, const char *name)
     if (fstatat(current(at), name, &at->st, AT_SYMLINK_NOFOLLOW) != 0) {
         return false;
     }
-    if (!root->has_weak && fstat(current(at), &st) == 0) {
+    if (fstat(current(at), &st) == 0) {
+        const struct hg_meta dir = describe(&st);
         const struct hg_meta entry = describe(&at->st);
+        struct hg_metas *weak = &root->weak;
 
-        root->weak = describe(&st);
-        root->has_weak = hg_replaceable(&root->weak, &entry);
+        if (hg_replaceable(&dir, &entry)) {
+            weak->items = hg_grow(weak->items, weak->len, &weak->cap, sizeof(*weak->items));
+            weak->items[weak->len++] = dir;
+        }
     }
     return true;
 }
@@ -134,7 +138,7 @@ static enum hg_io resolve(struct hg_root *root, const char *path, struct place *
     enum hg_io result = HG_IO_OK;
 
     *at = (struct place){0};
-    root->has_weak = false;
+    root->weak.len = 0;
     if (strlen(path) >= HG_MAX_PATH) {
         return fail(root, "path too long");
     }
@@ -230,6 +234,8 @@ void hg_root_close(struct hg_root *root)
         close(root->fd);
         root->fd = -1;
     }
+    free(root->weak.items);
+    root->weak = (struct hg_metas){0};
 }
 
 enum hg_io hg_root_stat(struct hg_root *root, const char *path, struct hg_meta *meta)

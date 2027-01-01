@@ -20,9 +20,8 @@
 struct hg_root {
     int fd;
     const char *why; /* reason of the last HG_IO_ERROR */
-    /* The first directory on the way of the last path where hg_replaceable() was true. */
-    struct hg_meta weak;
-    bool has_weak;
+    /* Each directory on the way of the last path where hg_replaceable() was true. */
+    struct hg_metas weak;
     size_t steps; /* through links, over every path: see MAX_STEPS */
 };
 

@@ -767,6 +767,11 @@ static void test_cron(void)
     fs_mode("hardened/opt/run", 0755);
     CHECK(chown("hardened/opt", 1000, 0) == 0);
     TREE("hardened", "P 19F", HG_CRON, "/etc/cron.daily/link: " NOT_OWNED);
+    fs_mode("hardened/etc", 0775); /* two of them, and a baseline can have only one */
+    TREE("hardened", "P 4F 17F 19F", HG_CRON,
+         "/etc/cron.daily/link: " NOT_OWNED "|/etc/crontab: goes through a directory that others "
+         "can write to (mode 0775, uid 0, gid 0)");
+    fs_mode("hardened/etc", 0755);
     fs_remove("hardened/etc/cron.daily/link");
     fs_remove("hardened/opt/run");
     fs_remove("hardened/opt");
@@ -820,6 +825,53 @@ static void test_slow_links(void)
     fs_remove("hardened/l/39");
     fs_remove("hardened/l/d");
     fs_remove("hardened/l");
+}
+
+/* Each job is a link into a directory of another user. */
+static void test_many_ways(void)
+{
+    struct hg_report report;
+    struct hg_buf name = {0};
+
+    if (geteuid() != 0) {
+        return;
+    }
+    fs_dir("hardened/w");
+    for (unsigned i = 0; i < 1001; i++) {
+        struct hg_buf job = {0};
+
+        hg_buf_str(&name, "hardened/w/");
+        hg_buf_uint(&name, 1000 + i);
+        fs_dir(name.data);
+        CHECK(chown(name.data, 1000, 0) == 0);
+        hg_buf_str(&job, "hardened/etc/cron.daily/");
+        hg_buf_uint(&job, 1000 + i);
+        hg_buf_str(&name, "/job");
+        fs_file(name.data, "");
+        fs_link(name.data + strlen("hardened"), job.data);
+        hg_buf_free(&job);
+        hg_buf_free(&name);
+    }
+    audit_tree("hardened", &report);
+    CHECK_NUMBER(report.results[HG_CRON].evidence.len, 1000);
+    check_result(&(struct hg_report){.results[0].errors = report.results[HG_CRON].errors}, 0,
+                 "!/etc/cron.daily/2000: too many directories that others can change",
+                 __LINE__);
+    hg_report_free(&report);
+    for (unsigned i = 0; i < 1001; i++) {
+        hg_buf_str(&name, "hardened/etc/cron.daily/");
+        hg_buf_uint(&name, 1000 + i);
+        fs_remove(name.data);
+        hg_buf_free(&name);
+        hg_buf_str(&name, "hardened/w/");
+        hg_buf_uint(&name, 1000 + i);
+        hg_buf_str(&name, "/job");
+        fs_remove(name.data);
+        name.data[name.len - 4] = '\0';
+        fs_remove(name.data);
+        hg_buf_free(&name);
+    }
+    fs_remove("hardened/w");
 }
 
 #define LOGIN "etc/login.defs"
@@ -1174,6 +1226,7 @@ void test_audit(void)
     test_accounts();
     test_cron();
     test_slow_links();
+    test_many_ways();
     test_mounts();
     test_umask();
     test_permission_rules();

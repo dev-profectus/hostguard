@@ -18,6 +18,12 @@ struct hg_meta {
     enum hg_type type;
 };
 
+struct hg_metas {
+    struct hg_meta *items;
+    size_t len;
+    size_t cap;
+};
+
 /* Someone other than root can put something else in the place of `entry` in its directory. */
 bool hg_replaceable(const struct hg_meta *dir, const struct hg_meta *entry);
 
