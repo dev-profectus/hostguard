@@ -813,6 +813,31 @@ static void audit_redirects(const struct audit *audit)
     settle_proc(audit, result, has_ipv4 || has_ipv6, ipv4.dir);
 }
 
+static void judge_forwarding(const struct conf *conf, const char *name)
+{
+    long own = 0;
+
+    read_conf(conf, name, "forwarding", &own);
+    add_conf(conf, name, "forwarding", own);
+}
+
+/*
+ * ip_forward only changes the value of every interface at once. The kernel then looks at the one
+ * that a packet came from, which can be 1 with ip_forward at 0. For IPv6, it looks at "all".
+ */
+static void audit_forwarding(const struct audit *audit)
+{
+    struct hg_result *result = &audit->results[HG_FORWARDING];
+    const struct conf ipv4 = {audit, result, "/proc/sys/net/ipv4/conf"};
+    long all = 0;
+
+    if (read_sysctl(audit, result, "/proc/sys/net/ipv4/ip_forward", &all) == HG_IO_OK &&
+        all == 0) {
+        each_interface(&ipv4, judge_forwarding);
+    }
+    audit_sysctls(audit, HG_FORWARDING);
+}
+
 static void audit_ptrace(const struct audit *audit)
 {
     const char *path = "/proc/sys/kernel/yama/ptrace_scope";
@@ -906,7 +931,7 @@ void hg_audit(struct hg_root *root, const struct hg_options *options, struct hg_
     audit_sockets(&audit, HG_UDP);
     audit_shadow(&audit);
     audit_ssh(&audit);
-    audit_sysctls(&audit, HG_FORWARDING);
+    audit_forwarding(&audit);
     audit_rp_filter(&audit);
     audit_sysctls(&audit, HG_KERNEL_LEAKS);
     audit_ptrace(&audit);

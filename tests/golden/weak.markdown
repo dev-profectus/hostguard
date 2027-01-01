@@ -79,7 +79,7 @@ Set PermitEmptyPasswords to no.
 - `net.ipv4.ip_forward = 1`
 - `net.ipv6.conf.all.forwarding = 1`
 
-Set net.ipv4.ip_forward and net.ipv6.conf.all.forwarding to 0. Routers and container hosts need it: use --ignore HG008.
+Set each value listed to 0. Routers and container hosts need it: use --ignore HG008.
 
 ### HG009: Source address validation (rp_filter)
 

@@ -22,8 +22,8 @@ const struct hg_rule hg_rules[HG_RULES] = {
     [HG_SSH_EMPTY] = {"HG007", HG_CRITICAL, "SSH empty passwords",
                       "Set PermitEmptyPasswords to no."},
     [HG_FORWARDING] = {"HG008", HG_MEDIUM, "Packet forwarding between interfaces",
-                       "Set net.ipv4.ip_forward and net.ipv6.conf.all.forwarding to 0. Routers "
-                       "and container hosts need it: use --ignore HG008."},
+                       "Set each value listed to 0. Routers and container hosts need it: use "
+                       "--ignore HG008."},
     [HG_RP_FILTER] = {"HG009", HG_MEDIUM, "Source address validation (rp_filter)",
                       "Set net.ipv4.conf.all.rp_filter to 1, or to 2 with asymmetric routes."},
     [HG_KERNEL_LEAKS] = {"HG010", HG_LOW, "Kernel addresses and log hidden from users",

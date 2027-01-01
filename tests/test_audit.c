@@ -164,6 +164,17 @@ static void test_kernel_rules(void)
     CHANGE("proc/sys/net/ipv6/conf/all/forwarding", "1\n", "P 8F", HG_FORWARDING,
            "net.ipv6.conf.all.forwarding = 1");
     CHANGE("proc/sys/net/ipv6/conf/all/forwarding", NULL, "P", HG_FORWARDING, "");
+    /* One interface is enough, and for IPv6 it is not. */
+    CHANGE("proc/sys/net/ipv4/conf/eth0/forwarding", "1\n", "P 8F", HG_FORWARDING,
+           "net.ipv4.conf.eth0.forwarding = 1");
+    CHANGE("proc/sys/net/ipv6/conf/eth0/forwarding", "1\n", "P", HG_FORWARDING, "");
+    CHANGE("proc/sys/net/ipv4/conf/eth0/forwarding", NULL, "P", HG_FORWARDING, "");
+    CHANGE("proc/sys/net/ipv4/conf/eth0/forwarding", "x\n", "P 8E", HG_FORWARDING,
+           "!/proc/sys/net/ipv4/conf/eth0/forwarding: not a number");
+    fs_file("hardened/proc/sys/net/ipv4/conf/eth0/forwarding", "1\n");
+    CHANGE("proc/sys/net/ipv4/ip_forward", "1\n", "P 8F", HG_FORWARDING,
+           "net.ipv4.ip_forward = 1"); /* it says it for all of them */
+    fs_file("hardened/proc/sys/net/ipv4/conf/eth0/forwarding", "0\n");
     CHANGE("proc/sys/net/ipv4/ip_forward", "x\n", "P 8E", HG_FORWARDING,
            "!/proc/sys/net/ipv4/ip_forward: not a number");
     CHANGE("proc/sys/net/ipv4/ip_forward", "", "P 8E", HG_FORWARDING,
@@ -236,13 +247,13 @@ static void test_redirects(void)
     CHANGE(IPV4 "eth0/accept_redirects", "1\n", "P 13F", HG_REDIRECTS, OWN_REDIRECTS);
     CHANGE(IPV4 "all/accept_redirects", "1\n", "P 13F", HG_REDIRECTS, ALL_REDIRECTS);
     fs_file("hardened/" IPV4 "eth0/forwarding", "1\n");
-    CHANGE(IPV4 "eth0/accept_redirects", "1\n", "P", HG_REDIRECTS, "");
-    CHANGE(IPV4 "all/accept_redirects", "1\n", "P", HG_REDIRECTS, "");
+    CHANGE(IPV4 "eth0/accept_redirects", "1\n", "P 8F", HG_REDIRECTS, "");
+    CHANGE(IPV4 "all/accept_redirects", "1\n", "P 8F", HG_REDIRECTS, "");
     fs_file("hardened/" IPV4 "eth0/accept_redirects", "1\n");
-    CHANGE(IPV4 "all/accept_redirects", "1\n", "P 13F", HG_REDIRECTS,
+    CHANGE(IPV4 "all/accept_redirects", "1\n", "P 8F 13F", HG_REDIRECTS,
            ALL_REDIRECTS "|" OWN_REDIRECTS);
     /* Without that value there is no finding, and no pass. */
-    CHANGE(IPV4 "eth0/forwarding", "x\n", "P 13E", HG_REDIRECTS,
+    CHANGE(IPV4 "eth0/forwarding", "x\n", "P 8E 13E", HG_REDIRECTS,
            "!/proc/sys/net/ipv4/conf/eth0/forwarding: not a number");
     fs_file("hardened/" IPV4 "eth0/forwarding", "0\n");
     CHANGE(IPV4 "all/accept_redirects", "x\n", "P 13F", HG_REDIRECTS,

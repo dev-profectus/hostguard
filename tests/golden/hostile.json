@@ -138,7 +138,7 @@
       "severity": "medium",
       "status": "error",
       "title": "Packet forwarding between interfaces",
-      "fix": "Set net.ipv4.ip_forward and net.ipv6.conf.all.forwarding to 0. Routers and container hosts need it: use --ignore HG008.",
+      "fix": "Set each value listed to 0. Routers and container hosts need it: use --ignore HG008.",
       "evidence": [],
       "evidence_total": 0,
       "errors": [
