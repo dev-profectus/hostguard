@@ -81,7 +81,7 @@ ERROR    HG016  medium    SSH forwarding and login attempts
            ! /etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block
            ! /etc/ssh/sshd_config:7: sshd does not accept this value
 FAIL     HG017  critical  Sudo without a password and sudoers permissions
-           - /etc/sudoers:1: NOPASSWD: ALL
+           - /etc/sudoers:1: %wheel ALL = (ALL) NOPASSWD: ALL
            ! /etc/self: too many nested include levels
            ! /etc/self:1: too many included files
            ! /etc/sudoers:1: syntax that is not supported

@@ -145,7 +145,7 @@ Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and net.i
 
 ### HG017: Sudo without a password and sudoers permissions
 
-- `/etc/sudoers:1: NOPASSWD: ALL`
+- `/etc/sudoers:1: %wheel ALL = (ALL) NOPASSWD: ALL`
 - Error: `/etc/self: too many nested include levels`
 - Error: `/etc/self:1: too many included files`
 - Error: `/etc/sudoers:1: syntax that is not supported`

@@ -34,8 +34,22 @@ static void include_memory(void *ctx, struct hg_sudo *sudo, const char *path, bo
     hg_buf_str(log, ">");
 }
 
+/* Takes out of each finding of a rule what it says before its tag, for the tests about others. */
+static void forget_who(struct hg_findings *list)
+{
+    for (size_t i = 0; i < list->len; i++) {
+        char *text = list->items[i].text;
+        char *tag = strstr(text, "NOPASSWD: ALL");
+        char *who = strstr(text, ": ");
+
+        if (tag != NULL && who != NULL) {
+            memmove(who + 2, tag, strlen(tag) + 1);
+        }
+    }
+}
+
 /* The included files, the evidence and, after `!`, the errors. */
-static void check_sudoers(const char *text, size_t len, const char *expected, int line)
+static void check_sudoers(const char *text, size_t len, bool who, const char *expected, int line)
 {
     struct hg_buf got = {0};
     struct hg_findings evidence = {0};
@@ -46,6 +60,9 @@ static void check_sudoers(const char *text, size_t len, const char *expected, in
     hg_buf_str(&got, "");
     hg_sudo_parse(&sudo, "c", text, len, 0);
     hg_sudo_finish(&sudo, &evidence);
+    if (!who) {
+        forget_who(&evidence);
+    }
     hg_findings_sort(&evidence);
     list = test_texts(&evidence);
     hg_buf_str(&got, list);
@@ -60,7 +77,8 @@ static void check_sudoers(const char *text, size_t len, const char *expected, in
     hg_buf_free(&got);
 }
 
-#define SUDO(text, expected) check_sudoers(text, sizeof(text) - 1, expected, __LINE__)
+#define SUDO(text, expected) check_sudoers(text, sizeof(text) - 1, false, expected, __LINE__)
+#define WHO(text, expected) check_sudoers(text, sizeof(text) - 1, true, expected, __LINE__)
 
 static void test_includes(void)
 {
@@ -205,10 +223,12 @@ static void test_defaults(void)
     SUDO("Defaults\tenv_reset, secure_path = \"/a:/b\", c += d\\ e ,\\\n ! authenticate\n",
          "c:2: " OPEN);
     SUDO("Defaults:a !authenticate\nDefaults@b !authenticate\nDefaults> c !authenticate\n",
-         "c:1: " OPEN "|c:2: " OPEN "|c:3: " OPEN);
-    SUDO("Defaults:\"a b\" , %:c, !d !authenticate\n", "c:1: " OPEN);
+         "c:1: Defaults:a !authenticate|c:2: Defaults@b !authenticate|"
+         "c:3: Defaults> c !authenticate");
+    SUDO("Defaults:\"a b\" ,\t %:c, !d !authenticate\n",
+         "c:1: Defaults:\"a b\" , %:c, !d !authenticate");
     SUDO("Defaults:a\\\n !authenticate\nDefaults:a\\\r\n,b !authenticate\n",
-         "c:2: " OPEN "|c:4: " OPEN);
+         "c:2: Defaults:a !authenticate|c:4: Defaults:a ,b !authenticate");
     SUDO("Defaults a=\"!authenticate\", b=!authenticate\n", "!c:1: " REFUSED);
     SUDO("Defaults a=\", !authenticate\", !b, !!authenticate, c -= d\n", "");
     SUDO("Defaults !authenticated\n", "");
@@ -226,6 +246,24 @@ static void test_defaults(void)
     SUDO("Defaults\nDefaults A\nDefaults a=\nDefaults a b\nDefaults: a\nDefaults!a b\n",
          "!c:1: " REFUSED "|c:2: " REFUSED "|c:3: " REFUSED "|c:4: " REFUSED "|c:5: " REFUSED
          "|c:6: " REFUSED);
+}
+
+/* With another user, host or runas it is another finding, and not one that a baseline has. */
+static void test_who(void)
+{
+    WHO("a ALL=NOPASSWD: ALL\n", "c:1: a ALL = NOPASSWD: ALL");
+    WHO("  a,\t%b  ALL \t= ( ALL :\tALL ) NOPASSWD: ALL\n",
+        "c:1: a, %b ALL = (ALL : ALL) NOPASSWD: ALL");
+    WHO("\"a  \\\"=\" ALL=NOPASSWD: ALL\n", "c:1: \"a \\\"=\" ALL = NOPASSWD: ALL");
+    WHO("a, \\ \t\r\n b \\\n ALL=NOPASSWD: ALL\n", "c:3: a, b ALL = NOPASSWD: ALL");
+    WHO("a\\ b A\\,B=NOPASSWD: ALL\n", "c:1: a\\ b A\\,B = NOPASSWD: ALL");
+    WHO("a b=ALL : c =NOPASSWD: ALL : d=(e) NOPASSWD: ALL\n",
+        "c:1: a b : c = NOPASSWD: ALL|c:1: a b : d = (e) NOPASSWD: ALL");
+    WHO("a b=NOPASSWD: (c) /bin/d\n", "!c:1: " REFUSED);
+    WHO("a b=(c) NOPASSWD: /bin/d, ALL, (e) ALL\n",
+        "c:1: a b = (c) NOPASSWD: ALL|c:1: a b = (e) NOPASSWD: ALL");
+    WHO("a b=(c) ALL : d=NOPASSWD: ALL\n", "c:1: a b : d = NOPASSWD: ALL");
+    WHO("a b=() NOPASSWD: X\nCmnd_Alias X = ALL\n", "c:1: a b = () NOPASSWD: ALL" NESTED);
 }
 
 static void test_too_many_commands(void)
@@ -276,6 +314,24 @@ static void test_long_names(void)
     hg_sudo_finish(&sudo, &evidence);
     CHECK_NUMBER(evidence.len + errors.len, 0);
     hg_buf_free(&text);
+
+    /* The users too, and the list of findings has a limit for them. */
+    sudo = (struct hg_sudo){.errors = &errors};
+    for (size_t i = 0; i < 400000; i++) {
+        hg_buf_str(&text, "a");
+    }
+    hg_buf_str(&text, " ALL=NOPASSWD: ALL");
+    for (size_t i = 1; i < 50000; i++) {
+        hg_buf_str(&text, ",ALL");
+    }
+    hg_sudo_parse(&sudo, "c", text.data, text.len, 0);
+    CHECK_NUMBER(sudo.len, 50000);
+    CHECK(sudo.commands[0].who == sudo.commands[49999].who);
+    hg_sudo_finish(&sudo, &evidence);
+    CHECK(evidence.cut && evidence.len < 100);
+    hg_findings_free(&evidence);
+    CHECK_NUMBER(errors.len, 0);
+    hg_buf_free(&text);
 }
 
 static void test_too_many_defaults(void)
@@ -295,6 +351,7 @@ void test_sudoers(void)
     test_rules();
     test_aliases();
     test_defaults();
+    test_who();
     test_too_many_commands();
     test_long_names();
     test_too_many_defaults();

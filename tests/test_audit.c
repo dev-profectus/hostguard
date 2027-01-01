@@ -486,11 +486,12 @@ static void test_sudoers_files(void)
     /* The last one is in a file that sorts after the other. */
     fs_file("hardened/etc/sudoers.d/z", "a ALL=NOPASSWD: ALL\n");
     CHANGE(SUDOERS, "b ALL=(ALL) NOPASSWD: ALL\n@includedir sudoers.d\n", "P 17F", SUDO_RULE,
-           "/etc/sudoers.d/z:1: NOPASSWD: ALL|/etc/sudoers:1: NOPASSWD: ALL");
+           "/etc/sudoers.d/z:1: a ALL = NOPASSWD: ALL|"
+           "/etc/sudoers:1: b ALL = (ALL) NOPASSWD: ALL");
     fs_file("hardened/etc/sudoers.d/z", "Cmnd_Alias Z = ALL\nDefaults:a !authenticate\n");
     CHANGE(SUDOERS, "b ALL=(ALL) NOPASSWD: Z\n@includedir sudoers.d\n", "P 17F", SUDO_RULE,
-           "/etc/sudoers.d/z:2: Defaults !authenticate|"
-           "/etc/sudoers:1: NOPASSWD: ALL, through an alias");
+           "/etc/sudoers.d/z:2: Defaults:a !authenticate|"
+           "/etc/sudoers:1: b ALL = (ALL) NOPASSWD: ALL, through an alias");
     fs_remove("hardened/etc/sudoers.d/z");
     CHANGE(SUDOERS, "b ALL=NOPASSWD: ls\n", "P 17E", SUDO_RULE,
            "!/etc/sudoers:1: syntax that is not supported");

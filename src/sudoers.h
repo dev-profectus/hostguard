@@ -15,6 +15,10 @@ struct hg_sudo_command {
     const char *alias; /* the list it is in, or NULL if it is one that needs no password */
     char *name;        /* "ALL" or an alias */
     bool negated;
+    /* Of the line: the users and the hosts, the hosts after a `:`, and who it runs as; or NULL. */
+    const char *who;
+    const char *hosts;
+    const char *runas;
     const char *why; /* it needs no password, with the line that says so */
     const char *file;
     size_t line;
@@ -36,7 +40,7 @@ struct hg_sudo {
     size_t len;
     size_t cap;
     struct hg_findings defaults; /* where "Defaults !authenticate" is */
-    struct hg_list names;        /* of the files and lists, that many commands share */
+    struct hg_list names;        /* of files, lists and users, that many commands share */
 };
 
 void hg_sudo_parse(struct hg_sudo *sudo, const char *file, const char *text, size_t len,

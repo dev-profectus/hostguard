@@ -5,7 +5,7 @@
 
 /*
  * What sudo reads with toke.l and gram.y of its source, as far as it decides which commands need
- * no password. The users and the hosts are skipped. A line that is not understood is an error,
+ * no password. The users and the hosts are only copied. A line that is not understood is an error,
  * even if sudo would only skip it.
  */
 struct lexer {
@@ -389,27 +389,60 @@ static const char *keep_name(struct hg_sudo *sudo, const char *name, size_t len)
     return sudo->names.items[sudo->names.len - 1];
 }
 
-/* `file` and `alias` are kept as they are: a copy in each command could take up gigabytes. */
-static void add_command(struct hg_sudo *sudo, const char *file, const char *alias,
-                        const struct command *command, const char *why)
+/* Length of the blanks at the start of `text`, also with a line break after a backslash. */
+static size_t blanks_len(const char *text, size_t len)
+{
+    size_t start = text[0] == '\\' ? 1 : 0;
+    size_t end = start;
+
+    while (end < len && is_one_of(text[end], " \t\r\n")) {
+        end++;
+    }
+    return start == 0 || memchr(text, '\n', end) != NULL ? end : 0;
+}
+
+/* Users, hosts or the like, as they are in the file but with one space for any blanks. */
+static const char *keep_text(struct hg_sudo *sudo, const char *text, const char *end)
+{
+    struct hg_buf copy = {0};
+    bool gap = false;
+
+    hg_buf_str(&copy, "");
+    while (text < end) {
+        size_t blanks = blanks_len(text, (size_t)(end - text));
+
+        if (blanks == 0) {
+            hg_buf_str(&copy, gap && copy.len > 0 ? " " : "");
+            hg_buf_add(&copy, text, 1);
+        }
+        gap = blanks > 0;
+        text += blanks > 0 ? blanks : 1;
+    }
+    hg_list_take(&sudo->names, &copy);
+    return sudo->names.items[sudo->names.len - 1];
+}
+
+/*
+ * Adds one like `as`, with what `command` has. The texts of `as` are kept as they are: a copy in
+ * each command could take up gigabytes.
+ */
+static void add_command(struct hg_sudo *sudo, struct hg_sudo_command as,
+                        const struct command *command)
 {
     if (command->name.len == 0) {
         return;
     }
     if (sudo->len == HG_SUDO_MAX_COMMANDS) {
-        hg_config_error(sudo->errors, (struct hg_place){file, command->line}, "too many commands");
+        hg_config_error(sudo->errors, (struct hg_place){as.file, command->line},
+                        "too many commands");
         return;
     }
+    as.name = hg_copy(command->name.start, command->name.len);
+    as.negated = command->negated;
+    as.line = command->line;
     sudo->commands =
         hg_grow(sudo->commands, sudo->len, &sudo->cap, sizeof(*sudo->commands));
-    sudo->commands[sudo->len++] = (struct hg_sudo_command){
-        .alias = alias,
-        .name = hg_copy(command->name.start, command->name.len),
-        .negated = command->negated,
-        .why = why,
-        .file = file,
-        .line = command->line,
-    };
+    sudo->commands[sudo->len++] = as;
 }
 
 static void drop_commands(struct hg_sudo *sudo, size_t len)
@@ -485,17 +518,30 @@ static void read_tags(struct lexer *lexer, bool *nopasswd)
 /* users hosts = (runas) options tags command, command : hosts = command */
 static bool parse_rule(struct hg_sudo *sudo, struct lexer *lexer)
 {
+    struct hg_sudo_command as = {.file = lexer->at.path, .why = "NOPASSWD: ALL"};
+
     do {
-        bool nopasswd = false; /* also for the commands after it in the list */
+        bool nopasswd = false; /* also for the commands after it in the list, as `runas` */
+        const char *start = lexer->cursor;
 
         if (!skip_past(lexer, '=')) {
             return false;
         }
+        if (as.who == NULL) {
+            as.who = keep_text(sudo, start, lexer->cursor - 1);
+        } else {
+            as.hosts = keep_text(sudo, start, lexer->cursor - 1);
+        }
+        as.runas = NULL;
         do {
             struct command command;
 
-            if (take(lexer, '(') && !skip_past(lexer, ')')) {
-                return false;
+            if (take(lexer, '(')) {
+                start = lexer->cursor;
+                if (!skip_past(lexer, ')')) {
+                    return false;
+                }
+                as.runas = keep_text(sudo, start, lexer->cursor - 1);
             }
             if (!skip_options(lexer)) {
                 return false;
@@ -505,7 +551,7 @@ static bool parse_rule(struct hg_sudo *sudo, struct lexer *lexer)
                 return false;
             }
             if (nopasswd) {
-                add_command(sudo, lexer->at.path, NULL, &command, "NOPASSWD: ALL");
+                add_command(sudo, as, &command);
             }
         } while (take(lexer, ','));
     } while (take(lexer, ':'));
@@ -517,7 +563,7 @@ static bool parse_aliases(struct hg_sudo *sudo, struct lexer *lexer)
 {
     do {
         struct word alias;
-        const char *name;
+        struct hg_sudo_command as = {.file = lexer->at.path};
 
         skip_blanks(lexer);
         alias = next_word(lexer);
@@ -525,14 +571,14 @@ static bool parse_aliases(struct hg_sudo *sudo, struct lexer *lexer)
         if (!is_alias(alias) || is_word(alias, "ALL") || !take(lexer, '=')) {
             return false;
         }
-        name = keep_name(sudo, alias.start, alias.len);
+        as.alias = keep_name(sudo, alias.start, alias.len);
         do {
             struct command command;
 
             if (!read_command(lexer, true, &command)) {
                 return false;
             }
-            add_command(sudo, lexer->at.path, name, &command, NULL);
+            add_command(sudo, as, &command);
         } while (take(lexer, ','));
     } while (take(lexer, ':'));
     return at_end(lexer);
@@ -621,6 +667,8 @@ static bool parse_defaults(struct hg_sudo *sudo, struct lexer *lexer)
     const size_t before = sudo->len;
     const char scope = is_one_of(peek(lexer, 0), ":@>!") ? peek(lexer, 0) : '\0';
     struct hg_place at = lexer->at;
+    const char *start = lexer->cursor;
+    const char *names = "";
     bool on = false;
     bool off = false;
     bool ok = true;
@@ -634,17 +682,24 @@ static bool parse_defaults(struct hg_sudo *sudo, struct lexer *lexer)
 
             ok = read_command(lexer, false, &command);
             if (ok) {
-                add_command(sudo, at.path, NULL, &command, WHY);
+                add_command(sudo, (struct hg_sudo_command){.file = at.path, .why = WHY}, &command);
             }
         } while (ok && take(lexer, ','));
     } else if (scope != '\0') {
         ok = skip_names(lexer);
+        names = keep_text(sudo, start, lexer->cursor);
     }
     ok = ok && read_settings(lexer, &on, &off, &at.line);
     if (scope == '!') {
         drop_commands(sudo, off ? sudo->len : before);
     } else if (off) {
-        hg_find_at(&sudo->defaults, at, WHY);
+        struct hg_buf text = {0};
+
+        hg_buf_str(&text, "Defaults");
+        hg_buf_str(&text, names);
+        hg_buf_str(&text, " !authenticate");
+        hg_find_at(&sudo->defaults, at, text.data);
+        hg_buf_free(&text);
     } else if (on && scope == '\0') {
         hg_findings_free(&sudo->defaults); /* the last line wins */
     }
@@ -816,6 +871,31 @@ static size_t add_step(struct hg_sudo *sudo, const char *name, bool allowed, str
     return count + 1;
 }
 
+/* `users hosts : hosts = (runas) NOPASSWD: ALL`, as far as the line has each of them. */
+static void add_evidence(const struct hg_sudo_command *command, const char *note,
+                         struct hg_findings *evidence)
+{
+    const char *const parts[][2] = {
+        {"", command->who},
+        {" : ", command->hosts},
+        {command->who == NULL ? NULL : " = ", ""},
+        {"(", command->runas},
+        {command->runas == NULL ? NULL : ") ", ""},
+        {"", command->why},
+        {"", note},
+    };
+    struct hg_buf text = {0};
+
+    for (size_t i = 0; i < sizeof(parts) / sizeof(parts[0]); i++) {
+        if (parts[i][0] != NULL && parts[i][1] != NULL) {
+            hg_buf_str(&text, parts[i][0]);
+            hg_buf_str(&text, parts[i][1]);
+        }
+    }
+    hg_find_at(evidence, (struct hg_place){command->file, command->line}, text.data);
+    hg_buf_free(&text);
+}
+
 /* From ALL to the aliases that have it, then to the ones that have those, and so on. */
 static void follow_aliases(struct hg_sudo *sudo, struct hg_findings *evidence)
 {
@@ -834,13 +914,8 @@ static void follow_aliases(struct hg_sudo *sudo, struct hg_findings *evidence)
 
             if (command->alias != NULL) {
                 count = add_step(sudo, command->alias, allowed, steps, count);
-            } else if (allowed) {
-                struct hg_buf text = {0};
-
-                hg_buf_str(&text, command->why);
-                hg_buf_str(&text, i == 0 ? "" : ", through an alias");
-                hg_find_at(evidence, (struct hg_place){command->file, command->line}, text.data);
-                hg_buf_free(&text);
+            } else if (allowed && !evidence->cut) { /* the same long text, many times */
+                add_evidence(command, i == 0 ? "" : ", through an alias", evidence);
             }
         }
     }

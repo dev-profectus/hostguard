@@ -150,8 +150,8 @@ Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes, and
 ### HG017: Sudo without a password and sudoers permissions
 
 - `/etc/sudoers: writable by its group (mode 0664, uid 0, gid 0)`
-- `/etc/sudoers:1: Defaults !authenticate`
-- `/etc/sudoers:2: NOPASSWD: ALL`
+- `/etc/sudoers:1: Defaults:operator !authenticate`
+- `/etc/sudoers:2: %sudo ALL = (ALL:ALL) NOPASSWD: ALL`
 
 Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the commands that need it. chown root:root and chmod go-w each path listed.
 
