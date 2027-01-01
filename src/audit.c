@@ -384,7 +384,10 @@ static void ssh_evidence(const struct hg_ssh *ssh, const char *file, enum hg_ssh
             hg_buf_str(&text, " ");
             add_ssh_value(&text, key, setting->value);
             hg_buf_str(&text, note);
-            hg_buf_str(&text, setting->scope == HG_SSH_MATCH ? ", in a Match block" : "");
+            if (setting->match != NULL) {
+                hg_buf_str(&text, ", in Match ");
+                hg_buf_str(&text, setting->match);
+            }
             hg_find_at(&result->evidence, (struct hg_place){setting->file, setting->line},
                        text.data);
             hg_buf_free(&text);

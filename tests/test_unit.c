@@ -112,6 +112,7 @@ static const struct memory_file FILES[] = {
     {"root", "PermitRootLogin yes\n"},
     {"match", "Match User a\nPermitRootLogin yes\n"},
     {"all", "Match all\nPermitRootLogin yes\n"},
+    {"both", "Match User a\nMatch all\nPermitRootLogin yes\n"},
     {"loop", "Include loop\n"},
     {"deep", "Include deep\nMatch User a\nPermitRootLogin yes\n"},
 };
@@ -149,6 +150,7 @@ static void check_ssh(const char *text, size_t len, const char *expected, int li
         hg_buf_str(&got, NAMES[ssh.items[i].key]);
         hg_buf_str(&got, ssh.items[i].value != 0 ? "+" : "-");
         hg_buf_str(&got, SCOPES[ssh.items[i].scope]);
+        CHECK((ssh.items[i].match != NULL) == (ssh.items[i].scope == HG_SSH_MATCH));
         hg_place_text(&got, (struct hg_place){ssh.items[i].file, ssh.items[i].line});
     }
     errors = test_texts(&ssh.errors);
@@ -711,6 +713,25 @@ static void test_sarif(void)
     hg_report_free(&report);
 }
 
+/* Which block each setting is in, also after another file with its own. */
+static void test_ssh_match(void)
+{
+    static const char TEXT[] = "Match User x\nInclude match\nPermitRootLogin yes\nInclude all\n"
+                               "Include both\nMatch all\nPermitRootLogin yes\n";
+    static const char *const BLOCKS[] = {"User a", "User x", "User x", "User x", NULL};
+    struct hg_ssh ssh = {.include = include_memory};
+
+    hg_ssh_parse(&ssh, "c", TEXT, sizeof(TEXT) - 1, 0, HG_SSH_GLOBAL);
+    CHECK_NUMBER(ssh.len, 5);
+    for (size_t i = 0; i < ssh.len && i < 5; i++) {
+        CHECK((ssh.items[i].match == NULL) == (BLOCKS[i] == NULL));
+        if (ssh.items[i].match != NULL && BLOCKS[i] != NULL) {
+            CHECK_TEXT(ssh.items[i].match, BLOCKS[i]);
+        }
+    }
+    hg_ssh_free(&ssh);
+}
+
 static void test_ssh_limits(void)
 {
     struct hg_ssh ssh = {.include = include_memory};
@@ -726,6 +747,7 @@ static void test_ssh_limits(void)
                  0, HG_SSH_GLOBAL);
     CHECK_NUMBER(ssh.len, 2);
     CHECK(ssh.items[0].file == ssh.items[1].file); /* a copy in each could be gigabytes */
+    CHECK(ssh.items[0].match == ssh.items[1].match);
     hg_ssh_free(&ssh);
 
     for (size_t i = 0; i <= HG_MAX_CONFIG_ERRORS; i++) {
@@ -942,6 +964,7 @@ void test_unit(void)
 {
     test_buffers();
     test_empty_files();
+    test_ssh_match();
     test_ssh_limits();
     test_sockets();
     test_ssh();

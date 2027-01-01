@@ -137,8 +137,8 @@ Score: 85/100 | 20 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors, 1 in t
 ```
 
 - **Nothing is hidden.** Every format still shows what is in the baseline, marked as such. It only stops counting for `--fail-on` and for the score.
-- **A finding is the same with the same rule and the same text.** Only the number of its line can change, and each finding of the baseline counts once: a second line with the same problem is new. A file with another mode or owner is also new. The same with the users, the hosts or the runas of a line of `sudoers`.
-- **What a finding does not say can change:** which program listens on a port of HG001, or who is in a group or an alias of HG017.
+- **A finding is the same with the same rule and the same text.** Only the number of its line can change, and each finding of the baseline counts once: a second line with the same problem is new. A file with another mode or owner is also new. The same with the users, the hosts or the runas of a line of `sudoers`, and with what a `Match` block of sshd selects.
+- **What a finding does not say can change:** which program listens on a port of HG001, who is in a group or an alias of HG017, or the `Match` block around an `Include` of another one.
 - **Errors are never accepted.** What could not be read then is not read now either, so the audit is incomplete and ends with code `3`.
 - **The file has to be a report of hostguard in JSON**, of 16 MiB at most. Anything else ends with code `2`, also with `--fail-on none`. A report made with `--baseline` is a valid one too, with everything that it shows.
 - **Some findings cannot be in one:** the ones after the first 1000 of a rule, that are not in the report, and the ones with a name that is not valid UTF-8, where two names can look the same.

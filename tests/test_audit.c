@@ -335,7 +335,7 @@ static void test_ssh_rules(void)
     CHANGE(SSHD, SAFE "PermitEmptyPasswords yes\n", "P 7F", HG_SSH_EMPTY,
            "/etc/ssh/sshd_config:2: PermitEmptyPasswords yes");
     CHANGE(SSHD, SAFE "Match User a\nPermitRootLogin yes\n", "P 5F", HG_SSH_ROOT,
-           "/etc/ssh/sshd_config:3: PermitRootLogin yes, in a Match block");
+           "/etc/ssh/sshd_config:3: PermitRootLogin yes, in Match User a");
     /* `Match all` is for every connection, over the global value. */
     CHANGE(SSHD, SAFE "PermitRootLogin no\nMatch all\nPermitRootLogin yes\n", "P 5F",
            HG_SSH_ROOT, "/etc/ssh/sshd_config:4: PermitRootLogin yes");
@@ -383,12 +383,13 @@ static void test_ssh_rules(void)
     /* As in Fedora, where one of the included files is a link. */
     fs_link("/etc/crypto/policy.config", "ssh-include/etc/ssh/sshd_config.d/15-link.conf");
     TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F", HG_SSH_ROOT,
-         "/etc/ssh/sshd_config.d/10-first.conf:3: PermitRootLogin yes, in a Match block");
+         "/etc/ssh/sshd_config.d/10-first.conf:3: PermitRootLogin yes, in Match Address "
+         "192.0.2.0/24");
     TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F", HG_SSH_PASSWORDS,
-         "/etc/ssh/sshd_config:9: PasswordAuthentication yes, in a Match block|"
+         "/etc/ssh/sshd_config:9: PasswordAuthentication yes, in Match User backup|"
          "KbdInteractiveAuthentication is not set (default: yes), and UsePAM is yes");
     TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F", HG_SSH_EMPTY,
-         "/etc/ssh/match.inc:1: PermitEmptyPasswords yes, in a Match block|"
+         "/etc/ssh/match.inc:1: PermitEmptyPasswords yes, in Match User backup|"
          "/etc/ssh/sshd_config:11: PermitEmptyPasswords yes");
 }
 
@@ -411,7 +412,14 @@ static void test_ssh_forwarding(void)
     CHANGE(SSHD, FORWARD "AllowTcpForwarding no\nAllowTcpForwarding yes\n", "P",
            HG_SSH_FORWARDING, "");
     CHANGE(SSHD, FORWARD "AllowTcpForwarding no\nMatch User a\nX11Forwarding yes\n", "P 16F",
-           HG_SSH_FORWARDING, "/etc/ssh/sshd_config:5: X11Forwarding yes, in a Match block");
+           HG_SSH_FORWARDING, "/etc/ssh/sshd_config:5: X11Forwarding yes, in Match User a");
+
+    /* As it is written, without what is around it. In another block it is another finding. */
+    CHANGE(SSHD, FORWARD "AllowTcpForwarding no\nmatch = User \"a\" \t address 10.0.0.0/8 \r\n"
+           "X11Forwarding yes\nMatch User b\nMatch User c\nX11Forwarding yes\n", "P 16F",
+           HG_SSH_FORWARDING,
+           "/etc/ssh/sshd_config:5: X11Forwarding yes, in Match User \"a\" \t address 10.0.0.0/8|"
+           "/etc/ssh/sshd_config:8: X11Forwarding yes, in Match User c");
 
     /* DisableForwarding is over both of them, unless some connection does not get it. */
     CHANGE(SSHD, FORWARD "X11Forwarding yes\nDisableForwarding yes\n", "P", HG_SSH_FORWARDING,
@@ -424,7 +432,7 @@ static void test_ssh_forwarding(void)
     CHANGE(SSHD, FORWARD "DisableForwarding no\nMatch all\nDisableForwarding yes\n", "P",
            HG_SSH_FORWARDING, "");
     TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F", HG_SSH_FORWARDING,
-         "/etc/ssh/match.inc:2: AllowTcpForwarding yes, in a Match block");
+         "/etc/ssh/match.inc:2: AllowTcpForwarding yes, in Match User backup");
 }
 
 #define TRIES "PasswordAuthentication no\nDisableForwarding yes\n"
@@ -438,7 +446,7 @@ static void test_ssh_tries(void)
     CHANGE(SSHD, TRIES "MaxAuthTries 0\n", "P", HG_SSH_FORWARDING, "");
     CHANGE(SSHD, TRIES "MaxAuthTries 4\nMaxAuthTries 9\n", "P", HG_SSH_FORWARDING, "");
     CHANGE(SSHD, TRIES "MaxAuthTries 4\nMatch User a\nMaxAuthTries 100\n", "P 16F",
-           HG_SSH_FORWARDING, "/etc/ssh/sshd_config:5: MaxAuthTries 100, in a Match block");
+           HG_SSH_FORWARDING, "/etc/ssh/sshd_config:5: MaxAuthTries 100, in Match User a");
     CHANGE(SSHD, TRIES "MaxAuthTries yes\n", "P 4E 5E 6E 7E 16E", HG_SSH_FORWARDING,
            "!/etc/ssh/sshd_config:3: sshd does not accept this value");
 }

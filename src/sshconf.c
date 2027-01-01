@@ -28,6 +28,7 @@ struct context {
     enum hg_ssh_scope outer; /* where the file itself was included */
     enum hg_ssh_scope *scope;
     bool *has_match;
+    const char *outer_match;
     bool *set; /* before the first Match of the file: what hg_ssh.set goes back to after it */
 };
 
@@ -61,7 +62,7 @@ const struct hg_ssh_setting *hg_ssh_find(const struct hg_ssh *ssh, enum hg_ssh_k
 void hg_ssh_free(struct hg_ssh *ssh)
 {
     free(ssh->items);
-    hg_list_free(&ssh->files);
+    hg_list_free(&ssh->names);
     hg_findings_free(&ssh->errors);
     *ssh = (struct hg_ssh){0};
 }
@@ -210,6 +211,7 @@ static void set_option(struct hg_ssh *ssh, enum hg_ssh_key key, const struct hg_
         .key = key,
         .scope = scope,
         .value = value,
+        .match = scope == HG_SSH_MATCH ? ssh->match : NULL,
         .file = in->at.path,
         .line = in->at.line,
     };
@@ -218,13 +220,22 @@ static void set_option(struct hg_ssh *ssh, enum hg_ssh_key key, const struct hg_
     }
 }
 
+/* One copy for all that point to it: one in each setting could take up gigabytes. */
+static const char *keep_name(struct hg_ssh *ssh, const char *name, size_t len)
+{
+    hg_list_add(&ssh->names, name, len);
+    return ssh->names.items[ssh->names.len - 1];
+}
+
+/* `arguments` are also in `text`, as they are written. */
 static void apply(struct hg_ssh *ssh, const char *keyword, const struct hg_list *arguments,
-                  const struct context *in)
+                  const char *text, size_t len, const struct context *in)
 {
     if (same_word(keyword, "match")) {
         bool all = arguments->len == 1 && same_word(arguments->items[0], "all");
 
         *in->scope = all && in->outer != HG_SSH_MATCH ? HG_SSH_MATCH_ALL : HG_SSH_MATCH;
+        ssh->match = all ? in->outer_match : keep_name(ssh, text, len);
         if (!*in->has_match) {
             memcpy(in->set, ssh->set, sizeof(ssh->set));
             *in->has_match = true;
@@ -265,7 +276,7 @@ static void parse_line(struct hg_ssh *ssh, const char *cursor, const char *end,
         return;
     }
     if (split_keyword(&cursor, end, &keyword) && split_arguments(cursor, end, &arguments)) {
-        apply(ssh, keyword.data, &arguments, in);
+        apply(ssh, keyword.data, &arguments, cursor, (size_t)(end - cursor), in);
     } else {
         hg_config_error(&ssh->errors, in->at, "unbalanced quotes");
     }
@@ -280,6 +291,7 @@ void hg_ssh_parse(struct hg_ssh *ssh, const char *file, const char *text, size_t
     const char *end;
     enum hg_ssh_scope current = scope;
     bool has_match = false;
+    const char *match;
     bool set[HG_SSH_KEYS];
     size_t number = 1;
 
@@ -296,9 +308,8 @@ void hg_ssh_parse(struct hg_ssh *ssh, const char *file, const char *text, size_t
         hg_config_error(&ssh->errors, (struct hg_place){file, 0}, "contains NUL bytes");
         return;
     }
-    /* One copy for all the settings of the file: one in each could take up gigabytes. */
-    hg_list_add(&ssh->files, file, strlen(file));
-    file = ssh->files.items[ssh->files.len - 1];
+    match = ssh->match;
+    file = keep_name(ssh, file, strlen(file));
     while (cursor < end) {
         const char *stop = memchr(cursor, '\n', (size_t)(end - cursor));
         const struct context in = {
@@ -307,6 +318,7 @@ void hg_ssh_parse(struct hg_ssh *ssh, const char *file, const char *text, size_t
             .outer = scope,
             .scope = &current,
             .has_match = &has_match,
+            .outer_match = match,
             .set = set,
         };
 
@@ -319,5 +331,6 @@ void hg_ssh_parse(struct hg_ssh *ssh, const char *file, const char *text, size_t
     }
     if (has_match) { /* its last block ends here, and the one that included it goes on */
         memcpy(ssh->set, set, sizeof(set));
+        ssh->match = match;
     }
 }

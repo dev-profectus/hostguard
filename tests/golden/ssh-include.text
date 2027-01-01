@@ -5,14 +5,14 @@ SKIPPED  HG002  low       UDP sockets on every interface
 SKIPPED  HG003  critical  Permissions of /etc/shadow
 PASS     HG004  high      Permissions of the SSH server configuration
 FAIL     HG005  high      SSH root login
-           - /etc/ssh/sshd_config.d/10-first.conf:3: PermitRootLogin yes, in a Match block
+           - /etc/ssh/sshd_config.d/10-first.conf:3: PermitRootLogin yes, in Match Address 192.0.2.0/24
            > Set PermitRootLogin to no or prohibit-password.
 FAIL     HG006  medium    SSH password login
-           - /etc/ssh/sshd_config:9: PasswordAuthentication yes, in a Match block
+           - /etc/ssh/sshd_config:9: PasswordAuthentication yes, in Match User backup
            - KbdInteractiveAuthentication is not set (default: yes), and UsePAM is yes
            > Set PasswordAuthentication and KbdInteractiveAuthentication to no, and log in with keys.
 FAIL     HG007  critical  SSH empty passwords
-           - /etc/ssh/match.inc:1: PermitEmptyPasswords yes, in a Match block
+           - /etc/ssh/match.inc:1: PermitEmptyPasswords yes, in Match User backup
            - /etc/ssh/sshd_config:11: PermitEmptyPasswords yes
            > Set PermitEmptyPasswords to no.
 SKIPPED  HG008  medium    Packet forwarding between interfaces
@@ -24,7 +24,7 @@ SKIPPED  HG013  medium    ICMP redirects and source routing
 SKIPPED  HG014  medium    Unprivileged BPF and kexec disabled
 SKIPPED  HG015  high      Protected links and SUID core dumps
 FAIL     HG016  medium    SSH forwarding and login attempts
-           - /etc/ssh/match.inc:2: AllowTcpForwarding yes, in a Match block
+           - /etc/ssh/match.inc:2: AllowTcpForwarding yes, in Match User backup
            > Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes, and MaxAuthTries to 4 or less.
 SKIPPED  HG017  critical  Sudo without a password and sudoers permissions
 SKIPPED  HG018  critical  Other accounts with UID 0 and passwords in /etc/passwd

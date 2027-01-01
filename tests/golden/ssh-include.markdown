@@ -29,26 +29,26 @@ Score: 44/100 | 2 passed, 4 failed, 0 ignored, 16 skipped, 0 with errors
 
 ### HG005: SSH root login
 
-- `/etc/ssh/sshd_config.d/10-first.conf:3: PermitRootLogin yes, in a Match block`
+- `/etc/ssh/sshd_config.d/10-first.conf:3: PermitRootLogin yes, in Match Address 192.0.2.0/24`
 
 Set PermitRootLogin to no or prohibit-password.
 
 ### HG006: SSH password login
 
-- `/etc/ssh/sshd_config:9: PasswordAuthentication yes, in a Match block`
+- `/etc/ssh/sshd_config:9: PasswordAuthentication yes, in Match User backup`
 - `KbdInteractiveAuthentication is not set (default: yes), and UsePAM is yes`
 
 Set PasswordAuthentication and KbdInteractiveAuthentication to no, and log in with keys.
 
 ### HG007: SSH empty passwords
 
-- `/etc/ssh/match.inc:1: PermitEmptyPasswords yes, in a Match block`
+- `/etc/ssh/match.inc:1: PermitEmptyPasswords yes, in Match User backup`
 - `/etc/ssh/sshd_config:11: PermitEmptyPasswords yes`
 
 Set PermitEmptyPasswords to no.
 
 ### HG016: SSH forwarding and login attempts
 
-- `/etc/ssh/match.inc:2: AllowTcpForwarding yes, in a Match block`
+- `/etc/ssh/match.inc:2: AllowTcpForwarding yes, in Match User backup`
 
 Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes, and MaxAuthTries to 4 or less.
