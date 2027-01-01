@@ -276,6 +276,17 @@ static void test_long_names(void)
     hg_buf_free(&text);
 }
 
+static void test_too_many_defaults(void)
+{
+    struct hg_findings errors = {0};
+    struct hg_findings evidence = {0};
+    struct hg_sudo sudo = {.errors = &errors, .defaults = {.cut = true}};
+
+    hg_sudo_finish(&sudo, &evidence);
+    CHECK(evidence.cut);
+    hg_findings_free(&evidence);
+}
+
 void test_sudoers(void)
 {
     test_includes();
@@ -284,4 +295,5 @@ void test_sudoers(void)
     test_defaults();
     test_too_many_commands();
     test_long_names();
+    test_too_many_defaults();
 }

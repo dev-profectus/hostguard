@@ -14,6 +14,14 @@ void hg_place_text(struct hg_buf *out, struct hg_place at)
 
 void hg_find(struct hg_findings *list, struct hg_place at, struct hg_buf *text)
 {
+    size_t size = text->len + strlen(at.path);
+
+    if (size > HG_MAX_FINDINGS - list->bytes) {
+        list->cut = true;
+        hg_buf_free(text);
+        return;
+    }
+    list->bytes += size;
     list->items = hg_grow(list->items, list->len, &list->cap, sizeof(*list->items));
     list->items[list->len++] = (struct hg_finding){
         .text = hg_copy(text->data, text->len),

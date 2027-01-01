@@ -858,6 +858,7 @@ void hg_sudo_finish(struct hg_sudo *sudo, struct hg_findings *evidence)
         hg_buf_str(&text, found->text);
         hg_find(evidence, (struct hg_place){found->path, found->line}, &text);
     }
+    evidence->cut = evidence->cut || sudo->defaults.cut;
     drop_commands(sudo, 0);
     free(sudo->commands);
     hg_findings_free(&sudo->defaults);

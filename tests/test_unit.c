@@ -392,6 +392,41 @@ static void test_passwd(void)
     PASSWD("a:x:0:0\0\n", "!p: contains NUL bytes");
 }
 
+/* What does not fit is never lost in silence. */
+static void test_full_lists(void)
+{
+    struct hg_report report = {.root = "/"};
+    struct hg_result *result = &report.results[0];
+    struct hg_buf text = {0};
+    struct hg_buf half = {0};
+
+    for (size_t i = 0; i < HG_MAX_FINDINGS / 2 / 1024; i++) {
+        char block[1024];
+
+        memset(block, 'a', sizeof(block));
+        hg_buf_add(&half, block, sizeof(block));
+    }
+    hg_buf_add(&text, half.data, half.len - 1);
+    hg_find(&result->evidence, (struct hg_place){"/", 0}, &text);
+    half.data[0] = 'b';
+    hg_buf_add(&text, half.data, half.len - 1);
+    hg_find(&result->evidence, (struct hg_place){"/", 0}, &text);
+    CHECK_NUMBER(result->evidence.len, 2);
+    hg_settle(result, true);
+    CHECK_NUMBER(result->errors.len, 0);
+
+    hg_buf_str(&text, "");
+    hg_find(&result->evidence, (struct hg_place){"/", 0}, &text);
+    CHECK_NUMBER(result->evidence.len, 2);
+    hg_settle(result, true);
+    CHECK_NUMBER(result->status, HG_FAIL);
+    CHECK_NUMBER(result->errors.len, 1);
+    CHECK_TEXT(result->errors.items[0].text, "too many findings: some are not in this report");
+    CHECK(!hg_complete(&report));
+    hg_buf_free(&half);
+    hg_report_free(&report);
+}
+
 static void test_score(void)
 {
     struct hg_report report = {.root = "/"};
@@ -717,6 +752,7 @@ void test_unit(void)
     test_permissions();
     test_passwd();
     test_score();
+    test_full_lists();
     test_escaping();
     test_sarif();
 }

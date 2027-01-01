@@ -81,6 +81,12 @@ const char *hg_status_name(enum hg_status status)
 
 void hg_settle(struct hg_result *result, bool applies)
 {
+    if (result->evidence.cut) {
+        struct hg_buf text = {0};
+
+        hg_buf_str(&text, "too many findings: some are not in this report");
+        hg_find(&result->errors, (struct hg_place){"/", 0}, &text);
+    }
     hg_findings_sort(&result->evidence);
     hg_findings_sort(&result->errors);
     if (result->evidence.len > 0) {

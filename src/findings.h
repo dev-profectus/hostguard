@@ -1,12 +1,15 @@
 #ifndef HG_FINDINGS_H
 #define HG_FINDINGS_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
 #include "buf.h"
 
 /* More are not kept: with the first one, the result is already incomplete. */
 #define HG_MAX_CONFIG_ERRORS 1000U
+/* Of the texts and paths of one list: more than any real system needs. */
+#define HG_MAX_FINDINGS ((size_t)32 * 1024 * 1024)
 
 /* Where something was found. `line` is 0 when it is not about one line. */
 struct hg_place {
@@ -24,9 +27,11 @@ struct hg_findings {
     struct hg_finding *items;
     size_t len;
     size_t cap;
+    size_t bytes;
+    bool cut; /* some did not fit in HG_MAX_FINDINGS */
 };
 
-/* Moves `text` to the end of the list. */
+/* Moves `text` to the end of the list, or frees it if the list is full. */
 void hg_find(struct hg_findings *list, struct hg_place at, struct hg_buf *text);
 /* The same, for "path: problem" or "path:line: problem". */
 void hg_find_at(struct hg_findings *list, struct hg_place at, const char *problem);
