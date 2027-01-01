@@ -30,7 +30,8 @@
             {"id": "HG019", "shortDescription": {"text": "Permissions of the cron jobs"}, "fullDescription": {"text": "Permissions of the cron jobs"}, "help": {"text": "chown root:root and chmod go-w each path listed: cron runs them as root."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "8.0"}},
             {"id": "HG020", "shortDescription": {"text": "Mount options of /tmp and /dev/shm"}, "fullDescription": {"text": "Mount options of /tmp and /dev/shm"}, "help": {"text": "Add noexec, nosuid and nodev to the options of each one, in /etc/fstab or in tmp.mount of systemd. Some installers run programs from /tmp, and need another TMPDIR."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
             {"id": "HG021", "shortDescription": {"text": "Random addresses (ASLR) and TCP SYN cookies"}, "fullDescription": {"text": "Random addresses (ASLR) and TCP SYN cookies"}, "help": {"text": "Set kernel.randomize_va_space to 2 and net.ipv4.tcp_syncookies to 1."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
-            {"id": "HG022", "shortDescription": {"text": "Default umask in /etc/login.defs"}, "fullDescription": {"text": "Default umask in /etc/login.defs"}, "help": {"text": "Set UMASK to 027 or 077, with the 0. Files that already exist keep their mode."}, "defaultConfiguration": {"level": "note"}, "properties": {"tags": ["security"], "security-severity": "3.0"}}
+            {"id": "HG022", "shortDescription": {"text": "Default umask in /etc/login.defs"}, "fullDescription": {"text": "Default umask in /etc/login.defs"}, "help": {"text": "Set UMASK to 027 or 077, with the 0. Files that already exist keep their mode."}, "defaultConfiguration": {"level": "note"}, "properties": {"tags": ["security"], "security-severity": "3.0"}},
+            {"id": "HG023", "shortDescription": {"text": "Permissions of the account files"}, "fullDescription": {"text": "Permissions of the account files"}, "help": {"text": "chown root:root and chmod 0644 /etc/passwd and /etc/group, and chown root:shadow and chmod 0640 /etc/gshadow (root:root and 0600 where there is no shadow group)."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "8.0"}}
           ]
         }
       },
@@ -45,8 +46,8 @@
         "score": 0,
         "complete": true,
         "root": "weak",
-        "summary": {"pass": 0, "fail": 20, "ignored": 0, "skipped": 0, "error": 0, "baseline": 2},
-        "rules": {"HG001": "fail", "HG002": "fail", "HG003": "fail", "HG004": "fail", "HG005": "baseline", "HG006": "fail", "HG007": "fail", "HG008": "fail", "HG009": "fail", "HG010": "fail", "HG011": "fail", "HG012": "fail", "HG013": "fail", "HG014": "fail", "HG015": "fail", "HG016": "fail", "HG017": "fail", "HG018": "baseline", "HG019": "fail", "HG020": "fail", "HG021": "fail", "HG022": "fail"}
+        "summary": {"pass": 0, "fail": 21, "ignored": 0, "skipped": 0, "error": 0, "baseline": 2},
+        "rules": {"HG001": "fail", "HG002": "fail", "HG003": "fail", "HG004": "fail", "HG005": "baseline", "HG006": "fail", "HG007": "fail", "HG008": "fail", "HG009": "fail", "HG010": "fail", "HG011": "fail", "HG012": "fail", "HG013": "fail", "HG014": "fail", "HG015": "fail", "HG016": "fail", "HG017": "fail", "HG018": "baseline", "HG019": "fail", "HG020": "fail", "HG021": "fail", "HG022": "fail", "HG023": "fail"}
       },
       "results": [
         {"ruleId": "HG001", "ruleIndex": 0, "level": "warning", "message": {"text": "tcp 0.0.0.0:8080"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "proc/net/tcp", "uriBaseId": "ROOT"}}}], "partialFingerprints": {"primaryLocationLineHash": "e082356c3b051f4f:1"}, "suppressions": []},
@@ -105,7 +106,9 @@
         {"ruleId": "HG020", "ruleIndex": 19, "level": "warning", "message": {"text": "/tmp: mounted without noexec, nosuid, nodev"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "tmp", "uriBaseId": "ROOT"}}}], "partialFingerprints": {"primaryLocationLineHash": "7d6303fe59d0ca28:1"}, "suppressions": []},
         {"ruleId": "HG021", "ruleIndex": 20, "level": "warning", "message": {"text": "kernel.randomize_va_space = 1"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "proc/sys/kernel/randomize_va_space", "uriBaseId": "ROOT"}}}], "partialFingerprints": {"primaryLocationLineHash": "39288ea9c475e276:1"}, "suppressions": []},
         {"ruleId": "HG021", "ruleIndex": 20, "level": "warning", "message": {"text": "net.ipv4.tcp_syncookies = 0"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "proc/sys/net/ipv4/tcp_syncookies", "uriBaseId": "ROOT"}}}], "partialFingerprints": {"primaryLocationLineHash": "14701261f0f38714:1"}, "suppressions": []},
-        {"ruleId": "HG022", "ruleIndex": 21, "level": "note", "message": {"text": "/etc/login.defs:2: UMASK 022"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/login.defs", "uriBaseId": "ROOT"}, "region": {"startLine": 2}}}], "partialFingerprints": {"primaryLocationLineHash": "495140ead97342d6:1"}, "suppressions": []}]
+        {"ruleId": "HG022", "ruleIndex": 21, "level": "note", "message": {"text": "/etc/login.defs:2: UMASK 022"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/login.defs", "uriBaseId": "ROOT"}, "region": {"startLine": 2}}}], "partialFingerprints": {"primaryLocationLineHash": "495140ead97342d6:1"}, "suppressions": []},
+        {"ruleId": "HG023", "ruleIndex": 22, "level": "error", "message": {"text": "/etc/group: writable by its group (mode 0664, uid 0, gid 0)"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/group", "uriBaseId": "ROOT"}}}], "partialFingerprints": {"primaryLocationLineHash": "0142350c6bd234cc:1"}, "suppressions": []},
+        {"ruleId": "HG023", "ruleIndex": 22, "level": "error", "message": {"text": "/etc/gshadow: open to every user (mode 0644, uid 0, gid 0)"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/gshadow", "uriBaseId": "ROOT"}}}], "partialFingerprints": {"primaryLocationLineHash": "f8e2dae1656c6a71:1"}, "suppressions": []}]
     }
   ]
 }

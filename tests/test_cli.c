@@ -154,7 +154,9 @@ static void test_usage(void)
     RUN("--allow-listen sctp/22", 2, "", "hostguard: not a port like tcp/22: ");
 }
 
-#define BY_OWNER "--ignore HG003 --ignore HG004 --ignore HG017 --ignore HG019 " /* files of root */
+/* Files of root. */
+#define BY_OWNER                                                                                  \
+    "--ignore HG003 --ignore HG004 --ignore HG017 --ignore HG019 --ignore HG023 "
 #define TEXT "hostguard " HG_VERSION " - "
 
 /* A tree with nothing but the sockets of "weak". */

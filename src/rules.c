@@ -176,6 +176,16 @@ const struct hg_rule hg_rules[HG_RULES] = {
                   "read what another one creates, as backups, logs or files with keys.",
                   "5.4.3.3",
                   "CWE-276: Incorrect Default Permissions"},
+    [HG_ACCOUNT_FILES] = {"HG023", HG_HIGH, "Permissions of the account files",
+                          "chown root:root and chmod 0644 /etc/passwd and /etc/group, and chown "
+                          "root:shadow and chmod 0640 /etc/gshadow (root:root and 0600 where "
+                          "there is no shadow group).",
+                          "Whoever can write to /etc/passwd or /etc/group can become root: a new "
+                          "UID, a hash or one more member of the sudo group is enough. "
+                          "/etc/gshadow has the passwords of the groups, and who can manage each "
+                          "one.",
+                          "7.1.1, 7.1.3, 7.1.7",
+                          "CWE-732: Incorrect Permission Assignment for Critical Resource"},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

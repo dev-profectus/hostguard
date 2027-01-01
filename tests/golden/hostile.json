@@ -5,7 +5,7 @@
   "root": "hostile",
   "score": 0,
   "complete": false,
-  "summary": {"pass": 1, "fail": 7, "ignored": 0, "skipped": 1, "error": 13},
+  "summary": {"pass": 2, "fail": 7, "ignored": 0, "skipped": 1, "error": 13},
   "rules": [
     {
       "id": "HG001",
@@ -346,6 +346,17 @@
         "/etc/login.defs:2: UMASK is not an octal number up to 0777"
       ],
       "errors_total": 1
+    },
+    {
+      "id": "HG023",
+      "severity": "high",
+      "status": "pass",
+      "title": "Permissions of the account files",
+      "fix": "chown root:root and chmod 0644 /etc/passwd and /etc/group, and chown root:shadow and chmod 0640 /etc/gshadow (root:root and 0600 where there is no shadow group).",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
     }
   ]
 }

@@ -101,6 +101,7 @@ ERROR    HG021  medium    Random addresses (ASLR) and TCP SYN cookies
            ! /proc/sys/net/ipv4/tcp_syncookies: not a number
 ERROR    HG022  low       Default umask in /etc/login.defs
            ! /etc/login.defs:2: UMASK is not an octal number up to 0777
+PASS     HG023  high      Permissions of the account files
 
-Score: 0/100 | 1 passed, 7 failed, 0 ignored, 1 skipped, 13 with errors
+Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 13 with errors
 Incomplete: something could not be read, so the score is not final. Was it run as root?

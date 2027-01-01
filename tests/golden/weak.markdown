@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `weak`
 
-Score: 0/100 | 0 passed, 22 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 0/100 | 0 passed, 23 failed, 0 ignored, 0 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -26,6 +26,7 @@ Score: 0/100 | 0 passed, 22 failed, 0 ignored, 0 skipped, 0 with errors
 | HG020 | medium | fail | Mount options of /tmp and /dev/shm |
 | HG021 | medium | fail | Random addresses (ASLR) and TCP SYN cookies |
 | HG022 | low | fail | Default umask in /etc/login.defs |
+| HG023 | high | fail | Permissions of the account files |
 
 ### HG001: TCP sockets on every interface
 
@@ -193,3 +194,10 @@ Set kernel.randomize_va_space to 2 and net.ipv4.tcp_syncookies to 1.
 - `/etc/login.defs:2: UMASK 022`
 
 Set UMASK to 027 or 077, with the 0. Files that already exist keep their mode.
+
+### HG023: Permissions of the account files
+
+- `/etc/group: writable by its group (mode 0664, uid 0, gid 0)`
+- `/etc/gshadow: open to every user (mode 0644, uid 0, gid 0)`
+
+chown root:root and chmod 0644 /etc/passwd and /etc/group, and chown root:shadow and chmod 0640 /etc/gshadow (root:root and 0600 where there is no shadow group).

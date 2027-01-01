@@ -12,4 +12,4 @@ FAIL     HG015  high      Protected links and SUID core dumps
            = fs.protected_hardlinks = 0
            > Set fs.protected_hardlinks and fs.protected_symlinks to 1, and fs.suid_dumpable to 0. systemd-coredump sets the last one to 2.
 
-Score: 77/100 | 0 passed, 2 failed, 0 ignored, 0 skipped, 0 with errors, 1 in the baseline, 19 not run
+Score: 77/100 | 0 passed, 2 failed, 0 ignored, 0 skipped, 0 with errors, 1 in the baseline, 20 not run

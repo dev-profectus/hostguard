@@ -5,7 +5,7 @@
   "root": "weak",
   "score": 0,
   "complete": true,
-  "summary": {"pass": 0, "fail": 20, "ignored": 0, "skipped": 0, "error": 0, "baseline": 2},
+  "summary": {"pass": 0, "fail": 21, "ignored": 0, "skipped": 0, "error": 0, "baseline": 2},
   "rules": [
     {
       "id": "HG001",
@@ -369,6 +369,22 @@
         "/etc/login.defs:2: UMASK 022"
       ],
       "evidence_total": 1,
+      "baseline": [],
+      "baseline_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG023",
+      "severity": "high",
+      "status": "fail",
+      "title": "Permissions of the account files",
+      "fix": "chown root:root and chmod 0644 /etc/passwd and /etc/group, and chown root:shadow and chmod 0640 /etc/gshadow (root:root and 0600 where there is no shadow group).",
+      "evidence": [
+        "/etc/group: writable by its group (mode 0664, uid 0, gid 0)",
+        "/etc/gshadow: open to every user (mode 0644, uid 0, gid 0)"
+      ],
+      "evidence_total": 2,
       "baseline": [],
       "baseline_total": 0,
       "errors": [],

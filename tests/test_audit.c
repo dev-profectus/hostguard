@@ -29,7 +29,8 @@ static void audit_tree(const char *tree, struct hg_report *report)
  */
 static void check_letters(const struct hg_report *report, const char *expected, int line)
 {
-    static const enum hg_rule_index OWNERS[] = {HG_SHADOW, HG_SSHD_FILE, HG_SUDOERS, HG_CRON};
+    static const enum hg_rule_index OWNERS[] = {HG_SHADOW, HG_SSHD_FILE, HG_SUDOERS, HG_CRON,
+                                               HG_ACCOUNT_FILES};
     char got[HG_RULES + 1] = {0};
     char wanted[HG_RULES + 1] = {0};
     const char *cursor = expected + 1;
@@ -382,13 +383,13 @@ static void test_ssh_rules(void)
 
     /* As in Fedora, where one of the included files is a link. */
     fs_link("/etc/crypto/policy.config", "ssh-include/etc/ssh/sshd_config.d/15-link.conf");
-    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F", HG_SSH_ROOT,
+    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P", HG_SSH_ROOT,
          "/etc/ssh/sshd_config.d/10-first.conf:3: PermitRootLogin yes, in Match Address "
          "192.0.2.0/24");
-    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F", HG_SSH_PASSWORDS,
+    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P", HG_SSH_PASSWORDS,
          "/etc/ssh/sshd_config:9: PasswordAuthentication yes, in Match User backup|"
          "KbdInteractiveAuthentication is not set (default: yes), and UsePAM is yes");
-    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F", HG_SSH_EMPTY,
+    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P", HG_SSH_EMPTY,
          "/etc/ssh/match.inc:1: PermitEmptyPasswords yes, in Match User backup|"
          "/etc/ssh/sshd_config:11: PermitEmptyPasswords yes");
 }
@@ -431,7 +432,7 @@ static void test_ssh_forwarding(void)
            TCP_DEFAULT);
     CHANGE(SSHD, FORWARD "DisableForwarding no\nMatch all\nDisableForwarding yes\n", "P",
            HG_SSH_FORWARDING, "");
-    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F", HG_SSH_FORWARDING,
+    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P", HG_SSH_FORWARDING,
          "/etc/ssh/match.inc:2: AllowTcpForwarding yes, in Match User backup");
 }
 
@@ -541,7 +542,7 @@ static void test_sudoers_files(void)
              "/etc/sudoers.d/: writable by its group (mode 0775, uid 0, gid 0)");
         fs_mode("hardened/etc/sudoers.d", 0755);
         fs_mode("hardened/etc", 0775);
-        TREE("hardened", "P 4F 17F 19F", HG_SUDOERS,
+        TREE("hardened", "P 4F 17F 19F 23F", HG_SUDOERS,
              "/etc/: writable by its group (mode 0775, uid 0, gid 0)");
         fs_mode("hardened/etc", 0755);
     }
@@ -681,6 +682,61 @@ static void test_accounts(void)
     PLACES("weak", HG_ACCOUNTS, "/etc/passwd:2|/etc/passwd:3|/etc/passwd:4");
 }
 
+static void test_account_files(void)
+{
+    static const char GSHADOW[] = "hardened/etc/gshadow";
+
+    if (geteuid() != 0) {
+        return;
+    }
+    TREE("weak", "F", HG_ACCOUNT_FILES,
+         "/etc/group: writable by its group (mode 0664, uid 0, gid 0)|"
+         "/etc/gshadow: open to every user (mode 0644, uid 0, gid 0)");
+    fs_mode("hardened/etc/passwd", 0646);
+    TREE("hardened", "P 12F 23F", HG_ACCOUNT_FILES,
+         "/etc/passwd: writable by every user (mode 0646, uid 0, gid 0)");
+    fs_mode("hardened/etc/passwd", 0644);
+    CHECK(chown("hardened/etc/group", 1000, 0) == 0);
+    TREE("hardened", "P 23F", HG_ACCOUNT_FILES,
+         "/etc/group: not owned by root (mode 0644, uid 1000, gid 0)");
+    CHECK(chown("hardened/etc/group", 0, 0) == 0);
+
+    /* Nobody else may read this one, and its group only if it is the one of the passwords. */
+    fs_mode(GSHADOW, 0644);
+    TREE("hardened", "P 23F", HG_ACCOUNT_FILES,
+         "/etc/gshadow: open to every user (mode 0644, uid 0, gid 42)");
+    fs_mode(GSHADOW, 0640);
+    CHECK(chown(GSHADOW, 0, 1000) == 0);
+    TREE("hardened", "P 23F", HG_ACCOUNT_FILES,
+         "/etc/gshadow: readable by a group other than root or shadow (mode 0640, uid 0, "
+         "gid 1000)");
+    fs_mode(GSHADOW, 0600);
+    TREE("hardened", "P", HG_ACCOUNT_FILES, "");
+    fs_remove(GSHADOW); /* not every system has it */
+    TREE("hardened", "P", HG_ACCOUNT_FILES, "");
+
+    /* A link counts by its target and by the way to it, and has to lead to a file. */
+    fs_link("none", GSHADOW);
+    TREE("hardened", "P 23E", HG_ACCOUNT_FILES, "!/etc/gshadow: dangling symbolic link");
+    fs_remove(GSHADOW);
+    fs_fifo(GSHADOW);
+    TREE("hardened", "P 23E", HG_ACCOUNT_FILES, "!/etc/gshadow: not a regular file");
+    fs_remove(GSHADOW);
+    fs_dir("hardened/opt");
+    fs_file("hardened/opt/file", "root:*::\nadm:*::\nshadow:*::\n");
+    fs_mode("hardened/opt/file", 0600);
+    fs_link("/opt/file", GSHADOW);
+    TREE("hardened", "P", HG_ACCOUNT_FILES, "");
+    CHECK(chown("hardened/opt", 1000, 0) == 0);
+    TREE("hardened", "P 23F", HG_ACCOUNT_FILES,
+         "/etc/gshadow: goes through a directory not owned by root (mode 0755, uid 1000, gid 0)");
+    fs_remove(GSHADOW);
+    CHECK(rename("hardened/opt/file", GSHADOW) == 0);
+    fs_remove("hardened/opt");
+    fs_mode(GSHADOW, 0640);
+    CHECK(chown(GSHADOW, 0, 42) == 0);
+}
+
 #define ROOT_MODE " (mode 0755, uid 1000, gid 0)"
 #define NOT_OWNED "goes through a directory not owned by root" ROOT_MODE
 
@@ -694,7 +750,7 @@ static void test_cron(void)
                                        "cron.weekly", "cron.yearly"};
     static const char *const FILES[] = {"job", "clean", "", "", "", ""};
 
-    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F", HG_CRON, "");
+    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P", HG_CRON, "");
     CHANGE(CRONTAB, NULL, "P", CRON_RULE, "");
     CHECK(rename("hardened/etc/cron.daily", "hardened/etc/other") == 0);
     fs_link("nothing", "hardened/etc/cron.daily");
@@ -784,7 +840,7 @@ static void test_cron(void)
     CHECK(chown("hardened/opt", 1000, 0) == 0);
     TREE("hardened", "P 19F", HG_CRON, "/etc/cron.daily/link: " NOT_OWNED);
     fs_mode("hardened/etc", 0775); /* two of them, and a baseline can have only one */
-    TREE("hardened", "P 4F 17F 19F", HG_CRON,
+    TREE("hardened", "P 4F 17F 19F 23F", HG_CRON,
          "/etc/cron.daily/link: " NOT_OWNED "|/etc/crontab: goes through a directory that others "
          "can write to (mode 0775, uid 0, gid 0)");
     fs_mode("hardened/etc", 0755);
@@ -959,9 +1015,9 @@ static void test_ways(void)
         return;
     }
     CHECK(chown("hardened/etc", 1000, 0) == 0);
-    TREE("hardened", "P 4F 17F 19F", HG_SSHD_FILE, "/etc/ssh/: " NOT_OWNED);
-    TREE("hardened", "P 4F 17F 19F", HG_SUDOERS, "/etc/: not owned by root" ROOT_MODE);
-    TREE("hardened", "P 4F 17F 19F", HG_CRON, "/etc/crontab: " NOT_OWNED);
+    TREE("hardened", "P 4F 17F 19F 23F", HG_SSHD_FILE, "/etc/ssh/: " NOT_OWNED);
+    TREE("hardened", "P 4F 17F 19F 23F", HG_SUDOERS, "/etc/: not owned by root" ROOT_MODE);
+    TREE("hardened", "P 4F 17F 19F 23F", HG_CRON, "/etc/crontab: " NOT_OWNED);
     CHECK(chown("hardened/etc", 0, 0) == 0);
 
     fs_dir("hardened/home");
@@ -1030,10 +1086,10 @@ static void test_permission_rules(void)
         TREE("hardened", "P 3F", HG_SHADOW,
              "/etc/shadow: open to every user (mode 0644, uid 0, gid 42)");
         fs_mode("hardened/etc/shadow", 0640);
-        CHANGE("etc/group", "root:x:0:\n", "P 3F", HG_SHADOW,
+        CHANGE("etc/group", "root:x:0:\n", "P 3F 23F", HG_SHADOW,
                "/etc/shadow: readable by a group other than root or shadow (mode 0640, uid 0, "
                "gid 42)");
-        CHANGE("etc/group", NULL, "P 3F", HG_SHADOW,
+        CHANGE("etc/group", NULL, "P 3F 23F", HG_SHADOW,
                "/etc/shadow: readable by a group other than root or shadow (mode 0640, uid 0, "
                "gid 42)");
 
@@ -1055,7 +1111,7 @@ static void test_permission_rules(void)
              "/etc/ssh/sshd_config.d/: writable by its group (mode 0775, uid 0, gid 0)");
         fs_mode("hardened/etc/ssh/sshd_config.d", 0755);
         fs_mode("ssh-include/etc/crypto", 0775);
-        TREE("ssh-include", "S 4F 5F 6F 7F 12P 16F", HG_SSHD_FILE,
+        TREE("ssh-include", "S 4F 5F 6F 7F 12P 16F 23P", HG_SSHD_FILE,
              "/etc/crypto/: writable by its group (mode 0775, uid 0, gid 0)|"
              "/etc/ssh/sshd_config.d/15-link.conf: goes through a directory that others can "
              "write to (mode 0775, uid 0, gid 0)");
@@ -1092,7 +1148,7 @@ static void test_permission_rules(void)
     TREE("hardened", "P 12F", HG_WORLD_WRITABLE, "/usr/bin (mode 1777)");
     fs_mode("hardened/usr/bin", 0755);
     fs_mode("hardened", 0777);
-    TREE("hardened", "P 4F 12F 17F 19F", HG_WORLD_WRITABLE, "/ (mode 0777)");
+    TREE("hardened", "P 4F 12F 17F 19F 23F", HG_WORLD_WRITABLE, "/ (mode 0777)");
     fs_mode("hardened", 0755);
 
     /* A link has mode 0777 and means nothing; /bin is /usr/bin, and is not listed twice. */
@@ -1159,7 +1215,7 @@ static void test_whole_trees(void)
     TREE("weak", "F", HG_RP_FILTER,
          "net.ipv4.conf.eth0.rp_filter = 0|net.ipv4.conf.wlan0.rp_filter = 0");
     TREE("weak", "F", HG_TCP_LISTEN, "tcp 0.0.0.0:22|tcp 0.0.0.0:8080|tcp [::]:22|tcp [::]:3000");
-    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S", HG_SSH_PASSWORDS,
+    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P", HG_SSH_PASSWORDS,
          "!/etc/ssh/self.conf: too many nested Include levels|"
          "/etc/ssh/self.conf:1: too many included files|"
          "/etc/ssh/sshd_config:2: Include of a path that is not supported|"
@@ -1259,15 +1315,18 @@ static void test_places_of_findings(void)
 static void prepare(void)
 {
     fs_mode("hardened/etc/shadow", 0640);
+    fs_mode("hardened/etc/gshadow", 0640);
     fs_mode("hostile/etc/shadow", 0644);
     fs_mode("weak/etc/shadow", 0666);
     fs_mode("weak/etc/ssh/sshd_config", 0666);
+    fs_mode("weak/etc/group", 0664);
     fs_mode("weak/etc/sudoers", 0664);
     fs_mode("weak/etc/cron.d", 0777);
     fs_mode("weak/etc/cron.d/job", 0666);
     fs_mode("weak/usr/bin/tool", 0777);
     if (geteuid() == 0) {
         CHECK(chown("hardened/etc/shadow", 0, 42) == 0);
+        CHECK(chown("hardened/etc/gshadow", 0, 42) == 0);
         CHECK(chown("weak/etc/shadow", 1000, 1000) == 0);
     }
 }
@@ -1292,6 +1351,7 @@ void test_audit(void)
     test_slow_includes();
     test_swapped_file();
     test_accounts();
+    test_account_files();
     test_cron();
     test_slow_links();
     test_many_ways();

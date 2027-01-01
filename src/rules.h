@@ -32,6 +32,7 @@ enum hg_rule_index {
     HG_MOUNTS,
     HG_ASLR_COOKIES,
     HG_UMASK,
+    HG_ACCOUNT_FILES,
     HG_RULES
 };
 

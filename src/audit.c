@@ -120,14 +120,28 @@ static void audit_sockets(const struct audit *audit, enum hg_proto proto)
 
 /* --- HG003 --- */
 
+/* Who may read the passwords, besides root. 0 if there is no such group. */
+static uint32_t read_shadow_gid(const struct audit *audit, struct hg_result *result)
+{
+    const char *path = "/etc/group";
+    struct hg_buf text = {0};
+    struct hg_meta meta;
+    uint32_t gid = 0;
+
+    if (hg_root_read(audit->root, path, MAX_CONFIG, &text, &meta) == HG_IO_ERROR) {
+        add_error(result, path, audit->root->why);
+    } else {
+        hg_group_id(text.data, text.len, "shadow", &gid);
+    }
+    hg_buf_free(&text);
+    return gid;
+}
+
 static void audit_shadow(const struct audit *audit)
 {
     const char *path = "/etc/shadow";
     struct hg_result *result = &audit->results[HG_SHADOW];
     struct hg_meta meta;
-    struct hg_meta group_meta;
-    struct hg_buf groups = {0};
-    uint32_t shadow_gid = 0;
     enum hg_io io = hg_root_stat(audit->root, path, &meta);
 
     if (io == HG_IO_ERROR) {
@@ -135,14 +149,7 @@ static void audit_shadow(const struct audit *audit)
     } else if (io == HG_IO_OK && meta.type != HG_FILE) {
         add_error(result, path, "not a regular file");
     } else if (io == HG_IO_OK) {
-        if (hg_root_read(audit->root, "/etc/group", MAX_CONFIG, &groups, &group_meta) ==
-            HG_IO_ERROR) {
-            add_error(result, "/etc/group", audit->root->why);
-        } else {
-            hg_group_id(groups.data, groups.len, "shadow", &shadow_gid);
-        }
-        hg_shadow_problems(path, &meta, shadow_gid, &result->evidence);
-        hg_buf_free(&groups);
+        hg_shadow_problems(path, &meta, read_shadow_gid(audit, result), &result->evidence);
     }
     hg_settle(result, io != HG_IO_MISSING);
 }
@@ -629,6 +636,46 @@ static void audit_cron(const struct audit *audit)
     applies = check_cron_file(&config, "/etc/anacrontab") || applies;
     for (size_t i = 0; i < sizeof(DIRS) / sizeof(DIRS[0]); i++) {
         applies = check_cron_dir(&config, DIRS[i]) || applies;
+    }
+    free(config.weak.items);
+    hg_settle(result, applies);
+}
+
+/* --- HG023 --- */
+
+static void audit_account_files(const struct audit *audit)
+{
+    static const struct {
+        const char *path;
+        bool secret;
+    } FILES[] = {{"/etc/passwd", false}, {"/etc/group", false}, {"/etc/gshadow", true}};
+    struct hg_root *root = audit->root;
+    struct hg_result *result = &audit->results[HG_ACCOUNT_FILES];
+    struct config config = {
+        .audit = audit,
+        .owners = &result->evidence,
+        .errors = &result->errors,
+    };
+    bool applies = false;
+
+    for (size_t i = 0; i < sizeof(FILES) / sizeof(FILES[0]); i++) {
+        struct hg_meta meta;
+        enum hg_io io = hg_root_stat(root, FILES[i].path, &meta);
+
+        applies = applies || io != HG_IO_MISSING;
+        if (io == HG_IO_ERROR) {
+            add_error(result, FILES[i].path, root->why);
+        } else if (io == HG_IO_OK && meta.type != HG_FILE) {
+            add_error(result, FILES[i].path, "not a regular file");
+        } else if (io == HG_IO_OK) {
+            check_way(&config, FILES[i].path, &root->weak);
+            if (FILES[i].secret) {
+                hg_shadow_problems(FILES[i].path, &meta, read_shadow_gid(audit, result),
+                                   &result->evidence);
+            } else {
+                hg_config_problems(FILES[i].path, &meta, &result->evidence);
+            }
+        }
     }
     free(config.weak.items);
     hg_settle(result, applies);
@@ -1166,6 +1213,9 @@ static void audit_rule(const struct audit *audit, enum hg_rule_index rule)
         break;
     case HG_CRON:
         audit_cron(audit);
+        break;
+    case HG_ACCOUNT_FILES:
+        audit_account_files(audit);
         break;
     case HG_MOUNTS:
         audit_mounts(audit);

@@ -5,7 +5,7 @@
   "root": "weak",
   "score": 77,
   "complete": true,
-  "summary": {"pass": 0, "fail": 2, "ignored": 0, "skipped": 0, "error": 0, "baseline": 1, "not_run": 19},
+  "summary": {"pass": 0, "fail": 2, "ignored": 0, "skipped": 0, "error": 0, "baseline": 1, "not_run": 20},
   "rules": [
     {
       "id": "HG001",
@@ -296,6 +296,19 @@
       "status": "not_run",
       "title": "Default umask in /etc/login.defs",
       "fix": "Set UMASK to 027 or 077, with the 0. Files that already exist keep their mode.",
+      "evidence": [],
+      "evidence_total": 0,
+      "baseline": [],
+      "baseline_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG023",
+      "severity": "high",
+      "status": "not_run",
+      "title": "Permissions of the account files",
+      "fix": "chown root:root and chmod 0644 /etc/passwd and /etc/group, and chown root:shadow and chmod 0640 /etc/gshadow (root:root and 0600 where there is no shadow group).",
       "evidence": [],
       "evidence_total": 0,
       "baseline": [],

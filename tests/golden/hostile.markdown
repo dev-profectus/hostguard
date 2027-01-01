@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `hostile`
 
-Score: 0/100 | 1 passed, 7 failed, 0 ignored, 1 skipped, 13 with errors
+Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 13 with errors
 
 Incomplete: something could not be read, so the score is not final. Was it run as root?
 
@@ -28,6 +28,7 @@ Incomplete: something could not be read, so the score is not final. Was it run a
 | HG020 | medium | error | Mount options of /tmp and /dev/shm |
 | HG021 | medium | error | Random addresses (ASLR) and TCP SYN cookies |
 | HG022 | low | error | Default umask in /etc/login.defs |
+| HG023 | high | pass | Permissions of the account files |
 
 ### HG001: TCP sockets on every interface
 
