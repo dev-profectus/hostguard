@@ -286,6 +286,22 @@ static void check_group(const char *text, long expected, int line)
     test_number(found ? (long)gid : -1L, expected, __FILE__, line);
 }
 
+#define REPLACEABLE(owner, bits, user)                                                            \
+    hg_replaceable(&(struct hg_meta){.uid = (owner), .mode = (bits)},                             \
+                   &(struct hg_meta){.uid = (user)})
+
+static void test_replaceable(void)
+{
+    CHECK(!REPLACEABLE(0, 0755, 0));
+    CHECK(!REPLACEABLE(0, 0755, 1000)); /* its owner can change it, but that is not about `dir` */
+    CHECK(REPLACEABLE(1000, 0755, 0));
+    CHECK(REPLACEABLE(0, 0775, 0));
+    CHECK(REPLACEABLE(0, 0757, 0));
+    CHECK(!REPLACEABLE(0, 01777, 0)); /* /tmp, and /nix/store with 01775 */
+    CHECK(REPLACEABLE(0, 01777, 1000));
+    CHECK(REPLACEABLE(1000, 01755, 0));
+}
+
 static void test_permissions(void)
 {
     const struct hg_meta meta = {.uid = 0, .gid = 42, .mode = 0640};
@@ -750,6 +766,7 @@ void test_unit(void)
     test_sockets();
     test_ssh();
     test_permissions();
+    test_replaceable();
     test_passwd();
     test_score();
     test_full_lists();

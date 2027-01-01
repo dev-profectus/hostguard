@@ -153,6 +153,7 @@ struct config {
     size_t names; /* in the directories included */
     size_t bytes;
     bool stopped;
+    struct hg_meta weak; /* the last directory reported for being on the way */
 };
 
 static bool config_limit(struct config *config, struct hg_place at)
@@ -178,6 +179,20 @@ static enum hg_io read_config_names(struct config *config, const char *dir, stru
     return config_limit(config, (struct hg_place){dir, 0}) ? HG_IO_ERROR : io;
 }
 
+static bool same_file(const struct hg_meta *a, const struct hg_meta *b)
+{
+    return a->dev == b->dev && a->ino == b->ino;
+}
+
+/* Once for each directory, as many files can go through the same one. */
+static void check_way(struct config *config, const char *path, const struct hg_root *seen)
+{
+    if (seen->has_weak && !same_file(&seen->weak, &config->weak)) {
+        config->weak = seen->weak;
+        hg_way_problem(path, &seen->weak, config->owners);
+    }
+}
+
 /* Whoever can change the directory can replace what is inside. */
 static void check_config_dir(struct config *config, const char *path)
 {
@@ -186,13 +201,23 @@ static void check_config_dir(struct config *config, const char *path)
 
     if (hg_root_stat(root, path, &meta) == HG_IO_OK) {
         hg_config_problems(path, &meta, config->owners);
+        check_way(config, path, root);
+        /* What is wrong with it was said by its name, and not again for each file inside. */
+        config->weak = hg_replaceable(&meta, &(struct hg_meta){0}) ? meta : config->weak;
     }
+}
+
+/* The directory of `path`, with the last `/`. */
+static char *directory_of(const char *path)
+{
+    return hg_copy(path, (size_t)(strrchr(path, '/') + 1 - path));
 }
 
 static enum hg_io read_config(struct config *config, const char *path, struct hg_buf *text)
 {
     struct hg_root *root = config->audit->root;
     const struct hg_place at = {path, 0};
+    struct hg_root seen;
     struct hg_meta meta = {0}; /* without any problem, if nothing is known */
     enum hg_io io;
 
@@ -202,9 +227,17 @@ static enum hg_io read_config(struct config *config, const char *path, struct hg
     }
     /* All of it in one look: between two, someone could put another file there. */
     io = hg_root_read(root, path, MAX_CONFIG, text, &meta);
+    seen = *root;
     hg_config_problems(path, &meta, config->owners);
+    if (io != HG_IO_MISSING) {
+        char *dir = directory_of(path);
+
+        check_config_dir(config, dir);
+        free(dir);
+        check_way(config, path, &seen);
+    }
     if (io == HG_IO_ERROR) {
-        hg_config_error(config->errors, at, root->why);
+        hg_config_error(config->errors, at, seen.why);
     } else if (io == HG_IO_OK) {
         config->bytes += text->len;
         io = config_limit(config, at) ? HG_IO_ERROR : HG_IO_OK;
@@ -400,24 +433,12 @@ static void audit_ssh(const struct audit *audit)
 
 /* --- HG017 --- */
 
-/* The directory of `path`, with the last `/`. */
-static char *directory_of(const char *path)
-{
-    return hg_copy(path, (size_t)(strrchr(path, '/') + 1 - path));
-}
-
 static enum hg_io read_sudoers(struct config *config, struct hg_sudo *sudo, const char *path,
                                unsigned depth)
 {
     struct hg_buf text = {0};
     enum hg_io io = read_config(config, path, &text);
 
-    if (io != HG_IO_MISSING) {
-        char *dir = directory_of(path);
-
-        check_config_dir(config, dir);
-        free(dir);
-    }
     if (io == HG_IO_OK) {
         hg_sudo_parse(sudo, path, text.data, text.len, depth);
     }

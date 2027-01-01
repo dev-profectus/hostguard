@@ -499,7 +499,7 @@ static void test_sudoers_files(void)
              "/etc/sudoers.d/: writable by its group (mode 0775, uid 0, gid 0)");
         fs_mode("hardened/etc/sudoers.d", 0755);
         fs_mode("hardened/etc", 0775);
-        TREE("hardened", "P 17F", HG_SUDOERS,
+        TREE("hardened", "P 4F 17F", HG_SUDOERS,
              "/etc/: writable by its group (mode 0775, uid 0, gid 0)");
         fs_mode("hardened/etc", 0755);
     }
@@ -639,6 +639,76 @@ static void test_accounts(void)
     PLACES("weak", HG_ACCOUNTS, "/etc/passwd:2|/etc/passwd:3|/etc/passwd:4");
 }
 
+#define ROOT_MODE " (mode 0755, uid 1000, gid 0)"
+#define NOT_OWNED "goes through a directory not owned by root" ROOT_MODE
+
+/* The files belong to root, but not every directory that leads to them. */
+static void test_ways(void)
+{
+    if (geteuid() != 0) {
+        return;
+    }
+    CHECK(chown("hardened/etc", 1000, 0) == 0);
+    TREE("hardened", "P 4F 17F", HG_SSHD_FILE, "/etc/ssh/: " NOT_OWNED);
+    TREE("hardened", "P 4F 17F", HG_SUDOERS, "/etc/: not owned by root" ROOT_MODE);
+    CHECK(chown("hardened/etc", 0, 0) == 0);
+
+    fs_dir("hardened/home");
+    fs_dir("hardened/home/u");
+    fs_dir("hardened/home/u/d");
+    CHECK(rename("hardened/" SSHD, "hardened/home/u/d/ssh") == 0);
+    CHECK(rename("hardened/" SUDOERS, "hardened/home/u/d/sudo") == 0);
+    fs_link("/home/u/d/ssh", "hardened/" SSHD);
+    fs_link("../home/u/d/sudo", "hardened/" SUDOERS);
+    TREE("hardened", "P", HG_RULES, "");
+    CHECK(chown("hardened/home/u", 1000, 0) == 0);
+    TREE("hardened", "P 4F 17F", HG_SSHD_FILE, "/etc/ssh/sshd_config: " NOT_OWNED);
+    TREE("hardened", "P 4F 17F", HG_SUDOERS, "/etc/sudoers: " NOT_OWNED);
+    CHECK(chown("hardened/home/u", 0, 0) == 0);
+    fs_mode("hardened/home", 0775);
+    TREE("hardened", "P 4F 17F", HG_SUDOERS,
+         "/etc/sudoers: goes through a directory that others can write to (mode 0775, uid 0, "
+         "gid 0)");
+    fs_mode("hardened/home", 01777); /* there, nobody else can replace what belongs to root */
+    TREE("hardened", "P", HG_RULES, "");
+    fs_mode("hardened/home", 0755);
+    fs_remove("hardened/" SSHD);
+    fs_remove("hardened/" SUDOERS);
+    CHECK(rename("hardened/home/u/d/ssh", "hardened/" SSHD) == 0);
+    CHECK(rename("hardened/home/u/d/sudo", "hardened/" SUDOERS) == 0);
+    fs_remove("hardened/home/u/d");
+    fs_remove("hardened/home/u");
+    fs_remove("hardened/home");
+
+    /* The directory of the other sshd_config counts too. */
+    fs_dir("hardened/usr/etc");
+    fs_dir("hardened/usr/etc/ssh");
+    CHECK(rename("hardened/" SSHD, "ssh") == 0);
+    fs_file("hardened/usr/etc/ssh/sshd_config",
+            "PasswordAuthentication no\nAllowTcpForwarding no\nMaxAuthTries 4\n");
+    CHECK(chown("hardened/usr/etc/ssh", 1000, 0) == 0);
+    TREE("hardened", "P 4F", HG_SSHD_FILE, "/usr/etc/ssh/: not owned by root" ROOT_MODE);
+    /* And also the one where someone could add a sshd_config that is used before it. */
+    CHECK(chown("hardened/usr/etc/ssh", 0, 0) == 0);
+    CHECK(chown("hardened/etc/ssh", 1000, 0) == 0);
+    TREE("hardened", "P 4F", HG_SSHD_FILE, "/etc/ssh/: not owned by root" ROOT_MODE);
+    CHECK(chown("hardened/etc/ssh", 0, 0) == 0);
+
+    /* A directory included without any file yet. */
+    fs_dir("hardened/usr/etc/ssh/d");
+    fs_mode("hardened/usr/etc/ssh/d", 0775);
+    fs_file("hardened/usr/etc/ssh/sshd_config",
+            "Include /usr/etc/ssh/d/*.conf\nPasswordAuthentication no\nAllowTcpForwarding no\n"
+            "MaxAuthTries 4\n");
+    TREE("hardened", "P 4F", HG_SSHD_FILE,
+         "/usr/etc/ssh/d/: writable by its group (mode 0775, uid 0, gid 0)");
+    fs_remove("hardened/usr/etc/ssh/d");
+    fs_remove("hardened/usr/etc/ssh/sshd_config");
+    CHECK(rename("ssh", "hardened/" SSHD) == 0);
+    fs_remove("hardened/usr/etc/ssh");
+    fs_remove("hardened/usr/etc");
+}
+
 static void test_permission_rules(void)
 {
     static const char STRANGE[] = "hardened/etc/a\x1b[2J\"\\\n\xff";
@@ -675,7 +745,9 @@ static void test_permission_rules(void)
         fs_mode("hardened/etc/ssh/sshd_config.d", 0755);
         fs_mode("ssh-include/etc/crypto", 0775);
         TREE("ssh-include", "S 4F 5F 6F 7F 12P 16F", HG_SSHD_FILE,
-             "/etc/crypto/: writable by its group (mode 0775, uid 0, gid 0)");
+             "/etc/crypto/: writable by its group (mode 0775, uid 0, gid 0)|"
+             "/etc/ssh/sshd_config.d/15-link.conf: goes through a directory that others can "
+             "write to (mode 0775, uid 0, gid 0)");
         fs_mode("ssh-include/etc/crypto", 0755);
         CHECK(chown("hardened/etc/ssh", 1234, 0) == 0);
         TREE("hardened", "P 4F", HG_SSHD_FILE,
@@ -709,7 +781,7 @@ static void test_permission_rules(void)
     TREE("hardened", "P 12F", HG_WORLD_WRITABLE, "/usr/bin (mode 1777)");
     fs_mode("hardened/usr/bin", 0755);
     fs_mode("hardened", 0777);
-    TREE("hardened", "P 12F", HG_WORLD_WRITABLE, "/ (mode 0777)");
+    TREE("hardened", "P 4F 12F 17F", HG_WORLD_WRITABLE, "/ (mode 0777)");
     fs_mode("hardened", 0755);
 
     /* A link has mode 0777 and means nothing; /bin is /usr/bin, and is not listed twice. */
@@ -865,6 +937,7 @@ void test_audit(void)
     test_accounts();
     test_permission_rules();
     test_critical_paths();
+    test_ways();
     TREE("hardened", "P", HG_RULES, ""); /* every change was undone */
     CHECK(chdir("..") == 0);
     CHECK_NUMBER(fs_open_descriptors(), before);

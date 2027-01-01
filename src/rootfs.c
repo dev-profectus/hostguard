@@ -79,6 +79,23 @@ static struct hg_meta describe(const struct stat *st)
     return meta;
 }
 
+/* Looks up one name, of the path or of the target of a link, in the current directory. */
+static bool look_up(struct hg_root *root, struct place *at, const char *name)
+{
+    struct stat st;
+
+    if (fstatat(current(at), name, &at->st, AT_SYMLINK_NOFOLLOW) != 0) {
+        return false;
+    }
+    if (!root->has_weak && fstat(current(at), &st) == 0) {
+        const struct hg_meta entry = describe(&at->st);
+
+        root->weak = describe(&st);
+        root->has_weak = hg_replaceable(&root->weak, &entry);
+    }
+    return true;
+}
+
 /* Puts the target of the link in front of what was left to resolve. */
 static enum hg_io follow(struct hg_root *root, struct place *at, const char *name,
                          const char *rest, char **pending)
@@ -115,6 +132,7 @@ static enum hg_io resolve(struct hg_root *root, const char *path, struct place *
     enum hg_io result = HG_IO_OK;
 
     *at = (struct place){0};
+    root->has_weak = false;
     if (strlen(path) >= HG_MAX_PATH) {
         return fail(root, "path too long");
     }
@@ -150,7 +168,7 @@ static enum hg_io resolve(struct hg_root *root, const char *path, struct place *
             continue;
         }
         name = hg_copy(cursor, len);
-        if (fstatat(current(at), name, &at->st, AT_SYMLINK_NOFOLLOW) != 0) {
+        if (!look_up(root, at, name)) {
             result = fail_errno(root);
         } else if (S_ISLNK(at->st.st_mode)) {
             original = strlen(rest) < original ? strlen(rest) : original;
@@ -195,6 +213,7 @@ static enum hg_io resolve(struct hg_root *root, const char *path, struct place *
 enum hg_io hg_root_open(struct hg_root *root, const char *dir)
 {
     root->why = NULL;
+    root->has_weak = false;
     root->fd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     return root->fd < 0 ? fail(root, strerror(errno)) : HG_IO_OK;
 }

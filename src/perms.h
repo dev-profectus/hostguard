@@ -18,6 +18,9 @@ struct hg_meta {
     enum hg_type type;
 };
 
+/* Someone other than root can put something else in the place of `entry` in its directory. */
+bool hg_replaceable(const struct hg_meta *dir, const struct hg_meta *entry);
+
 /* The gid of `name` in the text of an /etc/group. Without one, `gid` does not change. */
 bool hg_group_id(const char *text, size_t len, const char *name, uint32_t *gid);
 
@@ -26,5 +29,7 @@ void hg_shadow_problems(const char *path, const struct hg_meta *meta, uint32_t s
                         struct hg_findings *out);
 /* For files that anybody may read but only root may change. */
 void hg_config_problems(const char *path, const struct hg_meta *meta, struct hg_findings *out);
+/* `dir` is a directory on the way to `path` where hg_replaceable() is true. */
+void hg_way_problem(const char *path, const struct hg_meta *dir, struct hg_findings *out);
 
 #endif

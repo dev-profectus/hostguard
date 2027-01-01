@@ -45,6 +45,15 @@ bool hg_group_id(const char *text, size_t len, const char *name, uint32_t *gid)
     return false;
 }
 
+bool hg_replaceable(const struct hg_meta *dir, const struct hg_meta *entry)
+{
+    if (dir->uid != 0) {
+        return true;
+    }
+    /* With the sticky bit, an entry can only be replaced by its owner and the one of `dir`. */
+    return (dir->mode & 0022U) != 0 && ((dir->mode & 01000U) == 0 || entry->uid != 0);
+}
+
 static void add_problem(struct hg_findings *out, const char *path, const struct hg_meta *meta,
                         const char *problem)
 {
@@ -90,4 +99,11 @@ void hg_config_problems(const char *path, const struct hg_meta *meta, struct hg_
     if ((meta->mode & 0020U) != 0) {
         add_problem(out, path, meta, "writable by its group");
     }
+}
+
+void hg_way_problem(const char *path, const struct hg_meta *dir, struct hg_findings *out)
+{
+    add_problem(out, path, dir,
+                dir->uid != 0 ? "goes through a directory not owned by root"
+                              : "goes through a directory that others can write to");
 }
