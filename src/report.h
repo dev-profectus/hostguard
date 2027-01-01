@@ -19,6 +19,9 @@ void hg_report_json(const struct hg_report *report, struct hg_buf *out);
 void hg_report_markdown(const struct hg_report *report, struct hg_buf *out);
 void hg_report_sarif(const struct hg_report *report, struct hg_buf *out);
 
+/* What `--explain` shows: why the rule exists, where it comes from and how to fix it. */
+void hg_explain(const struct hg_rule *rule, struct hg_buf *out);
+
 /* A JSON string with its quotes. Bytes that are not UTF-8 become U+FFFD. */
 void hg_json_string(struct hg_buf *out, const char *text);
 

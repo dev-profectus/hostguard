@@ -25,6 +25,7 @@ static const char USAGE[] =
     "  --ignore <rule>         Accept the risk of a rule, as HG008; can be repeated\n"
     "  --baseline <file>       Accept the findings of an earlier report in JSON: only new ones\n"
     "                          count for --fail-on and the score\n"
+    "  --explain <rule>        Show why a rule matters and how to fix it, and exit\n"
     "  --list-rules            Show the rules and exit\n"
     "  --version               Show the version and exit\n"
     "  --help                  Show this help and exit\n"
@@ -47,6 +48,7 @@ static const struct {
 struct arguments {
     const char *root;
     const char *baseline; /* NULL without one */
+    const struct hg_rule *explain;
     report_function *format;
     bool can_fail;
     enum hg_severity threshold;
@@ -149,6 +151,15 @@ static int set_option(struct arguments *arguments, const char *name, const char 
         arguments->allowed[arguments->options.allowed_len++] = port;
         return 0;
     }
+    if (strcmp(name, "--explain") == 0) {
+        size_t index = 0;
+
+        if (!hg_rule_find(value, &index)) {
+            return usage_error("unknown rule", value);
+        }
+        arguments->explain = &hg_rules[index];
+        return 0;
+    }
     if (strcmp(name, "--only") == 0) {
         return set_only(&arguments->options, value);
     }
@@ -167,7 +178,8 @@ static int set_option(struct arguments *arguments, const char *name, const char 
 static bool takes_value(const char *name)
 {
     static const char *const NAMES[] = {"--root", "--format", "--fail-on", "--allow-listen",
-                                        "--only", "--ignore", "--baseline"};
+                                        "--only", "--ignore", "--baseline",
+                                        "--explain"};
 
     for (size_t i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]); i++) {
         if (strcmp(name, NAMES[i]) == 0) {
@@ -223,6 +235,17 @@ static int list_rules(void)
         hg_buf_str(&text, hg_rules[i].title);
         hg_buf_str(&text, "\n");
     }
+    code = print(text.data, text.len);
+    hg_buf_free(&text);
+    return code;
+}
+
+static int explain(const struct hg_rule *rule)
+{
+    struct hg_buf text = {0};
+    int code;
+
+    hg_explain(rule, &text);
     code = print(text.data, text.len);
     hg_buf_free(&text);
     return code;
@@ -301,6 +324,10 @@ int main(int argc, char **argv)
         }
     }
     code = parse_arguments(argc, argv, &arguments);
+    if (code == 0 && arguments.explain != NULL) { /* in place of the audit */
+        free(arguments.allowed);
+        return explain(arguments.explain);
+    }
     if (code == 0 && arguments.baseline != NULL) {
         code = read_baseline(arguments.baseline, &baseline);
     }

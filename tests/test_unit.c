@@ -627,6 +627,47 @@ static void test_escaping(void)
     hg_report_free(&report);
 }
 
+static bool is_plain(const char *text)
+{
+    for (; *text != '\0'; text++) {
+        if (*text < ' ' || *text > '~' || (text[0] == ' ' && text[1] == ' ')) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void test_explain(void)
+{
+    static const struct hg_rule RULE = {
+        .id = "ID", .severity = HG_HIGH, .title = "A title", .fix = "Fix.", .cwe = "CWE-1: a",
+        .why = "1234567890 1234567890 1234567890 1234567890 1234567890 1234567890 12345678901 "
+               "34567890 x",
+    };
+    struct hg_buf text = {0};
+
+    for (size_t i = 0; i < HG_RULES; i++) {
+        const struct hg_rule *rule = &hg_rules[i];
+
+        CHECK(rule->why != NULL && strlen(rule->why) > 40 && is_plain(rule->why));
+        CHECK(rule->why != NULL && rule->why[strlen(rule->why) - 1] == '.');
+        CHECK(rule->cwe != NULL && strncmp(rule->cwe, "CWE-", 4) == 0 && is_plain(rule->cwe));
+        CHECK(rule->cis == NULL || strspn(rule->cis, "0123456789., to") == strlen(rule->cis));
+        hg_explain(rule, &text);
+        CHECK(strncmp(text.data, rule->id, 5) == 0 && strstr(text.data, "(null)") == NULL);
+        for (const char *line = text.data; *line != '\0'; line += strcspn(line, "\n") + 1) {
+            CHECK(strncmp(line, "  C", 3) == 0 || strcspn(line, "\n") <= 80);
+        }
+        hg_buf_free(&text);
+    }
+    hg_explain(&RULE, &text);
+    CHECK_TEXT(text.data, "ID: A title\n\nSeverity: high\n\nWhy it matters:\n"
+                          "  1234567890 1234567890 1234567890 1234567890 1234567890 1234567890 "
+                          "12345678901\n  34567890 x\n\nHow to fix it:\n  Fix.\n\nReferences:\n"
+                          "  " HG_CIS_BENCHMARK ": no recommendation\n  CWE-1: a\n");
+    hg_buf_free(&text);
+}
+
 static bool has(const struct hg_report *report, const char *piece)
 {
     struct hg_buf text = {0};
@@ -989,5 +1030,6 @@ void test_unit(void)
     test_score();
     test_full_lists();
     test_escaping();
+    test_explain();
     test_sarif();
 }

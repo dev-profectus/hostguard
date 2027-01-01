@@ -5,63 +5,177 @@
 const struct hg_rule hg_rules[HG_RULES] = {
     [HG_TCP_LISTEN] = {"HG001", HG_MEDIUM, "TCP sockets on every interface",
                        "Bind the service to 127.0.0.1 or to one address, or declare the port "
-                       "with --allow-listen."},
+                       "with --allow-listen.",
+                       "A service that listens on 0.0.0.0 or [::] can be reached through every "
+                       "network of the host, also through the ones that are connected later. "
+                       "Each one is code that a stranger can talk to, and many services trust "
+                       "whoever connects because they expect only local programs.",
+                       "2.1.4",
+                       "CWE-1327: Binding to an Unrestricted IP Address"},
     [HG_UDP_LISTEN] = {"HG002", HG_LOW, "UDP sockets on every interface",
                        "Bind the service to 127.0.0.1 or to one address, or declare the port "
-                       "with --allow-listen."},
+                       "with --allow-listen.",
+                       "As HG001, for UDP. There is no handshake, so the source address can be "
+                       "false: a service that answers with more than it gets can be used to "
+                       "flood a third party.",
+                       "2.1.4",
+                       "CWE-1327: Binding to an Unrestricted IP Address"},
     [HG_SHADOW] = {"HG003", HG_CRITICAL, "Permissions of /etc/shadow",
                    "chown root:shadow /etc/shadow && chmod 0640 /etc/shadow (root:root and 0600 "
-                   "where there is no shadow group)."},
+                   "where there is no shadow group).",
+                   "It has the hashes of the passwords. Whoever can read them can guess the "
+                   "passwords on another machine, without limits or traces, and whoever can "
+                   "write to the file can set a new one for root.",
+                   "7.1.5",
+                   "CWE-732: Incorrect Permission Assignment for Critical Resource"},
     [HG_SSHD_FILE] = {"HG004", HG_HIGH, "Permissions of the SSH server configuration",
-                      "chown root:root and chmod go-w each file listed."},
+                      "chown root:root and chmod go-w each file listed.",
+                      "Whoever can change these files, or the directories where they are, "
+                      "decides who can log in and how: one more line allows root without a "
+                      "password, or runs a command for each login.",
+                      "5.1.1",
+                      "CWE-732: Incorrect Permission Assignment for Critical Resource"},
     [HG_SSH_ROOT] = {"HG005", HG_HIGH, "SSH root login",
-                     "Set PermitRootLogin to no or prohibit-password."},
+                     "Set PermitRootLogin to no or prohibit-password.",
+                     "root exists on every system, so an attacker only has to find the password. "
+                     "The log also does not say which person logged in as root.",
+                     "5.1.20",
+                     "CWE-250: Execution with Unnecessary Privileges"},
     [HG_SSH_PASSWORDS] = {"HG006", HG_MEDIUM, "SSH password login",
                           "Set PasswordAuthentication and KbdInteractiveAuthentication to no, "
-                          "and log in with keys."},
+                          "and log in with keys.",
+                          "A password can be guessed, reused or stolen with a false login page. "
+                          "A key cannot be guessed, and it never leaves the machine of its owner.",
+                          NULL,
+                          "CWE-307: Improper Restriction of Excessive Authentication Attempts"},
     [HG_SSH_EMPTY] = {"HG007", HG_CRITICAL, "SSH empty passwords",
-                      "Set PermitEmptyPasswords to no."},
+                      "Set PermitEmptyPasswords to no.",
+                      "Anyone who knows the name of an account without a password can log in "
+                      "with it.",
+                      "5.1.19",
+                      "CWE-258: Empty Password in Configuration File"},
     [HG_FORWARDING] = {"HG008", HG_MEDIUM, "Packet forwarding between interfaces",
                        "Set each value listed to 0. Routers and container hosts need it: use "
-                       "--ignore HG008."},
+                       "--ignore HG008.",
+                       "A host that forwards packets is a router: someone in one of its networks "
+                       "can reach another one through it, also where a firewall does not let "
+                       "them in.",
+                       "3.3.1.1, 3.3.1.2, 3.3.2.1",
+                       "CWE-441: Unintended Proxy or Intermediary"},
     [HG_RP_FILTER] = {"HG009", HG_MEDIUM, "Source address validation (rp_filter)",
-                      "Set net.ipv4.conf.all.rp_filter to 1, or to 2 with asymmetric routes."},
+                      "Set net.ipv4.conf.all.rp_filter to 1, or to 2 with asymmetric routes.",
+                      "Without this check, the kernel accepts a packet with a source address "
+                      "that cannot be in the network that it comes from. With a false address, "
+                      "an attacker can get past the rules that trust it, or hide where an attack "
+                      "comes from.",
+                      "3.3.1.12",
+                      "CWE-290: Authentication Bypass by Spoofing"},
     [HG_KERNEL_LEAKS] = {"HG010", HG_LOW, "Kernel addresses and log hidden from users",
-                         "Set kernel.kptr_restrict and kernel.dmesg_restrict to 1."},
+                         "Set kernel.kptr_restrict and kernel.dmesg_restrict to 1.",
+                         "The addresses of the kernel and its log help an exploit: with them, it "
+                         "knows where the code and the data are, and does not have to guess.",
+                         "1.5.5, 1.5.8",
+                         "CWE-497: Exposure of Sensitive System Information to an Unauthorized "
+                         "Control Sphere"},
     [HG_PTRACE] = {"HG011", HG_MEDIUM, "Restricted ptrace (Yama)",
-                   "Enable the Yama security module and set kernel.yama.ptrace_scope to 1."},
+                   "Enable the Yama security module and set kernel.yama.ptrace_scope to 1.",
+                   "Without this restriction, a program can read and change the memory of any "
+                   "other one of the same user. One that is compromised can take the keys of the "
+                   "SSH agent or the passwords of the browser.",
+                   "1.5.3",
+                   "CWE-668: Exposure of Resource to Wrong Sphere"},
     [HG_WORLD_WRITABLE] = {"HG012", HG_HIGH, "World-writable critical paths",
-                           "chmod o-w each path listed."},
+                           "chmod o-w each path listed.",
+                           "root and the system services read or run what is in these paths. If "
+                           "every user can write to one of them, any account or compromised "
+                           "service can run code as root.",
+                           "7.1.11",
+                           "CWE-732: Incorrect Permission Assignment for Critical Resource"},
     [HG_REDIRECTS] = {"HG013", HG_MEDIUM, "ICMP redirects and source routing",
                       "Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and "
                       "net.ipv6.conf.all, and in each interface listed: IPv6 does not look at "
-                      "net.ipv6.conf.all.accept_redirects."},
+                      "net.ipv6.conf.all.accept_redirects.",
+                      "A redirect makes the host send its traffic through another router, and a "
+                      "source-routed packet chooses its own way. Someone in the same network can "
+                      "use them to read or change the traffic, or to get around a firewall.",
+                      "3.3.1.8, 3.3.1.14, 3.3.2.3, 3.3.2.5",
+                      "CWE-345: Insufficient Verification of Data Authenticity"},
     [HG_BPF_KEXEC] = {"HG014", HG_MEDIUM, "Unprivileged BPF and kexec disabled",
                       "Set kernel.unprivileged_bpf_disabled and kernel.kexec_load_disabled to 1. "
                       "Neither can go back to 0 without a reboot, and kdump has to load its kernel "
-                      "before."},
+                      "before.",
+                      "Many exploits for the kernel have used BPF programs loaded by a normal "
+                      "user. With kexec, root can start another kernel that was not signed, and "
+                      "get past Secure Boot and the lockdown mode.",
+                      NULL,
+                      "CWE-693: Protection Mechanism Failure"},
     [HG_FILE_LINKS] = {"HG015", HG_HIGH, "Protected links and SUID core dumps",
                        "Set fs.protected_hardlinks and fs.protected_symlinks to 1, and "
-                       "fs.suid_dumpable to 0. systemd-coredump sets the last one to 2."},
+                       "fs.suid_dumpable to 0. systemd-coredump sets the last one to 2.",
+                       "In a directory as /tmp, a user can leave a link with the name that a "
+                       "program of root is going to use, and have it change another file. The "
+                       "core dump of a SUID program can have passwords or keys of root.",
+                       "1.5.1, 1.5.2, 1.5.4",
+                       "CWE-59: Improper Link Resolution Before File Access; CWE-528: Exposure "
+                       "of Core Dump File to an Unauthorized Control Sphere"},
     [HG_SSH_FORWARDING] = {"HG016", HG_MEDIUM, "SSH forwarding and login attempts",
                            "Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding "
-                           "to yes, and MaxAuthTries to 4 or less."},
+                           "to yes, and MaxAuthTries to 4 or less.",
+                           "With TCP forwarding, whoever can log in can reach the internal "
+                           "network through the host. With X11 forwarding, a compromised server "
+                           "can see the screen and the keys of the person who connects. Each "
+                           "connection can try MaxAuthTries passwords.",
+                           "5.1.8, 5.1.16",
+                           "CWE-441: Unintended Proxy or Intermediary; CWE-307: Improper "
+                           "Restriction of Excessive Authentication Attempts"},
     [HG_SUDOERS] = {"HG017", HG_CRITICAL, "Sudo without a password and sudoers permissions",
                     "Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the "
-                    "commands that need it. chown root:root and chmod go-w each path listed."},
+                    "commands that need it. chown root:root and chmod go-w each path listed.",
+                    "With NOPASSWD for every command, a stolen session or key of that user is "
+                    "root at once. Whoever can write to the files of sudoers can give themselves "
+                    "the same.",
+                    "5.2.4, 5.2.5",
+                    "CWE-306: Missing Authentication for Critical Function; CWE-732: Incorrect "
+                    "Permission Assignment for Critical Resource"},
     [HG_ACCOUNTS] = {"HG018", HG_CRITICAL, "Other accounts with UID 0 and passwords in /etc/passwd",
                      "Give another UID to each account with UID 0, or remove it. Move the "
-                     "passwords to /etc/shadow with pwconv, and lock the accounts without one."},
+                     "passwords to /etc/shadow with pwconv, and lock the accounts without one.",
+                     "The kernel only looks at the UID, so an account with UID 0 is root with "
+                     "another name, and a common way to come back after an attack. A hash in "
+                     "/etc/passwd can be read by every user, and an empty field means no "
+                     "password.",
+                     "5.4.2.1, 7.2.1",
+                     "CWE-269: Improper Privilege Management; CWE-522: Insufficiently Protected "
+                     "Credentials"},
     [HG_CRON] = {"HG019", HG_HIGH, "Permissions of the cron jobs",
-                 "chown root:root and chmod go-w each path listed: cron runs them as root."},
+                 "chown root:root and chmod go-w each path listed: cron runs them as root.",
+                 "cron runs these files as root. Whoever can change one, or put another one in "
+                 "its place, has a command of root a few minutes later.",
+                 "2.4.1.2 to 2.4.1.8",
+                 "CWE-732: Incorrect Permission Assignment for Critical Resource"},
     [HG_MOUNTS] = {"HG020", HG_MEDIUM, "Mount options of /tmp and /dev/shm",
                    "Add noexec, nosuid and nodev to the options of each one, in /etc/fstab or in "
                    "tmp.mount of systemd. Some installers run programs from /tmp, and need "
-                   "another TMPDIR."},
+                   "another TMPDIR.",
+                   "Every user can write to these directories. Without these options, they can "
+                   "also hold programs that run, SUID files and devices: the first place where "
+                   "an attack writes its tools.",
+                   "1.1.2.1.2 to 1.1.2.1.4, 1.1.2.2.2 to 1.1.2.2.4",
+                   "CWE-276: Incorrect Default Permissions"},
     [HG_ASLR_COOKIES] = {"HG021", HG_MEDIUM, "Random addresses (ASLR) and TCP SYN cookies",
-                         "Set kernel.randomize_va_space to 2 and net.ipv4.tcp_syncookies to 1."},
+                         "Set kernel.randomize_va_space to 2 and net.ipv4.tcp_syncookies to 1.",
+                         "With random addresses, an exploit for a memory error has to guess "
+                         "where the code is. With SYN cookies, a flood of connections that never "
+                         "finish does not fill the queue, and the real ones still get in.",
+                         "1.5.9, 3.3.1.18",
+                         "CWE-693: Protection Mechanism Failure; CWE-770: Allocation of "
+                         "Resources Without Limits or Throttling"},
     [HG_UMASK] = {"HG022", HG_LOW, "Default umask in /etc/login.defs",
-                  "Set UMASK to 027 or 077, with the 0. Files that already exist keep their mode."},
+                  "Set UMASK to 027 or 077, with the 0. Files that already exist keep their mode.",
+                  "The umask takes permissions away from each new file. With 022, every user can "
+                  "read what another one creates, as backups, logs or files with keys.",
+                  "5.4.3.3",
+                  "CWE-276: Incorrect Default Permissions"},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

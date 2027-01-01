@@ -125,6 +125,56 @@ void hg_report_text(const struct hg_report *report, struct hg_buf *out)
     }
 }
 
+#define WIDTH 80U
+
+/* Breaks the lines at the spaces, and starts each one with two. */
+static void wrapped(struct hg_buf *out, const char *text)
+{
+    size_t column = 0;
+
+    while (*text != '\0') {
+        size_t len = strcspn(text, " ");
+
+        if (column == 0 || column + 1 + len > WIDTH) {
+            hg_buf_str(out, column == 0 ? "  " : "\n  ");
+            column = 2;
+        } else {
+            hg_buf_str(out, " ");
+            column++;
+        }
+        hg_buf_add(out, text, len);
+        column += len;
+        text += len;
+        text += *text == ' ' ? 1U : 0U;
+    }
+    hg_buf_str(out, "\n");
+}
+
+void hg_explain(const struct hg_rule *rule, struct hg_buf *out)
+{
+    hg_buf_str(out, rule->id);
+    hg_buf_str(out, ": ");
+    hg_buf_str(out, rule->title);
+    hg_buf_str(out, "\n\nSeverity: ");
+    hg_buf_str(out, hg_severity_name(rule->severity));
+    hg_buf_str(out, "\n\nWhy it matters:\n");
+    wrapped(out, rule->why);
+    hg_buf_str(out, "\nHow to fix it:\n");
+    wrapped(out, rule->fix);
+    hg_buf_str(out, "\nReferences:\n  " HG_CIS_BENCHMARK ": ");
+    hg_buf_str(out, rule->cis != NULL ? rule->cis : "no recommendation");
+    hg_buf_str(out, "\n");
+    for (const char *cwe = rule->cwe; *cwe != '\0';) { /* one or more, as "CWE-1: a; CWE-2: b" */
+        size_t len = strcspn(cwe, ";");
+
+        hg_buf_str(out, "  ");
+        hg_buf_add(out, cwe, len);
+        hg_buf_str(out, "\n");
+        cwe += len;
+        cwe += strspn(cwe, "; ");
+    }
+}
+
 /* --- Markdown --- */
 
 /* A code span, where only a backtick would mean something, or a `|` in a table. */

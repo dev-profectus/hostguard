@@ -40,7 +40,13 @@ struct hg_rule {
     enum hg_severity severity;
     const char *title;
     const char *fix;
+    const char *why; /* what an attacker gets from it */
+    const char *cis; /* recommendations of HG_CIS_BENCHMARK, or NULL if none asks for this */
+    const char *cwe;
 };
+
+/* The numbers change with each version. */
+#define HG_CIS_BENCHMARK "CIS Ubuntu Linux 24.04 LTS Benchmark v2.0.0"
 
 extern const struct hg_rule hg_rules[HG_RULES];
 

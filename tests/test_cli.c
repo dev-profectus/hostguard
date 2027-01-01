@@ -127,6 +127,16 @@ static void test_usage(void)
     RUN("--fail-on HIGH", 2, "", "hostguard: unknown severity: \"HIGH\"\n");
     RUN("--ignore HG099", 2, "", "hostguard: unknown rule: \"HG099\"\n");
     RUN("--ignore HG00", 2, "", "hostguard: unknown rule: \"HG00\"\n");
+    RUN("--explain HG016", 0,
+        "HG016: SSH forwarding and login attempts\n\nSeverity: medium\n\nWhy it matters:\n  With "
+        "TCP", "");
+    RUN("--root none --baseline none --explain=HG005", 0, "HG005: SSH root login\n", "");
+    RUN("--explain HG005 --explain HG007", 0, "HG007: ", "");
+    RUN("--explain HG099", 2, "", "hostguard: unknown rule: \"HG099\"\n");
+    RUN("--explain HG005,HG007", 2, "", "hostguard: unknown rule: \"HG005,HG007\"\n");
+    RUN("--explain=", 2, "", "hostguard: unknown rule: \"\"\n");
+    RUN("--explain", 2, "", "hostguard: missing value: \"--explain\"\n");
+    RUN("--explain HG005 --nothing", 2, "", "hostguard: unknown option: \"--nothing\"\n");
     RUN("--only HG099", 2, "", "hostguard: unknown rule: \"HG099\"\n");
     RUN("--only hg005", 2, "", "hostguard: unknown rule: \"hg005\"\n");
     RUN("--only HG005,HG099", 2, "", "hostguard: unknown rule: \"HG099\"\n");
