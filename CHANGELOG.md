@@ -9,6 +9,19 @@ A host that passed with `0.1.0` can now fail, also with the default `--fail-on h
 - `NOPASSWD: ALL`, `!authenticate` and the owner and mode of the `sudoers` files (`HG017`).
 - Other accounts with UID 0 and passwords outside `/etc/shadow` (`HG018`).
 - `--format sarif` for GitHub code scanning and other tools, and `--format markdown` for issues and job summaries.
+- A GitHub Action (`action.yml`), with a SARIF file for code scanning.
+- `docs/SECURITY_AUDIT.md`: a review of the code, and how each rule was compared with the real programs.
+
+### Security
+- A hostile tree in `--root` can no longer use up the memory or keep the audit busy for hours, with long names in `sudoers` or `sshd_config`, slow wildcards or deep directories. Paths over 4095 bytes, wildcards over 255 and more than 10,000 names in the directories included are now errors.
+- `HG004` and `HG017` passed when a directory on the way to a file, or the target of a link, belonged to another user. They also take the owner and the text of each file from one look at it.
+- Characters that cannot be seen, such as a right-to-left override, are escaped in the JSON.
+
+### Fixed
+- `HG008` passed with `net.ipv4.ip_forward` at `0` and forwarding on for one interface.
+- Only the first value of a setting counts in each `Match` block, as in sshd.
+- Interfaces with a dot, such as VLANs, are written as `sysctl` reads them: `net.ipv4.conf.eth0/100.rp_filter`.
+- The line of the findings in `sudoers` after a `Defaults` whose users end in a joined line.
 
 ## [0.1.0] - 2026-12-31
 ### Added

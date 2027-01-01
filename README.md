@@ -43,6 +43,8 @@ sudo ./build/hostguard --format json --fail-on none > report.json
 sudo ./build/hostguard --root /mnt/disk
 ```
 
+In a workflow, see [GitHub Action](#github-action).
+
 | Option | Default | |
 | :--- | :--- | :--- |
 | `--root <dir>` | | Audit the system tree in this directory instead of the running one |
@@ -68,11 +70,11 @@ sudo ./build/hostguard --root /mnt/disk
 | **`HG001`** | `MEDIUM` | A TCP socket listens on `0.0.0.0` or `[::]` and its port is not in `--allow-listen` |
 | **`HG002`** | `LOW` | The same for a UDP socket that is not connected to a peer |
 | **`HG003`** | `CRITICAL` | `/etc/shadow` is not owned by root, is open to every user, is writable by its group, or is readable by a group other than `root` or `shadow` |
-| **`HG004`** | `HIGH` | `sshd_config`, a file it includes, or the directory of one of them is not owned by root, or is writable by its group or by every user |
+| **`HG004`** | `HIGH` | `sshd_config`, a file it includes, or a directory on the way to one of them is not owned by root, or is writable by its group or by every user |
 | **`HG005`** | `HIGH` | `PermitRootLogin yes`. The other values pass, `prohibit-password` included |
 | **`HG006`** | `MEDIUM` | SSH accepts passwords: `PasswordAuthentication yes`, or `KbdInteractiveAuthentication yes` together with `UsePAM yes` |
 | **`HG007`** | `CRITICAL` | `PermitEmptyPasswords yes` |
-| **`HG008`** | `MEDIUM` | The kernel forwards IPv4 or IPv6 packets |
+| **`HG008`** | `MEDIUM` | The kernel forwards IPv4 packets, also if only from one interface, or IPv6 packets |
 | **`HG009`** | `MEDIUM` | `rp_filter` is `0` on an interface. As in the kernel, the higher of `all` and the interface counts; `2` (loose) passes |
 | **`HG010`** | `LOW` | `kptr_restrict` or `dmesg_restrict` is `0` |
 | **`HG011`** | `MEDIUM` | `ptrace_scope` is `0`, or the kernel runs without Yama |
@@ -81,7 +83,7 @@ sudo ./build/hostguard --root /mnt/disk
 | **`HG014`** | `MEDIUM` | `unprivileged_bpf_disabled` or `kexec_load_disabled` is `0` |
 | **`HG015`** | `HIGH` | `protected_hardlinks` or `protected_symlinks` is `0`, or `suid_dumpable` is `1` or `2` |
 | **`HG016`** | `MEDIUM` | `X11Forwarding yes`, `AllowTcpForwarding yes`, or `MaxAuthTries` above 4. `DisableForwarding yes` turns off the first two |
-| **`HG017`** | `CRITICAL` | `NOPASSWD: ALL` or `Defaults !authenticate` in `sudoers`, or that file, one it includes or the directory of one of them is not owned by root or is writable by its group or by every user |
+| **`HG017`** | `CRITICAL` | `NOPASSWD: ALL` or `Defaults !authenticate` in `sudoers`, or that file, one it includes or a directory on the way to one of them is not owned by root or is writable by its group or by every user |
 | **`HG018`** | `CRITICAL` | An account other than `root` has UID 0, or the password field of an account in `/etc/passwd` is not `x` |
 
 **Score:** 100 minus 25, 15, 8 or 3 for each rule that fails (critical, high, medium, low), and never below 0. A rule counts once, however many findings it has.
@@ -91,6 +93,7 @@ sudo ./build/hostguard --root /mnt/disk
 - **No port is expected by default**, not even 22. Declare yours with `--allow-listen`.
 - **HG006 also fails when nothing is set**, because the default of OpenSSH is `yes`. `AuthenticationMethods` is not considered: with a second factor through PAM, use `--ignore HG006`.
 - **HG004 accepts mode `0644`**, because `sshd_config` holds no secrets. The CIS benchmarks ask for `0600`.
+- **HG004 and HG017 follow the links.** A file of root can be replaced by whoever owns a directory on the way to it. `namei -l <path>` shows all of them. A directory with the sticky bit, where nobody can replace what belongs to root, passes.
 - **HG008 fails on every router and Docker host.** That is what `--ignore HG008` is for.
 - **`Match` blocks count.** A weak value in one of them is a finding, because some connection can get it. `Match all` replaces the global value, as in sshd.
 - **HG013 follows the kernel, not one file.** A redirect over IPv4 is accepted if `all` or the interface says so, and with forwarding only if both do. Over IPv6 only the interface counts, so `all` set to `0` does not turn it off.
@@ -108,8 +111,10 @@ sudo ./build/hostguard --root /mnt/disk
 
 **It does not trust what it reads.**
 - With `--root`, every path is resolved one component at a time inside that directory, as in a chroot: neither `..` nor a symbolic link leaves it.
-- It reads only regular files, so a FIFO cannot block it. File sizes, `Include` levels and directory trees have limits, and to go over one is an error, not a shorter result.
-- Names from the system are escaped, so they cannot send control sequences to the terminal, break the JSON or add links to the Markdown.
+- It reads only regular files, so a FIFO cannot block it. File sizes, `Include` levels, directory trees and the memory of the findings have limits, and to go over one is an error, not a shorter result.
+- Names from the system are escaped, so they cannot send control sequences to the terminal, hide characters, break the JSON or add links to the Markdown.
+
+[docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) has the review of the code as an attacker would do it, how each rule was compared with the real programs, and where they differ.
 
 **The same system gives the same report, byte by byte.** There is no date or host name in it, and everything is sorted.
 
@@ -120,6 +125,7 @@ sudo ./build/hostguard --root /mnt/disk
 - It does not look at POSIX ACLs, only at owners and modes.
 - In a container it sees the network of the container, not that of the host.
 - Programs open UDP ports for a moment, so HG002 can change between two runs.
+- There is no time limit: a tree on a network or FUSE file system can block it. Use `timeout` for one that you do not trust.
 - HG017 reads the `sudoers` files, and not the rules of LDAP or SSSD, nor `/etc/sudoers-rs`. An `@include` with `%h` is reported as an error.
 - HG018 cannot see an empty password inside `/etc/shadow`, that is never opened, nor the accounts that are not in `/etc/passwd`.
 - `Include` with a wildcard in a directory (`/etc/*/x.conf`) and the options in the command line of `sshd` are not followed. The first is reported as an error; the second is not.
@@ -160,7 +166,44 @@ sudo ./build/hostguard --root /mnt/disk
 - `status` is `pass`, `fail`, `ignored`, `skipped` (it does not apply, as with no SSH server) or `error` (it applies, but something could not be read).
 - `complete` is `false` when any rule has errors, also one that failed. Check it before you trust the score.
 - `evidence` and `errors` hold 20 items at most; the `_total` fields count all of them.
-- The output is always valid UTF-8. A byte that is not becomes `U+FFFD`.
+- The output is always valid UTF-8. A byte that is not becomes `U+FFFD`, and a character that cannot be seen is a `\u` escape.
+
+---
+
+## GitHub Action
+
+It audits a root file system that the workflow has built or unpacked, or the runner itself. It builds hostguard from the source of the same commit, and uses no other action.
+
+```yaml
+permissions:
+  contents: read
+steps:
+  - uses: dev-profectus/hostguard@<commit>
+    with:
+      root: image
+      fail-on: high
+      ignore: HG001, HG002
+```
+
+No release has the action yet. Instead of `<commit>`, put the full SHA of a commit of `main` that you have looked at.
+
+| Input | Default | |
+| :--- | :--- | :--- |
+| `root` | | Directory to audit, instead of the runner |
+| `fail-on` | `high` | The step fails from this severity on. An audit that is not complete fails always |
+| `format` | `text` | Format of the report in the log. With `markdown`, it is also in the summary of the job |
+| `ignore` | | Rules, separated by spaces, commas or new lines |
+| `allow-listen` | | Ports such as `tcp/22`, separated in the same way |
+| `report-file` | | File for a copy of the report |
+| `sarif-file` | | File for a SARIF report, from a second audit with the same options |
+| `sudo` | `true` | Use `sudo` if it needs no password |
+
+The output `exit-code` has the exit code of hostguard. It needs Linux, `make` and a C compiler, as the Ubuntu runners of GitHub have.
+
+- **The runner of GitHub fails** with the default inputs: its user has `NOPASSWD: ALL` (HG017).
+- **Unpack the image as root**, as in `sudo tar -x --numeric-owner`. Without the real owners, HG003, HG004 and HG017 fail.
+- **An input is never part of a script.** Each one goes to hostguard as a value, and a wrong one ends with code `2`.
+- **The report cannot send commands to the runner.** The name of a file could be one, such as `##[add-mask]a`: the action turns them off while it shows the report. If you run the binary yourself over files that you do not trust, write the report to a file instead of the log.
 
 ## SARIF and Markdown
 
@@ -168,14 +211,21 @@ sudo ./build/hostguard --root /mnt/disk
 
 ```yaml
 permissions:
+  contents: read
   security-events: write
 steps:
-  - run: sudo ./build/hostguard --root image --format sarif --fail-on none > hostguard.sarif
+  - uses: dev-profectus/hostguard@<commit>
+    with:
+      root: image
+      sarif-file: hostguard.sarif
   - uses: github/codeql-action/upload-sarif@v4
+    if: ${{ !cancelled() }} # also when there are findings, and the step before fails
     with:
       sarif_file: hostguard.sarif
       category: hostguard
 ```
+
+Without the action, `hostguard --format sarif --fail-on none > hostguard.sarif` writes the same file.
 
 An alert closes when its finding is not in the next report. A report that is not complete says so in `executionSuccessful` and in one notification for each error, and `properties` has the score and the status of each rule.
 
@@ -196,11 +246,11 @@ make clean
 make check SANITIZE=1       # with AddressSanitizer and UndefinedBehaviorSanitizer
 ```
 
-The tests change only a copy of `tests/fixtures` in a temporary directory; on the system itself they run the same read-only audit. The CI builds with GCC and Clang (`-Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion`, stack protector, `_FORTIFY_SOURCE=2`, PIE, full RELRO) on Ubuntu 24.04, and runs the tests as a normal user and as root, with both sanitizers and with Valgrind. It also runs cppcheck and Gitleaks.
+The tests change only a copy of `tests/fixtures` in a temporary directory; on the system itself they run the same read-only audit. The CI builds with GCC and Clang (`-Wall -Wextra -Werror -Wpedantic -Wshadow -Wconversion`, stack protector, `_FORTIFY_SOURCE=2`, PIE, full RELRO) on Ubuntu 24.04, and runs the tests as a normal user and as root, with both sanitizers and with Valgrind. It also runs cppcheck and Gitleaks, and uses the action of the same commit.
 
 ## Security
 
-See [SECURITY.md](SECURITY.md).
+See [SECURITY.md](SECURITY.md) for how to report a problem, and [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) for the last review.
 
 ## License
 
