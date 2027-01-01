@@ -33,5 +33,6 @@ SKIPPED  HG020  medium    Mount options of /tmp and /dev/shm
 SKIPPED  HG021  medium    Random addresses (ASLR) and TCP SYN cookies
 SKIPPED  HG022  low       Default umask in /etc/login.defs
 PASS     HG023  high      Permissions of the account files
+SKIPPED  HG024  medium    Answers to broadcast pings and resets in TIME-WAIT
 
-Score: 44/100 | 3 passed, 4 failed, 0 ignored, 16 skipped, 0 with errors
+Score: 44/100 | 3 passed, 4 failed, 0 ignored, 17 skipped, 0 with errors

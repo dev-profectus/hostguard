@@ -102,6 +102,9 @@ ERROR    HG021  medium    Random addresses (ASLR) and TCP SYN cookies
 ERROR    HG022  low       Default umask in /etc/login.defs
            ! /etc/login.defs:2: UMASK is not an octal number up to 0777
 PASS     HG023  high      Permissions of the account files
+ERROR    HG024  medium    Answers to broadcast pings and resets in TIME-WAIT
+           ! /proc/sys/net/ipv4/icmp_echo_ignore_broadcasts: not a number
+           ! /proc/sys/net/ipv4/tcp_rfc1337: not a number
 
-Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 13 with errors
+Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 14 with errors
 Incomplete: something could not be read, so the score is not final. Was it run as root?

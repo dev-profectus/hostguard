@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `hostile`
 
-Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 13 with errors
+Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 14 with errors
 
 Incomplete: something could not be read, so the score is not final. Was it run as root?
 
@@ -29,6 +29,7 @@ Incomplete: something could not be read, so the score is not final. Was it run a
 | HG021 | medium | error | Random addresses (ASLR) and TCP SYN cookies |
 | HG022 | low | error | Default umask in /etc/login.defs |
 | HG023 | high | pass | Permissions of the account files |
+| HG024 | medium | error | Answers to broadcast pings and resets in TIME-WAIT |
 
 ### HG001: TCP sockets on every interface
 
@@ -175,3 +176,8 @@ Give another UID to each account with UID 0, or remove it. Move the passwords to
 ### HG022: Default umask in /etc/login.defs
 
 - Error: `/etc/login.defs:2: UMASK is not an octal number up to 0777`
+
+### HG024: Answers to broadcast pings and resets in TIME-WAIT
+
+- Error: `/proc/sys/net/ipv4/icmp_echo_ignore_broadcasts: not a number`
+- Error: `/proc/sys/net/ipv4/tcp_rfc1337: not a number`

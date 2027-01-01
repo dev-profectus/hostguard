@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `weak`
 
-Score: 0/100 | 0 passed, 21 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
+Score: 0/100 | 0 passed, 22 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -27,6 +27,7 @@ Score: 0/100 | 0 passed, 21 failed, 0 ignored, 0 skipped, 0 with errors, 2 in th
 | HG021 | medium | fail | Random addresses (ASLR) and TCP SYN cookies |
 | HG022 | low | fail | Default umask in /etc/login.defs |
 | HG023 | high | fail | Permissions of the account files |
+| HG024 | medium | fail | Answers to broadcast pings and resets in TIME-WAIT |
 
 ### HG001: TCP sockets on every interface
 
@@ -197,3 +198,10 @@ Set UMASK to 027 or 077, with the 0. Files that already exist keep their mode.
 - `/etc/gshadow: open to every user (mode 0644, uid 0, gid 0)`
 
 chown root:root and chmod 0644 /etc/passwd and /etc/group, and chown root:shadow and chmod 0640 /etc/gshadow (root:root and 0600 where there is no shadow group).
+
+### HG024: Answers to broadcast pings and resets in TIME-WAIT
+
+- `net.ipv4.icmp_echo_ignore_broadcasts = 0`
+- `net.ipv4.tcp_rfc1337 = 0`
+
+Set net.ipv4.icmp_echo_ignore_broadcasts and net.ipv4.tcp_rfc1337 to 1.

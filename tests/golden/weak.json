@@ -5,7 +5,7 @@
   "root": "weak",
   "score": 0,
   "complete": true,
-  "summary": {"pass": 0, "fail": 23, "ignored": 0, "skipped": 0, "error": 0},
+  "summary": {"pass": 0, "fail": 24, "ignored": 0, "skipped": 0, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -337,6 +337,20 @@
       "evidence": [
         "/etc/group: writable by its group (mode 0664, uid 0, gid 0)",
         "/etc/gshadow: open to every user (mode 0644, uid 0, gid 0)"
+      ],
+      "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG024",
+      "severity": "medium",
+      "status": "fail",
+      "title": "Answers to broadcast pings and resets in TIME-WAIT",
+      "fix": "Set net.ipv4.icmp_echo_ignore_broadcasts and net.ipv4.tcp_rfc1337 to 1.",
+      "evidence": [
+        "net.ipv4.icmp_echo_ignore_broadcasts = 0",
+        "net.ipv4.tcp_rfc1337 = 0"
       ],
       "evidence_total": 2,
       "errors": [],

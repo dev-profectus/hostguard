@@ -186,6 +186,16 @@ const struct hg_rule hg_rules[HG_RULES] = {
                           "one.",
                           "7.1.1, 7.1.3, 7.1.7",
                           "CWE-732: Incorrect Permission Assignment for Critical Resource"},
+    [HG_BROADCASTS] = {"HG024", HG_MEDIUM, "Answers to broadcast pings and resets in TIME-WAIT",
+                       "Set net.ipv4.icmp_echo_ignore_broadcasts and net.ipv4.tcp_rfc1337 to 1.",
+                       "A ping to the broadcast address gets an answer from every host of the "
+                       "network, all sent to the false source address of the packet: a smurf "
+                       "attack. Without tcp_rfc1337, a reset can end the wait of a closed "
+                       "connection too early, and its old packets can reach a new one with the "
+                       "same ports.",
+                       "3.3.1.7",
+                       "CWE-406: Insufficient Control of Network Message Volume (Network "
+                       "Amplification)"},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

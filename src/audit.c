@@ -769,7 +769,7 @@ static void audit_file(const struct audit *audit, enum hg_rule_index rule, const
     hg_settle(result, io != HG_IO_MISSING);
 }
 
-/* --- HG008 to HG011, HG013 to HG015 and HG021 --- */
+/* --- HG008 to HG011, HG013 to HG015, HG021 and HG024 --- */
 
 static bool parse_number(const char *text, size_t len, long *value)
 {
@@ -839,6 +839,8 @@ static const struct {
     {HG_FILE_LINKS, NOT_ZERO, "/proc/sys/fs/suid_dumpable"},
     {HG_ASLR_COOKIES, UNDER_2, "/proc/sys/kernel/randomize_va_space"},
     {HG_ASLR_COOKIES, ZERO, "/proc/sys/net/ipv4/tcp_syncookies"},
+    {HG_BROADCASTS, ZERO, "/proc/sys/net/ipv4/icmp_echo_ignore_broadcasts"},
+    {HG_BROADCASTS, ZERO, "/proc/sys/net/ipv4/tcp_rfc1337"},
 };
 
 static bool is_bad_value(size_t i, long value)
@@ -1203,6 +1205,7 @@ static void audit_rule(const struct audit *audit, enum hg_rule_index rule)
     case HG_BPF_KEXEC:
     case HG_FILE_LINKS:
     case HG_ASLR_COOKIES:
+    case HG_BROADCASTS:
         audit_sysctls(audit, rule);
         break;
     case HG_SUDOERS:

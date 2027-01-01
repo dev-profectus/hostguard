@@ -5,7 +5,7 @@
   "root": "hostile",
   "score": 0,
   "complete": false,
-  "summary": {"pass": 2, "fail": 7, "ignored": 0, "skipped": 1, "error": 13},
+  "summary": {"pass": 2, "fail": 7, "ignored": 0, "skipped": 1, "error": 14},
   "rules": [
     {
       "id": "HG001",
@@ -357,6 +357,20 @@
       "evidence_total": 0,
       "errors": [],
       "errors_total": 0
+    },
+    {
+      "id": "HG024",
+      "severity": "medium",
+      "status": "error",
+      "title": "Answers to broadcast pings and resets in TIME-WAIT",
+      "fix": "Set net.ipv4.icmp_echo_ignore_broadcasts and net.ipv4.tcp_rfc1337 to 1.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/proc/sys/net/ipv4/icmp_echo_ignore_broadcasts: not a number",
+        "/proc/sys/net/ipv4/tcp_rfc1337: not a number"
+      ],
+      "errors_total": 2
     }
   ]
 }

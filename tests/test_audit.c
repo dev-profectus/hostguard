@@ -251,6 +251,14 @@ static void test_kernel_rules(void)
     CHANGE("proc/sys/net/ipv4/tcp_syncookies", "2\n", "P", HG_ASLR_COOKIES, "");
     CHANGE("proc/sys/net/ipv4/tcp_syncookies", NULL, "P", HG_ASLR_COOKIES, "");
 
+    CHANGE("proc/sys/net/ipv4/icmp_echo_ignore_broadcasts", "0\n", "P 24F", HG_BROADCASTS,
+           "net.ipv4.icmp_echo_ignore_broadcasts = 0");
+    CHANGE("proc/sys/net/ipv4/tcp_rfc1337", "0\n", "P 24F", HG_BROADCASTS,
+           "net.ipv4.tcp_rfc1337 = 0");
+    CHANGE("proc/sys/net/ipv4/tcp_rfc1337", "\n", "P 24E", HG_BROADCASTS,
+           "!/proc/sys/net/ipv4/tcp_rfc1337: not a number");
+    CHANGE("proc/sys/net/ipv4/tcp_rfc1337", NULL, "P", HG_BROADCASTS, "");
+
     CHANGE("proc/sys/kernel/yama/ptrace_scope", "0\n", "P 11F", HG_PTRACE,
            "kernel.yama.ptrace_scope = 0");
     CHANGE("proc/sys/kernel/yama/ptrace_scope", "3\n", "P", HG_PTRACE, "");
@@ -1229,7 +1237,7 @@ static void test_whole_trees(void)
     fs_dir("void");
     TREE("void", "S", HG_RULES, "");
     options.live = true;
-    TREE("void", "S 1E 2E 8E 9E 10E 11E 13E 14E 15E 20E 21E", HG_TCP_LISTEN,
+    TREE("void", "S 1E 2E 8E 9E 10E 11E 13E 14E 15E 20E 21E 24E", HG_TCP_LISTEN,
          "!/proc/net/tcp: not found; is /proc mounted?");
     options.live = false;
 

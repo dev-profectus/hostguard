@@ -105,5 +105,9 @@ FAIL     HG023  high      Permissions of the account files
            - /etc/group: writable by its group (mode 0664, uid 0, gid 0)
            - /etc/gshadow: open to every user (mode 0644, uid 0, gid 0)
            > chown root:root and chmod 0644 /etc/passwd and /etc/group, and chown root:shadow and chmod 0640 /etc/gshadow (root:root and 0600 where there is no shadow group).
+FAIL     HG024  medium    Answers to broadcast pings and resets in TIME-WAIT
+           - net.ipv4.icmp_echo_ignore_broadcasts = 0
+           - net.ipv4.tcp_rfc1337 = 0
+           > Set net.ipv4.icmp_echo_ignore_broadcasts and net.ipv4.tcp_rfc1337 to 1.
 
-Score: 0/100 | 0 passed, 23 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 0/100 | 0 passed, 24 failed, 0 ignored, 0 skipped, 0 with errors

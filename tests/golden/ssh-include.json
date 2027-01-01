@@ -5,7 +5,7 @@
   "root": "ssh-include",
   "score": 44,
   "complete": true,
-  "summary": {"pass": 3, "fail": 4, "ignored": 0, "skipped": 16, "error": 0},
+  "summary": {"pass": 3, "fail": 4, "ignored": 0, "skipped": 17, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -265,6 +265,17 @@
       "status": "pass",
       "title": "Permissions of the account files",
       "fix": "chown root:root and chmod 0644 /etc/passwd and /etc/group, and chown root:shadow and chmod 0640 /etc/gshadow (root:root and 0600 where there is no shadow group).",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG024",
+      "severity": "medium",
+      "status": "skipped",
+      "title": "Answers to broadcast pings and resets in TIME-WAIT",
+      "fix": "Set net.ipv4.icmp_echo_ignore_broadcasts and net.ipv4.tcp_rfc1337 to 1.",
       "evidence": [],
       "evidence_total": 0,
       "errors": [],

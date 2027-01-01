@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `ssh-include`
 
-Score: 44/100 | 3 passed, 4 failed, 0 ignored, 16 skipped, 0 with errors
+Score: 44/100 | 3 passed, 4 failed, 0 ignored, 17 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -27,6 +27,7 @@ Score: 44/100 | 3 passed, 4 failed, 0 ignored, 16 skipped, 0 with errors
 | HG021 | medium | skipped | Random addresses (ASLR) and TCP SYN cookies |
 | HG022 | low | skipped | Default umask in /etc/login.defs |
 | HG023 | high | pass | Permissions of the account files |
+| HG024 | medium | skipped | Answers to broadcast pings and resets in TIME-WAIT |
 
 ### HG005: SSH root login
 

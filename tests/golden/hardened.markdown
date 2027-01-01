@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `hardened`
 
-Score: 100/100 | 23 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 100/100 | 24 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -27,3 +27,4 @@ Score: 100/100 | 23 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
 | HG021 | medium | pass | Random addresses (ASLR) and TCP SYN cookies |
 | HG022 | low | pass | Default umask in /etc/login.defs |
 | HG023 | high | pass | Permissions of the account files |
+| HG024 | medium | pass | Answers to broadcast pings and resets in TIME-WAIT |
