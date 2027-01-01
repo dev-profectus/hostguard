@@ -614,7 +614,8 @@ static bool check_cron_dir(struct config *config, const char *dir)
 static void audit_cron(const struct audit *audit)
 {
     static const char *const DIRS[] = {"/etc/cron.d/", "/etc/cron.hourly/", "/etc/cron.daily/",
-                                       "/etc/cron.weekly/", "/etc/cron.monthly/"};
+                                       "/etc/cron.weekly/", "/etc/cron.monthly/",
+                                       "/etc/cron.yearly/"};
     struct hg_result *result = &audit->results[HG_CRON];
     struct config config = {
         .audit = audit,
@@ -623,6 +624,7 @@ static void audit_cron(const struct audit *audit)
     };
     bool applies = check_cron_file(&config, "/etc/crontab");
 
+    applies = check_cron_file(&config, "/etc/anacrontab") || applies;
     for (size_t i = 0; i < sizeof(DIRS) / sizeof(DIRS[0]); i++) {
         applies = check_cron_dir(&config, DIRS[i]) || applies;
     }

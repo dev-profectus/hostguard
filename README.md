@@ -89,7 +89,7 @@ In a workflow, see [GitHub Action](#github-action).
 | **`HG016`** | `MEDIUM` | `X11Forwarding yes`, `AllowTcpForwarding yes`, or `MaxAuthTries` above 4. `DisableForwarding yes` turns off the first two |
 | **`HG017`** | `CRITICAL` | `NOPASSWD: ALL` or `Defaults !authenticate` in `sudoers`, or that file, one it includes or a directory on the way to one of them is not owned by root or is writable by its group or by every user |
 | **`HG018`** | `CRITICAL` | An account other than `root` has UID 0, or the password field of an account in `/etc/passwd` is not `x` |
-| **`HG019`** | `HIGH` | `/etc/crontab`, `/etc/cron.{d,hourly,daily,weekly,monthly}`, a file in them, or a directory on the way to one of them is not owned by root, or is writable by its group or by every user |
+| **`HG019`** | `HIGH` | `/etc/crontab`, `/etc/anacrontab`, `/etc/cron.{d,hourly,daily,weekly,monthly,yearly}`, a file in them, or a directory on the way to one of them is not owned by root, or is writable by its group or by every user |
 | **`HG020`** | `MEDIUM` | `/tmp` or `/dev/shm` is a mount point without `noexec`, `nosuid` or `nodev` |
 | **`HG021`** | `MEDIUM` | `randomize_va_space` is below `2`, or `tcp_syncookies` is `0` |
 | **`HG022`** | `LOW` | A `UMASK` in `/etc/login.defs` lets through something that `027` takes away, as `022` does, or is not set |

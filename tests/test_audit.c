@@ -691,8 +691,8 @@ static void test_accounts(void)
 static void test_cron(void)
 {
     static const char *const DIRS[] = {"cron.d", "cron.daily", "cron.hourly", "cron.monthly",
-                                       "cron.weekly"};
-    static const char *const FILES[] = {"job", "clean", "", "", ""};
+                                       "cron.weekly", "cron.yearly"};
+    static const char *const FILES[] = {"job", "clean", "", "", "", ""};
 
     TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F", HG_CRON, "");
     CHANGE(CRONTAB, NULL, "P", CRON_RULE, "");
@@ -723,6 +723,13 @@ static void test_cron(void)
     TREE("hardened", "P 12F 19F", HG_CRON,
          "/etc/crontab: writable by every user (mode 0646, uid 0, gid 0)");
     fs_mode("hardened/" CRONTAB, 0644);
+
+    fs_file("hardened/etc/anacrontab", "");
+    TREE("hardened", "P", HG_CRON, "");
+    CHECK(chown("hardened/etc/anacrontab", 1000, 0) == 0);
+    TREE("hardened", "P 19F", HG_CRON,
+         "/etc/anacrontab: not owned by root (mode 0644, uid 1000, gid 0)");
+    fs_remove("hardened/etc/anacrontab");
 
     /* Each of the directories, and what is inside. */
     for (size_t i = 0; i < sizeof(DIRS) / sizeof(DIRS[0]); i++) {
