@@ -105,6 +105,15 @@ PASS     HG023  high      Permissions of the account files
 ERROR    HG024  medium    Answers to broadcast pings and resets in TIME-WAIT
            ! /proc/sys/net/ipv4/icmp_echo_ignore_broadcasts: not a number
            ! /proc/sys/net/ipv4/tcp_rfc1337: not a number
+ERROR    HG025  medium    SSH time limits for logins and lost clients
+           ! /etc/ssh/self.conf: too many nested Include levels
+           ! /etc/ssh/self.conf:1: too many included files
+           ! /etc/ssh/sshd_config:2: Include of a path that is not supported
+           ! /etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported
+           ! /etc/ssh/sshd_config:3: unbalanced quotes
+           ! /etc/ssh/sshd_config:4: sshd does not accept this value
+           ! /etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block
+           ! /etc/ssh/sshd_config:7: sshd does not accept this value
 
-Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 14 with errors
+Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 15 with errors
 Incomplete: something could not be read, so the score is not final. Was it run as root?

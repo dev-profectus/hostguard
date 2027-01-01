@@ -19,6 +19,8 @@ enum hg_ssh_key {
     HG_SSH_TCP,
     HG_SSH_DISABLE, /* over the two before it */
     HG_SSH_MAX_TRIES,
+    HG_SSH_GRACE,
+    HG_SSH_ALIVE,
     HG_SSH_KEYS
 };
 
@@ -31,7 +33,8 @@ enum hg_ssh_scope {
 struct hg_ssh_setting {
     enum hg_ssh_key key;
     enum hg_ssh_scope scope;
-    long value; /* "yes" is 1, as is "all", and any other word 0. MaxAuthTries has a number */
+    long value; /* "yes" is 1, as is "all", and any other word 0. MaxAuthTries has a number,
+                * and LoginGraceTime and ClientAliveInterval have seconds */
     const char *match; /* what its Match block selects, as it is written, or NULL outside */
     const char *file;
     size_t line;

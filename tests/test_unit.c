@@ -138,7 +138,8 @@ static void include_memory(void *ctx, struct hg_ssh *ssh, const char *pattern, s
 static void check_ssh(const char *text, size_t len, const char *expected, int line)
 {
     static const char *const NAMES[] = {"root", "password", "kbd",     "empty", "pam",
-                                        "x11",  "tcp",      "disable", "tries"};
+                                        "x11",  "tcp",      "disable", "tries",
+                                        "grace", "alive"};
     static const char *const SCOPES[] = {"", "@", "*"};
     struct hg_ssh ssh = {.include = include_memory};
     struct hg_buf got = {0};
@@ -265,6 +266,70 @@ static void test_ssh(void)
     SSH("PermitRootLogin no\0\nPermitRootLogin yes\n", "!c: contains NUL bytes");
     SSH("\xEF\xBB\xBFPermitRootLogin yes\n", "");
     SSH("PermitRootLogin \xFF\n", "!c:1: " REFUSED);
+}
+
+/* The seconds that sshd takes `value` for, or -1 if it does not accept it. */
+static void check_time(const char *value, long expected, int line)
+{
+    static const char *const KEYS[] = {"LoginGraceTime ", "ClientAliveInterval "};
+
+    for (size_t i = 0; i < 2; i++) {
+        struct hg_ssh ssh = {.include = include_memory};
+        struct hg_buf text = {0};
+
+        hg_buf_str(&text, KEYS[i]);
+        hg_buf_str(&text, value);
+        hg_ssh_parse(&ssh, "c", text.data, text.len, 0, HG_SSH_GLOBAL);
+        test_number((long)(ssh.len + ssh.errors.len), 1, __FILE__, line);
+        test_number(ssh.len == 1 ? ssh.items[0].value : -1, expected, __FILE__, line);
+        hg_ssh_free(&ssh);
+        hg_buf_free(&text);
+    }
+}
+
+#define TIME(value, expected) check_time(value, expected, __LINE__)
+
+static void test_ssh_times(void)
+{
+    TIME("0", 0);
+    TIME("0m", 0);
+    TIME("90", 90);
+    TIME("090S", 90);
+    TIME("1m30", 90);
+    TIME("1M30s", 90);
+    TIME("30s1m", 90);
+    TIME("2h", 7200);
+    TIME("2H", 7200);
+    TIME("1d", 86400);
+    TIME("1D", 86400);
+    TIME("1w", 604800);
+    TIME("1W1", 604801);
+    TIME("2147483647", 2147483647);
+    TIME("2147483648", -1);
+    TIME("2147483646s1", 2147483647);
+    TIME("2147483647s1", -1);
+    TIME("3550w", 2147040000);
+    TIME("3551w", -1); /* it does not fit in an int */
+    TIME("99999999999999999999", -1);
+    TIME("", -1);
+    TIME("\"\"", -1);
+    TIME("m", -1);
+    TIME("1mm", -1);
+    TIME("-1", -1);
+    TIME("+1", 1);
+    TIME("1m+30", 90);
+    TIME("\" 1m \t30\"", 90);
+    TIME("++1", -1);
+    TIME("+ 1", -1);
+    TIME("\"1 \"", -1);
+    TIME("1.5m", -1);
+    TIME("\"1 m\"", -1);
+    TIME("none", -1);
+    TIME("1m 30s", -1);
+
+    SSH("Match all\nLoginGraceTime 30\n", "grace+c:2");
+    SSH("Match User a\nClientAliveInterval 30\nLoginGraceTime 30\n",
+        "alive+*c:2!c:3: sshd does not accept LoginGraceTime inside a Match block");
 }
 
 /* --- Owners and modes --- */
@@ -1022,6 +1087,7 @@ void test_unit(void)
     test_ssh_limits();
     test_sockets();
     test_ssh();
+    test_ssh_times();
     test_permissions();
     test_replaceable();
     test_passwd();

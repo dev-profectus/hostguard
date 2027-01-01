@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `ssh-include`
 
-Score: 44/100 | 3 passed, 4 failed, 0 ignored, 17 skipped, 0 with errors
+Score: 36/100 | 3 passed, 5 failed, 0 ignored, 17 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -28,6 +28,7 @@ Score: 44/100 | 3 passed, 4 failed, 0 ignored, 17 skipped, 0 with errors
 | HG022 | low | skipped | Default umask in /etc/login.defs |
 | HG023 | high | pass | Permissions of the account files |
 | HG024 | medium | skipped | Answers to broadcast pings and resets in TIME-WAIT |
+| HG025 | medium | fail | SSH time limits for logins and lost clients |
 
 ### HG005: SSH root login
 
@@ -54,3 +55,10 @@ Set PermitEmptyPasswords to no.
 - `/etc/ssh/match.inc:2: AllowTcpForwarding yes, in Match User backup`
 
 Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes, and MaxAuthTries to 4 or less.
+
+### HG025: SSH time limits for logins and lost clients
+
+- `ClientAliveInterval is not set (default: 0)`
+- `LoginGraceTime is not set (default: 120)`
+
+Set LoginGraceTime to 60 or less, but not to 0, that means no limit, and ClientAliveInterval to a value from 1 to 300.

@@ -18,6 +18,8 @@ static const struct {
     {"allowtcpforwarding", HG_SSH_TCP},
     {"disableforwarding", HG_SSH_DISABLE},
     {"maxauthtries", HG_SSH_MAX_TRIES},
+    {"logingracetime", HG_SSH_GRACE},
+    {"clientaliveinterval", HG_SSH_ALIVE},
     {"challengeresponseauthentication", HG_SSH_KBD_INTERACTIVE},
     {"skeyauthentication", HG_SSH_KBD_INTERACTIVE},
 };
@@ -158,11 +160,75 @@ static bool parse_count(const char *text, long *value)
     return true;
 }
 
+/*
+ * As convtime() of OpenSSH: "90", "90s", "1m30s" or "1m30" are all 90 seconds. It uses strtol(),
+ * that also takes blanks and a `+` before each number.
+ */
+static bool parse_time(const char *text, long *value)
+{
+    *value = 0;
+    if (*text == '\0') {
+        return false;
+    }
+    while (*text != '\0') {
+        const char *start;
+        long number = 0;
+        long unit = 1;
+
+        text += strspn(text, " \t\v\f");
+        text += *text == '+' ? 1U : 0U;
+        start = text;
+
+        for (; *text >= '0' && *text <= '9'; text++) {
+            if (number > (INT_MAX - (*text - '0')) / 10) {
+                return false;
+            }
+            number = number * 10 + (*text - '0');
+        }
+        if (text == start) {
+            return false;
+        }
+        switch (*text) {
+        case '\0':
+        case 's':
+        case 'S':
+            break;
+        case 'm':
+        case 'M':
+            unit = 60;
+            break;
+        case 'h':
+        case 'H':
+            unit = 60L * 60;
+            break;
+        case 'd':
+        case 'D':
+            unit = 24L * 60 * 60;
+            break;
+        case 'w':
+        case 'W':
+            unit = 7L * 24 * 60 * 60;
+            break;
+        default:
+            return false;
+        }
+        if (number > (INT_MAX - *value) / unit) {
+            return false;
+        }
+        *value += number * unit;
+        text += *text != '\0' ? 1U : 0U;
+    }
+    return true;
+}
+
 /* False if sshd does not accept `text` for `key`. */
 static bool parse_value(enum hg_ssh_key key, const char *text, long *value)
 {
     if (key == HG_SSH_MAX_TRIES) {
         return parse_count(text, value);
+    }
+    if (key == HG_SSH_GRACE || key == HG_SSH_ALIVE) {
+        return parse_time(text, value);
     }
     *value = same_word(text, "yes") ? 1 : 0;
     if (*value == 1 || same_word(text, "no")) {
@@ -188,10 +254,12 @@ static void set_option(struct hg_ssh *ssh, enum hg_ssh_key key, const struct hg_
         hg_config_error(&ssh->errors, in->at, "sshd does not accept this value");
         return;
     }
-    if (key == HG_SSH_USE_PAM) {
+    if (key == HG_SSH_USE_PAM || key == HG_SSH_GRACE) {
         if (scope == HG_SSH_MATCH) {
             hg_config_error(&ssh->errors, in->at,
-                            "sshd does not accept UsePAM inside a Match block");
+                            key == HG_SSH_GRACE
+                                ? "sshd does not accept LoginGraceTime inside a Match block"
+                                : "sshd does not accept UsePAM inside a Match block");
             return;
         }
         scope = HG_SSH_GLOBAL; /* it is not set again for each connection */

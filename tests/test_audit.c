@@ -331,15 +331,16 @@ static void test_redirects(void)
 #define SSHD "etc/ssh/sshd_config"
 /* In a file of its own, so that a new rule does not move the lines that the tests expect. */
 #define SAFE "Include safe.conf\n"
+#define TIMES "LoginGraceTime 60\nClientAliveInterval 300\n"
 #define WEAK "Match User a\nPermitRootLogin yes\n"
 
 static void test_ssh_rules(void)
 {
     fs_file("hardened/etc/ssh/safe.conf",
-            "PasswordAuthentication no\nAllowTcpForwarding no\nMaxAuthTries 4\n");
+            "PasswordAuthentication no\nAllowTcpForwarding no\nMaxAuthTries 4\n" TIMES);
     CHANGE(SSHD, SAFE "PermitRootLogin yes\n", "P 5F", HG_SSH_ROOT,
            "/etc/ssh/sshd_config:2: PermitRootLogin yes");
-    CHANGE(SSHD, SAFE "Include ~/a\n", "P 4E 5E 6E 7E 16E", HG_SSH_ROOT,
+    CHANGE(SSHD, SAFE "Include ~/a\n", "P 4E 5E 6E 7E 16E 25E", HG_SSH_ROOT,
            "!/etc/ssh/sshd_config:2: Include of a path that is not supported");
     CHANGE(SSHD, SAFE "PermitEmptyPasswords yes\n", "P 7F", HG_SSH_EMPTY,
            "/etc/ssh/sshd_config:2: PermitEmptyPasswords yes");
@@ -353,9 +354,9 @@ static void test_ssh_rules(void)
     CHANGE(SSHD, "Match all\n" SAFE, "P", HG_SSH_PASSWORDS, "");
 
     CHANGE(SSHD, SAFE, "P", HG_SSH_PASSWORDS, "");
-    CHANGE(SSHD, "PasswordAuthentication yes\n", "P 6F 16F", HG_SSH_PASSWORDS,
+    CHANGE(SSHD, "PasswordAuthentication yes\n", "P 6F 16F 25F", HG_SSH_PASSWORDS,
            "/etc/ssh/sshd_config:1: PasswordAuthentication yes");
-    CHANGE(SSHD, "", "P 6F 16F", HG_SSH_PASSWORDS,
+    CHANGE(SSHD, "", "P 6F 16F 25F", HG_SSH_PASSWORDS,
            "PasswordAuthentication is not set (default: yes)");
     CHANGE(SSHD, SAFE "UsePAM yes\n", "P 6F", HG_SSH_PASSWORDS,
            "KbdInteractiveAuthentication is not set (default: yes), and UsePAM is yes");
@@ -366,11 +367,11 @@ static void test_ssh_rules(void)
     CHANGE(SSHD, SAFE "UsePAM no\nKbdInteractiveAuthentication yes\n", "P", HG_SSH_PASSWORDS, "");
 
     /* What is not understood is never a pass, and hides nothing that was found. */
-    CHANGE(SSHD, "PermitRootLogin yes\nPasswordAuthentication \"no\n", "P 4E 5F 6E 7E 16E",
+    CHANGE(SSHD, "PermitRootLogin yes\nPasswordAuthentication \"no\n", "P 4E 5F 6E 7E 16E 25E",
            HG_SSH_PASSWORDS, "!/etc/ssh/sshd_config:2: unbalanced quotes");
-    CHANGE(SSHD, SAFE "Include */x.conf\n", "P 4E 5E 6E 7E 16E", HG_SSH_ROOT,
+    CHANGE(SSHD, SAFE "Include */x.conf\n", "P 4E 5E 6E 7E 16E 25E", HG_SSH_ROOT,
            "!/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported");
-    CHANGE(SSHD, NULL, "P 4S 5S 6S 7S 16S", HG_SSH_ROOT, "");
+    CHANGE(SSHD, NULL, "P 4S 5S 6S 7S 16S 25S", HG_SSH_ROOT, "");
     fs_dir("hardened/usr/etc");
     fs_dir("hardened/usr/etc/ssh");
     fs_file("hardened/usr/etc/ssh/sshd_config", SAFE "PermitRootLogin yes\n");
@@ -391,22 +392,23 @@ static void test_ssh_rules(void)
 
     /* As in Fedora, where one of the included files is a link. */
     fs_link("/etc/crypto/policy.config", "ssh-include/etc/ssh/sshd_config.d/15-link.conf");
-    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P", HG_SSH_ROOT,
+    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P 25F", HG_SSH_ROOT,
          "/etc/ssh/sshd_config.d/10-first.conf:3: PermitRootLogin yes, in Match Address "
          "192.0.2.0/24");
-    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P", HG_SSH_PASSWORDS,
+    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P 25F", HG_SSH_PASSWORDS,
          "/etc/ssh/sshd_config:9: PasswordAuthentication yes, in Match User backup|"
          "KbdInteractiveAuthentication is not set (default: yes), and UsePAM is yes");
-    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P", HG_SSH_EMPTY,
+    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P 25F", HG_SSH_EMPTY,
          "/etc/ssh/match.inc:1: PermitEmptyPasswords yes, in Match User backup|"
          "/etc/ssh/sshd_config:11: PermitEmptyPasswords yes");
 }
 
-#define FORWARD "PasswordAuthentication no\nMaxAuthTries 4\n"
+#define FORWARD "PasswordAuthentication no\nInclude tries.conf\n"
 #define TCP_DEFAULT "AllowTcpForwarding is not set (default: yes)"
 
 static void test_ssh_forwarding(void)
 {
+    fs_file("hardened/etc/ssh/tries.conf", "MaxAuthTries 4\n" TIMES);
     CHANGE(SSHD, FORWARD, "P 16F", HG_SSH_FORWARDING, TCP_DEFAULT);
     CHANGE(SSHD, FORWARD "AllowTcpForwarding yes\nX11Forwarding yes\n", "P 16F",
            HG_SSH_FORWARDING,
@@ -440,14 +442,16 @@ static void test_ssh_forwarding(void)
            TCP_DEFAULT);
     CHANGE(SSHD, FORWARD "DisableForwarding no\nMatch all\nDisableForwarding yes\n", "P",
            HG_SSH_FORWARDING, "");
-    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P", HG_SSH_FORWARDING,
+    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P 25F", HG_SSH_FORWARDING,
          "/etc/ssh/match.inc:2: AllowTcpForwarding yes, in Match User backup");
+    fs_remove("hardened/etc/ssh/tries.conf");
 }
 
-#define TRIES "PasswordAuthentication no\nDisableForwarding yes\n"
+#define TRIES "Include times.conf\nDisableForwarding yes\n"
 
 static void test_ssh_tries(void)
 {
+    fs_file("hardened/etc/ssh/times.conf", "PasswordAuthentication no\n" TIMES);
     CHANGE(SSHD, TRIES, "P 16F", HG_SSH_FORWARDING, "MaxAuthTries is not set (default: 6)");
     CHANGE(SSHD, TRIES "MaxAuthTries 5\n", "P 16F", HG_SSH_FORWARDING,
            "/etc/ssh/sshd_config:3: MaxAuthTries 5");
@@ -456,8 +460,48 @@ static void test_ssh_tries(void)
     CHANGE(SSHD, TRIES "MaxAuthTries 4\nMaxAuthTries 9\n", "P", HG_SSH_FORWARDING, "");
     CHANGE(SSHD, TRIES "MaxAuthTries 4\nMatch User a\nMaxAuthTries 100\n", "P 16F",
            HG_SSH_FORWARDING, "/etc/ssh/sshd_config:5: MaxAuthTries 100, in Match User a");
-    CHANGE(SSHD, TRIES "MaxAuthTries yes\n", "P 4E 5E 6E 7E 16E", HG_SSH_FORWARDING,
+    CHANGE(SSHD, TRIES "MaxAuthTries yes\n", "P 4E 5E 6E 7E 16E 25E", HG_SSH_FORWARDING,
            "!/etc/ssh/sshd_config:3: sshd does not accept this value");
+    fs_remove("hardened/etc/ssh/times.conf");
+}
+
+#define ALIVE "Include other.conf\nClientAliveInterval 300\n"
+#define GRACE "Include other.conf\nLoginGraceTime 60\n"
+
+static void test_ssh_times(void)
+{
+    fs_file("hardened/etc/ssh/other.conf",
+            "PasswordAuthentication no\nAllowTcpForwarding no\nMaxAuthTries 4\n");
+    CHANGE(SSHD, "Include other.conf\n", "P 25F", HG_SSH_TIMES,
+           "ClientAliveInterval is not set (default: 0)|"
+           "LoginGraceTime is not set (default: 120)");
+    CHANGE(SSHD, ALIVE "LoginGraceTime 1m\n", "P", HG_SSH_TIMES, "");
+    CHANGE(SSHD, ALIVE "LoginGraceTime 1\n", "P", HG_SSH_TIMES, "");
+    CHANGE(SSHD, ALIVE "LoginGraceTime 61\n", "P 25F", HG_SSH_TIMES,
+           "/etc/ssh/sshd_config:3: LoginGraceTime 61");
+    CHANGE(SSHD, ALIVE "LoginGraceTime 1m1s\n", "P 25F", HG_SSH_TIMES,
+           "/etc/ssh/sshd_config:3: LoginGraceTime 61");
+    CHANGE(SSHD, ALIVE "LoginGraceTime 0\n", "P 25F", HG_SSH_TIMES, /* without a limit */
+           "/etc/ssh/sshd_config:3: LoginGraceTime 0");
+    CHANGE(SSHD, ALIVE "LoginGraceTime 1x\n", "P 4E 5E 6E 7E 16E 25E", HG_SSH_TIMES,
+           "!/etc/ssh/sshd_config:3: sshd does not accept this value");
+
+    CHANGE(SSHD, GRACE, "P 25F", HG_SSH_TIMES, "ClientAliveInterval is not set (default: 0)");
+    CHANGE(SSHD, GRACE "ClientAliveInterval 0\n", "P 25F", HG_SSH_TIMES,
+           "/etc/ssh/sshd_config:3: ClientAliveInterval 0");
+    CHANGE(SSHD, GRACE "ClientAliveInterval 1\n", "P", HG_SSH_TIMES, "");
+    CHANGE(SSHD, GRACE "ClientAliveInterval 5m\n", "P", HG_SSH_TIMES, "");
+    CHANGE(SSHD, GRACE "ClientAliveInterval 301\n", "P 25F", HG_SSH_TIMES,
+           "/etc/ssh/sshd_config:3: ClientAliveInterval 301");
+    /* Some connections can have another one, but not another LoginGraceTime. */
+    CHANGE(SSHD, GRACE "ClientAliveInterval 60\nMatch User a\nClientAliveInterval 0\n", "P 25F",
+           HG_SSH_TIMES, "/etc/ssh/sshd_config:5: ClientAliveInterval 0, in Match User a");
+    CHANGE(SSHD, GRACE "Match User a\nClientAliveInterval 60\n", "P 25F", HG_SSH_TIMES,
+           "ClientAliveInterval is not set (default: 0)");
+    CHANGE(SSHD, ALIVE "Match User a\nLoginGraceTime 0\n", "P 4E 5E 6E 7E 16E 25E",
+           HG_SSH_TIMES,
+           "!/etc/ssh/sshd_config:4: sshd does not accept LoginGraceTime inside a Match block");
+    fs_remove("hardened/etc/ssh/other.conf");
 }
 
 #define SUDOERS "etc/sudoers"
@@ -582,13 +626,13 @@ static void check_long(const char *path, const char *before, const char *piece, 
 
 #define LONG(path, before, piece, count, after, letters, rule, detail)                            \
     check_long(path, before, piece, count, after, letters, rule, detail, __LINE__)
-#define SSH_ERRORS "P 4E 5E 6E 7E 16E"
+#define SSH_ERRORS "P 4E 5E 6E 7E 16E 25E"
 
 /* Each of these took minutes or gigabytes. */
 static void test_slow_includes(void)
 {
     fs_file("hardened/etc/ssh/safe.conf",
-            "PasswordAuthentication no\nAllowTcpForwarding no\nMaxAuthTries 4\n");
+            "PasswordAuthentication no\nAllowTcpForwarding no\nMaxAuthTries 4\n" TIMES);
     LONG(SUDOERS, "@include /", "./", 2047, "x\n", "P 17E", SUDO_RULE,
          "!/etc/sudoers:1: an include with a path that is too long");
     LONG(SUDOERS, "@include /", "./", 2046, "ab\n", "P", SUDO_RULE, ""); /* 4095 bytes */
@@ -758,7 +802,7 @@ static void test_cron(void)
                                        "cron.weekly", "cron.yearly"};
     static const char *const FILES[] = {"job", "clean", "", "", "", ""};
 
-    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P", HG_CRON, "");
+    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P 25F", HG_CRON, "");
     CHANGE(CRONTAB, NULL, "P", CRON_RULE, "");
     CHECK(rename("hardened/etc/cron.daily", "hardened/etc/other") == 0);
     fs_link("nothing", "hardened/etc/cron.daily");
@@ -1060,7 +1104,7 @@ static void test_ways(void)
     fs_dir("hardened/usr/etc/ssh");
     CHECK(rename("hardened/" SSHD, "ssh") == 0);
     fs_file("hardened/usr/etc/ssh/sshd_config",
-            "PasswordAuthentication no\nAllowTcpForwarding no\nMaxAuthTries 4\n");
+            "PasswordAuthentication no\nAllowTcpForwarding no\nMaxAuthTries 4\n" TIMES);
     CHECK(chown("hardened/usr/etc/ssh", 1000, 0) == 0);
     TREE("hardened", "P 4F", HG_SSHD_FILE, "/usr/etc/ssh/: not owned by root" ROOT_MODE);
     /* And also the one where someone could add a sshd_config that is used before it. */
@@ -1074,7 +1118,7 @@ static void test_ways(void)
     fs_mode("hardened/usr/etc/ssh/d", 0775);
     fs_file("hardened/usr/etc/ssh/sshd_config",
             "Include /usr/etc/ssh/d/*.conf\nPasswordAuthentication no\nAllowTcpForwarding no\n"
-            "MaxAuthTries 4\n");
+            "MaxAuthTries 4\n" TIMES);
     TREE("hardened", "P 4F", HG_SSHD_FILE,
          "/usr/etc/ssh/d/: writable by its group (mode 0775, uid 0, gid 0)");
     fs_remove("hardened/usr/etc/ssh/d");
@@ -1119,7 +1163,7 @@ static void test_permission_rules(void)
              "/etc/ssh/sshd_config.d/: writable by its group (mode 0775, uid 0, gid 0)");
         fs_mode("hardened/etc/ssh/sshd_config.d", 0755);
         fs_mode("ssh-include/etc/crypto", 0775);
-        TREE("ssh-include", "S 4F 5F 6F 7F 12P 16F 23P", HG_SSHD_FILE,
+        TREE("ssh-include", "S 4F 5F 6F 7F 12P 16F 23P 25F", HG_SSHD_FILE,
              "/etc/crypto/: writable by its group (mode 0775, uid 0, gid 0)|"
              "/etc/ssh/sshd_config.d/15-link.conf: goes through a directory that others can "
              "write to (mode 0775, uid 0, gid 0)");
@@ -1138,7 +1182,7 @@ static void test_permission_rules(void)
         fs_mode("hardened/etc/ssh/sshd_config", 0);
         fs_mode("hardened/etc/sudoers.d", 0);
         audit_tree("hardened", &report);
-        check_letters(&report, "P 3F 4F 5E 6E 7E 12E 16E", __LINE__);
+        check_letters(&report, "P 3F 4F 5E 6E 7E 12E 16E 25E", __LINE__);
         check_result(&report, HG_SSH_ROOT, "!/etc/ssh/sshd_config: Permission denied", __LINE__);
         CHECK_NUMBER(report.results[HG_SHADOW].errors.len, 0);
         CHECK_NUMBER(report.results[HG_SUDOERS].errors.len, 1);
@@ -1354,6 +1398,7 @@ void test_audit(void)
     test_ssh_rules();
     test_ssh_forwarding();
     test_ssh_tries();
+    test_ssh_times();
     test_sudoers_files();
     test_sudoers_size();
     test_slow_includes();

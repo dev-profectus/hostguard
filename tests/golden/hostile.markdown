@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `hostile`
 
-Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 14 with errors
+Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 15 with errors
 
 Incomplete: something could not be read, so the score is not final. Was it run as root?
 
@@ -30,6 +30,7 @@ Incomplete: something could not be read, so the score is not final. Was it run a
 | HG022 | low | error | Default umask in /etc/login.defs |
 | HG023 | high | pass | Permissions of the account files |
 | HG024 | medium | error | Answers to broadcast pings and resets in TIME-WAIT |
+| HG025 | medium | error | SSH time limits for logins and lost clients |
 
 ### HG001: TCP sockets on every interface
 
@@ -181,3 +182,14 @@ Give another UID to each account with UID 0, or remove it. Move the passwords to
 
 - Error: `/proc/sys/net/ipv4/icmp_echo_ignore_broadcasts: not a number`
 - Error: `/proc/sys/net/ipv4/tcp_rfc1337: not a number`
+
+### HG025: SSH time limits for logins and lost clients
+
+- Error: `/etc/ssh/self.conf: too many nested Include levels`
+- Error: `/etc/ssh/self.conf:1: too many included files`
+- Error: `/etc/ssh/sshd_config:2: Include of a path that is not supported`
+- Error: `/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported`
+- Error: `/etc/ssh/sshd_config:3: unbalanced quotes`
+- Error: `/etc/ssh/sshd_config:4: sshd does not accept this value`
+- Error: `/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block`
+- Error: `/etc/ssh/sshd_config:7: sshd does not accept this value`

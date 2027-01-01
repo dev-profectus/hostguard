@@ -5,7 +5,7 @@
   "root": "hostile",
   "score": 0,
   "complete": false,
-  "summary": {"pass": 2, "fail": 7, "ignored": 0, "skipped": 1, "error": 14},
+  "summary": {"pass": 2, "fail": 7, "ignored": 0, "skipped": 1, "error": 15},
   "rules": [
     {
       "id": "HG001",
@@ -371,6 +371,26 @@
         "/proc/sys/net/ipv4/tcp_rfc1337: not a number"
       ],
       "errors_total": 2
+    },
+    {
+      "id": "HG025",
+      "severity": "medium",
+      "status": "error",
+      "title": "SSH time limits for logins and lost clients",
+      "fix": "Set LoginGraceTime to 60 or less, but not to 0, that means no limit, and ClientAliveInterval to a value from 1 to 300.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/etc/ssh/self.conf: too many nested Include levels",
+        "/etc/ssh/self.conf:1: too many included files",
+        "/etc/ssh/sshd_config:2: Include of a path that is not supported",
+        "/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported",
+        "/etc/ssh/sshd_config:3: unbalanced quotes",
+        "/etc/ssh/sshd_config:4: sshd does not accept this value",
+        "/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block",
+        "/etc/ssh/sshd_config:7: sshd does not accept this value"
+      ],
+      "errors_total": 8
     }
   ]
 }

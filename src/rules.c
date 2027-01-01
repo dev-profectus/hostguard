@@ -196,6 +196,16 @@ const struct hg_rule hg_rules[HG_RULES] = {
                        "3.3.1.7",
                        "CWE-406: Insufficient Control of Network Message Volume (Network "
                        "Amplification)"},
+    [HG_SSH_TIMES] = {"HG025", HG_MEDIUM, "SSH time limits for logins and lost clients",
+                      "Set LoginGraceTime to 60 or less, but not to 0, that means no limit, and "
+                      "ClientAliveInterval to a value from 1 to 300.",
+                      "LoginGraceTime is how long a connection can wait without a login: with a "
+                      "long time, or with none, a few clients can hold all the places that sshd "
+                      "has. Without ClientAliveInterval, sshd does not notice a client that is "
+                      "gone, and its session stays open for whoever gets it.",
+                      "5.1.7, 5.1.13",
+                      "CWE-613: Insufficient Session Expiration; CWE-770: Allocation of "
+                      "Resources Without Limits or Throttling"},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

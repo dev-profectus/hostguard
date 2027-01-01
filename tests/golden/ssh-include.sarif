@@ -32,7 +32,8 @@
             {"id": "HG021", "shortDescription": {"text": "Random addresses (ASLR) and TCP SYN cookies"}, "fullDescription": {"text": "Random addresses (ASLR) and TCP SYN cookies"}, "help": {"text": "Set kernel.randomize_va_space to 2 and net.ipv4.tcp_syncookies to 1."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
             {"id": "HG022", "shortDescription": {"text": "Default umask in /etc/login.defs"}, "fullDescription": {"text": "Default umask in /etc/login.defs"}, "help": {"text": "Set UMASK to 027 or 077, with the 0. Files that already exist keep their mode."}, "defaultConfiguration": {"level": "note"}, "properties": {"tags": ["security"], "security-severity": "3.0"}},
             {"id": "HG023", "shortDescription": {"text": "Permissions of the account files"}, "fullDescription": {"text": "Permissions of the account files"}, "help": {"text": "chown root:root and chmod 0644 /etc/passwd and /etc/group, and chown root:shadow and chmod 0640 /etc/gshadow (root:root and 0600 where there is no shadow group)."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "8.0"}},
-            {"id": "HG024", "shortDescription": {"text": "Answers to broadcast pings and resets in TIME-WAIT"}, "fullDescription": {"text": "Answers to broadcast pings and resets in TIME-WAIT"}, "help": {"text": "Set net.ipv4.icmp_echo_ignore_broadcasts and net.ipv4.tcp_rfc1337 to 1."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}}
+            {"id": "HG024", "shortDescription": {"text": "Answers to broadcast pings and resets in TIME-WAIT"}, "fullDescription": {"text": "Answers to broadcast pings and resets in TIME-WAIT"}, "help": {"text": "Set net.ipv4.icmp_echo_ignore_broadcasts and net.ipv4.tcp_rfc1337 to 1."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG025", "shortDescription": {"text": "SSH time limits for logins and lost clients"}, "fullDescription": {"text": "SSH time limits for logins and lost clients"}, "help": {"text": "Set LoginGraceTime to 60 or less, but not to 0, that means no limit, and ClientAliveInterval to a value from 1 to 300."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}}
           ]
         }
       },
@@ -44,11 +45,11 @@
         }
       ],
       "properties": {
-        "score": 44,
+        "score": 36,
         "complete": true,
         "root": "ssh-include",
-        "summary": {"pass": 3, "fail": 4, "ignored": 0, "skipped": 17, "error": 0},
-        "rules": {"HG001": "skipped", "HG002": "skipped", "HG003": "skipped", "HG004": "pass", "HG005": "fail", "HG006": "fail", "HG007": "fail", "HG008": "skipped", "HG009": "skipped", "HG010": "skipped", "HG011": "skipped", "HG012": "pass", "HG013": "skipped", "HG014": "skipped", "HG015": "skipped", "HG016": "fail", "HG017": "skipped", "HG018": "skipped", "HG019": "skipped", "HG020": "skipped", "HG021": "skipped", "HG022": "skipped", "HG023": "pass", "HG024": "skipped"}
+        "summary": {"pass": 3, "fail": 5, "ignored": 0, "skipped": 17, "error": 0},
+        "rules": {"HG001": "skipped", "HG002": "skipped", "HG003": "skipped", "HG004": "pass", "HG005": "fail", "HG006": "fail", "HG007": "fail", "HG008": "skipped", "HG009": "skipped", "HG010": "skipped", "HG011": "skipped", "HG012": "pass", "HG013": "skipped", "HG014": "skipped", "HG015": "skipped", "HG016": "fail", "HG017": "skipped", "HG018": "skipped", "HG019": "skipped", "HG020": "skipped", "HG021": "skipped", "HG022": "skipped", "HG023": "pass", "HG024": "skipped", "HG025": "fail"}
       },
       "results": [
         {"ruleId": "HG005", "ruleIndex": 4, "level": "error", "message": {"text": "/etc/ssh/sshd_config.d/10-first.conf:3: PermitRootLogin yes, in Match Address 192.0.2.0/24"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/ssh/sshd_config.d/10-first.conf", "uriBaseId": "ROOT"}, "region": {"startLine": 3}}}], "partialFingerprints": {"primaryLocationLineHash": "83d06788fce1c0ca:1"}},
@@ -56,7 +57,9 @@
         {"ruleId": "HG006", "ruleIndex": 5, "level": "warning", "message": {"text": "KbdInteractiveAuthentication is not set (default: yes), and UsePAM is yes"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/ssh/sshd_config", "uriBaseId": "ROOT"}}}], "partialFingerprints": {"primaryLocationLineHash": "7e781c6896d9952a:1"}},
         {"ruleId": "HG007", "ruleIndex": 6, "level": "error", "message": {"text": "/etc/ssh/match.inc:1: PermitEmptyPasswords yes, in Match User backup"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/ssh/match.inc", "uriBaseId": "ROOT"}, "region": {"startLine": 1}}}], "partialFingerprints": {"primaryLocationLineHash": "5f52a9a2c6fd422f:1"}},
         {"ruleId": "HG007", "ruleIndex": 6, "level": "error", "message": {"text": "/etc/ssh/sshd_config:11: PermitEmptyPasswords yes"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/ssh/sshd_config", "uriBaseId": "ROOT"}, "region": {"startLine": 11}}}], "partialFingerprints": {"primaryLocationLineHash": "cee1b782e72065e4:1"}},
-        {"ruleId": "HG016", "ruleIndex": 15, "level": "warning", "message": {"text": "/etc/ssh/match.inc:2: AllowTcpForwarding yes, in Match User backup"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/ssh/match.inc", "uriBaseId": "ROOT"}, "region": {"startLine": 2}}}], "partialFingerprints": {"primaryLocationLineHash": "3b7eda3607daa720:1"}}]
+        {"ruleId": "HG016", "ruleIndex": 15, "level": "warning", "message": {"text": "/etc/ssh/match.inc:2: AllowTcpForwarding yes, in Match User backup"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/ssh/match.inc", "uriBaseId": "ROOT"}, "region": {"startLine": 2}}}], "partialFingerprints": {"primaryLocationLineHash": "3b7eda3607daa720:1"}},
+        {"ruleId": "HG025", "ruleIndex": 24, "level": "warning", "message": {"text": "ClientAliveInterval is not set (default: 0)"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/ssh/sshd_config", "uriBaseId": "ROOT"}}}], "partialFingerprints": {"primaryLocationLineHash": "e697d55ab70467cb:1"}},
+        {"ruleId": "HG025", "ruleIndex": 24, "level": "warning", "message": {"text": "LoginGraceTime is not set (default: 120)"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/ssh/sshd_config", "uriBaseId": "ROOT"}}}], "partialFingerprints": {"primaryLocationLineHash": "2375c58ca75eabd9:1"}}]
     }
   ]
 }

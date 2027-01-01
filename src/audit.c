@@ -154,7 +154,7 @@ static void audit_shadow(const struct audit *audit)
     hg_settle(result, io != HG_IO_MISSING);
 }
 
-/* --- HG004 to HG007, HG016 and HG017: files that include others --- */
+/* --- HG004 to HG007, HG016, HG017 and HG025: files that include others --- */
 
 struct config {
     const struct audit *audit;
@@ -366,11 +366,24 @@ static const struct {
     [HG_SSH_TCP] = {"AllowTcpForwarding", 1, 0},
     [HG_SSH_DISABLE] = {"DisableForwarding", 0, 0},
     [HG_SSH_MAX_TRIES] = {"MaxAuthTries", 6, 4},
+    [HG_SSH_GRACE] = {"LoginGraceTime", 120, 60},
+    [HG_SSH_ALIVE] = {"ClientAliveInterval", 0, 300},
 };
+
+/* For these two, 0 is not a short time: it turns the limit off. */
+static bool is_time(enum hg_ssh_key key)
+{
+    return key == HG_SSH_GRACE || key == HG_SSH_ALIVE;
+}
+
+static bool is_weak_value(enum hg_ssh_key key, long value)
+{
+    return value > SSH_DEFAULTS[key].limit || (value == 0 && is_time(key));
+}
 
 static void add_ssh_value(struct hg_buf *out, enum hg_ssh_key key, long value)
 {
-    if (key == HG_SSH_MAX_TRIES) {
+    if (key == HG_SSH_MAX_TRIES || is_time(key)) {
         hg_buf_uint(out, (uint64_t)value);
     } else {
         hg_buf_str(out, value != 0 ? "yes" : "no");
@@ -387,7 +400,7 @@ static void ssh_evidence(const struct hg_ssh *ssh, const char *file, enum hg_ssh
     for (size_t i = 0; i < ssh->len; i++) {
         const struct hg_ssh_setting *setting = &ssh->items[i];
 
-        if (setting->key == key && setting->value > SSH_DEFAULTS[key].limit &&
+        if (setting->key == key && is_weak_value(key, setting->value) &&
             (setting->scope == HG_SSH_MATCH || setting == rest)) {
             hg_buf_str(&text, SSH_DEFAULTS[key].name);
             hg_buf_str(&text, " ");
@@ -402,8 +415,7 @@ static void ssh_evidence(const struct hg_ssh *ssh, const char *file, enum hg_ssh
             hg_buf_free(&text);
         }
     }
-    if (rest == NULL && SSH_DEFAULTS[key].value > SSH_DEFAULTS[key].limit &&
-        ssh->errors.len == 0) {
+    if (rest == NULL && is_weak_value(key, SSH_DEFAULTS[key].value) && ssh->errors.len == 0) {
         hg_buf_str(&text, SSH_DEFAULTS[key].name);
         hg_buf_str(&text, " is not set (default: ");
         add_ssh_value(&text, key, SSH_DEFAULTS[key].value);
@@ -428,7 +440,8 @@ static bool forwarding_disabled(const struct hg_ssh *ssh)
 }
 
 static const enum hg_rule_index SSH_RULES[] = {HG_SSHD_FILE, HG_SSH_ROOT, HG_SSH_PASSWORDS,
-                                               HG_SSH_EMPTY, HG_SSH_FORWARDING};
+                                               HG_SSH_EMPTY, HG_SSH_FORWARDING,
+                                               HG_SSH_TIMES};
 
 /* All of SSH_RULES at once, as they are about the same files. */
 static void audit_ssh(const struct audit *audit)
@@ -462,6 +475,8 @@ static void audit_ssh(const struct audit *audit)
             ssh_evidence(&ssh, file, HG_SSH_TCP, "", &audit->results[HG_SSH_FORWARDING]);
         }
         ssh_evidence(&ssh, file, HG_SSH_MAX_TRIES, "", &audit->results[HG_SSH_FORWARDING]);
+        ssh_evidence(&ssh, file, HG_SSH_GRACE, "", &audit->results[HG_SSH_TIMES]);
+        ssh_evidence(&ssh, file, HG_SSH_ALIVE, "", &audit->results[HG_SSH_TIMES]);
     }
     for (size_t i = 0; i < sizeof(SSH_RULES) / sizeof(SSH_RULES[0]); i++) {
         struct hg_result *result = &audit->results[SSH_RULES[i]];
@@ -1231,6 +1246,7 @@ static void audit_rule(const struct audit *audit, enum hg_rule_index rule)
     case HG_SSH_PASSWORDS:
     case HG_SSH_EMPTY:
     case HG_SSH_FORWARDING:
+    case HG_SSH_TIMES:
     case HG_RULES:
         break;
     }

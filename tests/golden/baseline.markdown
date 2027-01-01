@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `weak`
 
-Score: 0/100 | 0 passed, 22 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
+Score: 0/100 | 0 passed, 23 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -28,6 +28,7 @@ Score: 0/100 | 0 passed, 22 failed, 0 ignored, 0 skipped, 0 with errors, 2 in th
 | HG022 | low | fail | Default umask in /etc/login.defs |
 | HG023 | high | fail | Permissions of the account files |
 | HG024 | medium | fail | Answers to broadcast pings and resets in TIME-WAIT |
+| HG025 | medium | fail | SSH time limits for logins and lost clients |
 
 ### HG001: TCP sockets on every interface
 
@@ -205,3 +206,10 @@ chown root:root and chmod 0644 /etc/passwd and /etc/group, and chown root:shadow
 - `net.ipv4.tcp_rfc1337 = 0`
 
 Set net.ipv4.icmp_echo_ignore_broadcasts and net.ipv4.tcp_rfc1337 to 1.
+
+### HG025: SSH time limits for logins and lost clients
+
+- `/etc/ssh/sshd_config:7: LoginGraceTime 120`
+- `ClientAliveInterval is not set (default: 0)`
+
+Set LoginGraceTime to 60 or less, but not to 0, that means no limit, and ClientAliveInterval to a value from 1 to 300.
