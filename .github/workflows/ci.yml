@@ -71,7 +71,7 @@ jobs:
               and .properties.score == $json.score and .properties.summary == $json.summary
               and .invocations[0].executionSuccessful == $json.complete
               and (.results | length) == ([$json.rules[].evidence_total] | add)
-              and [.results | group_by(.ruleId)[][:20][].message.text] == [$json.rules[].evidence[]]
+              and [.results[].message.text] == [$json.rules[].evidence[]]
               and all(.results[]; .locations[0].physicalLocation.artifactLocation.uri != ""))' report.sarif
           jq -r '.rules[] | "| \(.id) | \(.severity) | \(.status) | \(.title) |"' report.json > expected
           grep '^| HG' report.markdown | diff expected -

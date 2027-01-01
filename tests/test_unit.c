@@ -608,7 +608,17 @@ static void test_escaping(void)
     CHECK(strstr(text.data, "`120`") == NULL);
     hg_buf_free(&text);
     hg_report_json(&report, &text);
-    CHECK(strstr(text.data, "\"119\"\n      ],\n      \"evidence_total\": 21") != NULL);
+    CHECK(strstr(text.data, "\"120\"\n      ],\n      \"evidence_total\": 21") != NULL);
+    hg_buf_free(&text);
+    for (unsigned i = 0; i < HG_LISTED - 20; i++) {
+        struct hg_buf item = {0};
+
+        hg_buf_uint(&item, 2000 + i);
+        hg_find(&report.results[0].evidence, (struct hg_place){"/f", 0}, &item);
+    }
+    hg_settle(&report.results[0], true);
+    hg_report_json(&report, &text);
+    CHECK(strstr(text.data, "\"2978\"\n      ],\n      \"evidence_total\": 1001") != NULL);
     hg_buf_free(&text);
     hg_report_free(&report);
 }
@@ -685,7 +695,7 @@ static void test_sarif(void)
     CHECK(has(&report, "\"toolExecutionNotifications\": []"));
     CHECK(has(&report, "\"executionSuccessful\": true"));
 
-    for (unsigned i = 0; i <= HG_SARIF_SHOWN; i++) {
+    for (unsigned i = 0; i <= HG_LISTED; i++) {
         hg_find_at(&report.results[2].evidence, (struct hg_place){"/e", 1000 + i}, "f");
         hg_find_at(&report.results[3].errors, (struct hg_place){"/g", 1000 + i}, "h");
     }

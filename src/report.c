@@ -221,7 +221,7 @@ static void json_list(struct hg_buf *out, const char *name, const struct hg_find
     hg_buf_str(out, ",\n      \"");
     hg_buf_str(out, name);
     hg_buf_str(out, "\": [");
-    for (size_t i = 0; i < list->len && i < HG_SHOWN; i++) {
+    for (size_t i = 0; i < list->len && i < HG_LISTED; i++) {
         hg_buf_str(out, i == 0 ? "\n        " : ",\n        ");
         hg_json_string(out, list->items[i].text);
     }
@@ -387,14 +387,14 @@ static void sarif_rules(struct hg_buf *out)
     }
 }
 
-/* What a list has beyond HG_SARIF_SHOWN is not lost in silence. */
+/* What a list has beyond HG_LISTED is not lost in silence. */
 static void sarif_cut(struct hg_buf *out, const char *before, size_t rule, const char *what,
                       size_t len)
 {
     struct hg_buf text = {0};
 
     hg_buf_str(&text, "only the first ");
-    hg_buf_uint(&text, HG_SARIF_SHOWN);
+    hg_buf_uint(&text, HG_LISTED);
     hg_buf_str(&text, " of ");
     hg_buf_uint(&text, len);
     hg_buf_str(&text, what);
@@ -415,7 +415,7 @@ static void sarif_notifications(struct hg_buf *out, const struct hg_report *repo
     for (size_t i = 0; i < HG_RULES; i++) {
         const struct hg_findings *errors = &report->results[i].errors;
 
-        for (size_t j = 0; j < errors->len && j < HG_SARIF_SHOWN; j++) {
+        for (size_t j = 0; j < errors->len && j < HG_LISTED; j++) {
             json_field(out, before, "error");
             json_field(out, ", \"associatedRule\": {\"id\": ", hg_rules[i].id);
             hg_buf_str(out, "}, ");
@@ -424,10 +424,10 @@ static void sarif_notifications(struct hg_buf *out, const struct hg_report *repo
             hg_buf_str(out, "}");
             before = NEXT;
         }
-        if (errors->len > HG_SARIF_SHOWN) {
+        if (errors->len > HG_LISTED) {
             sarif_cut(out, before, i, " errors are in this report", errors->len);
         }
-        if (report->results[i].evidence.len > HG_SARIF_SHOWN) {
+        if (report->results[i].evidence.len > HG_LISTED) {
             sarif_cut(out, before, i, " findings are in this report",
                       report->results[i].evidence.len);
             before = NEXT;
@@ -447,9 +447,9 @@ static void sarif_results(struct hg_buf *out, const struct hg_report *report)
 
     for (size_t i = 0; i < HG_RULES; i++) {
         const struct hg_findings *evidence = &report->results[i].evidence;
-        uint64_t hashes[HG_SARIF_SHOWN];
+        uint64_t hashes[HG_LISTED];
 
-        for (size_t j = 0; j < evidence->len && j < HG_SARIF_SHOWN; j++) {
+        for (size_t j = 0; j < evidence->len && j < HG_LISTED; j++) {
             const struct hg_finding *finding = &evidence->items[j];
             size_t equal = 1; /* the same problem may be in many lines */
 

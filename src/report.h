@@ -7,8 +7,8 @@
 #define HG_VERSION "0.2.0"
 /* Items shown of each list; the reports also say how many there are. */
 #define HG_SHOWN 20U
-/* In SARIF, that is for programs. GitHub takes 25000 in total. */
-#define HG_SARIF_SHOWN 1000U
+/* In JSON and SARIF, that are for programs. GitHub takes 25000 in total. */
+#define HG_LISTED 1000U
 
 /*
  * They have no dates or host names: the same system gives the same bytes. What comes from the
