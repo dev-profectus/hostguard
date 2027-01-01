@@ -84,17 +84,6 @@ static bool parse_port(const char *text, struct hg_port *port)
     return number > 0;
 }
 
-static bool parse_rule(const char *text, size_t *index)
-{
-    for (size_t i = 0; i < HG_RULES; i++) {
-        if (strcmp(text, hg_rules[i].id) == 0) {
-            *index = i;
-            return true;
-        }
-    }
-    return false;
-}
-
 /* Returns 0 or an exit code. */
 static int set_option(struct arguments *arguments, const char *name, const char *value)
 {
@@ -131,7 +120,7 @@ static int set_option(struct arguments *arguments, const char *name, const char 
     if (strcmp(name, "--ignore") == 0) {
         size_t index = 0;
 
-        if (!parse_rule(value, &index)) {
+        if (!hg_rule_find(value, &index)) {
             return usage_error("unknown rule", value);
         }
         arguments->options.ignored[index] = true;

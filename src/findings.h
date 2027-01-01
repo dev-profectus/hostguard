@@ -39,6 +39,8 @@ void hg_find_at(struct hg_findings *list, struct hg_place at, const char *proble
 void hg_config_error(struct hg_findings *errors, struct hg_place at, const char *problem);
 /* Byte order of the texts, without repeated ones. */
 void hg_findings_sort(struct hg_findings *list);
+/* Moves the items whose flag is true to the end of `to`. The order stays. */
+void hg_findings_move(struct hg_findings *from, const bool *flags, struct hg_findings *to);
 void hg_findings_free(struct hg_findings *list);
 
 /* Adds "path" or "path:line" to `out`. */

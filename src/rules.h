@@ -43,25 +43,30 @@ extern const struct hg_rule hg_rules[HG_RULES];
 enum hg_status {
     HG_PASS,
     HG_FAIL,
-    HG_IGNORED, /* accepted by the user */
-    HG_SKIPPED, /* does not apply: what it audits is not on this system */
-    HG_ERROR,   /* it applies, but something could not be read */
+    HG_IGNORED,  /* accepted by the user */
+    HG_SKIPPED,  /* does not apply: what it audits is not on this system */
+    HG_ERROR,    /* it applies, but something could not be read */
+    HG_BASELINE, /* everything that it found is in the baseline */
     HG_STATUSES
 };
 
 struct hg_result {
     enum hg_status status;
     struct hg_findings evidence;
+    struct hg_findings known;  /* what is in the baseline, and not in `evidence` */
     struct hg_findings errors; /* a rule that failed can also have them */
 };
 
 struct hg_report {
     const char *root;
+    bool has_baseline;
     struct hg_result results[HG_RULES];
 };
 
 const char *hg_severity_name(enum hg_severity severity);
 bool hg_severity_parse(const char *name, enum hg_severity *severity);
+/* The position of the rule `id` in hg_rules[]. */
+bool hg_rule_find(const char *id, size_t *index);
 const char *hg_status_name(enum hg_status status);
 
 /* Sets the status from the evidence and the errors. `applies` is false if there was nothing. */

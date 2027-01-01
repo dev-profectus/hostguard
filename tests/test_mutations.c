@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "baseline.h"
 #include "netlisten.h"
 #include "passwd.h"
 #include "perms.h"
@@ -148,6 +149,11 @@ void test_mutations(void)
         "%a, #1 b, !10.0.0.0/8 = (c : d) CWD=/e NOEXEC: \\\n NOPASSWD: sha224:61 A, ALL\n"
         "@include \"/f g\"\n#includedir h\\ i\n";
     static const char PASSWD[] = "root:x:0:0:root:/root:/bin/sh\n# a\n a::0:0\n+b::::::\nc:*:1:1\n";
+    static const char REPORT[] =
+        "{\"schema_version\": 1, \"tool\": \"hostguard\", \"score\": -1.5e3, \"rules\": [\n"
+        "{\"id\": \"HG001\", \"evidence\": [\"a\\u00e9\\ud83d\\udd12\", \"\xC3\xA9\"], "
+        "\"x\": null},\n"
+        "{\"id\": \"HG002\", \"evidence\": [], \"baseline\": [\"b\\n\"]}]}\n";
     static const char GROUP[] = "root:x:0:\nadm:x:4:a,b\nshadow:x:42:\n";
     size_t bad = 0;
 
@@ -161,6 +167,8 @@ void test_mutations(void)
         struct hg_findings evidence = {0};
         struct hg_sudo sudo = {.errors = &errors, .include = include_no_sudoers, .ctx = &calls};
         struct hg_buf json = {0};
+        struct hg_baseline baseline = {0};
+        size_t line;
         uint32_t gid = 0;
         char *name;
 
@@ -196,6 +204,15 @@ void test_mutations(void)
         bad += misplaced(&errors, "passwd") + misplaced(&evidence, "passwd");
         hg_findings_free(&errors);
         hg_findings_free(&evidence);
+        free(text);
+
+        text = mutate(REPORT, &len);
+        if (hg_baseline_parse(&baseline, text, len, &line) == NULL) {
+            bad += baseline.known[0].len + baseline.known[1].len > len / 2 ? 1U : 0U;
+        } else {
+            bad += line == 0 || line > len + 1 ? 1U : 0U;
+        }
+        hg_baseline_free(&baseline);
         free(text);
 
         text = mutate(GROUP, &len);

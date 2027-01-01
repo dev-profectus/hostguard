@@ -84,6 +84,21 @@ void hg_findings_sort(struct hg_findings *list)
     list->len = kept + 1;
 }
 
+void hg_findings_move(struct hg_findings *from, const bool *flags, struct hg_findings *to)
+{
+    size_t kept = 0;
+
+    for (size_t i = 0; i < from->len; i++) {
+        if (flags[i]) {
+            to->items = hg_grow(to->items, to->len, &to->cap, sizeof(*to->items));
+            to->items[to->len++] = from->items[i];
+        } else {
+            from->items[kept++] = from->items[i];
+        }
+    }
+    from->len = kept;
+}
+
 void hg_findings_free(struct hg_findings *list)
 {
     for (size_t i = 0; i < list->len; i++) {

@@ -44,6 +44,12 @@ static void text_list(struct hg_buf *out, const char *mark, const struct hg_find
     }
 }
 
+/* With no baseline, the reports say nothing about it. */
+static size_t statuses(const struct hg_report *report)
+{
+    return report->has_baseline ? HG_STATUSES : HG_BASELINE;
+}
+
 static void padded(struct hg_buf *out, const char *text, size_t width)
 {
     hg_buf_str(out, text);
@@ -55,12 +61,12 @@ static void padded(struct hg_buf *out, const char *text, size_t width)
 static void text_score(struct hg_buf *out, const struct hg_report *report)
 {
     static const char *const COUNTED[HG_STATUSES] = {" passed", " failed", " ignored", " skipped",
-                                                     " with errors"};
+                                                     " with errors", " in the baseline"};
 
     hg_buf_str(out, "Score: ");
     hg_buf_uint(out, hg_score(report));
     hg_buf_str(out, "/100");
-    for (size_t i = 0; i < HG_STATUSES; i++) {
+    for (size_t i = 0; i < statuses(report); i++) {
         hg_buf_str(out, i == 0 ? " | " : ", ");
         hg_buf_uint(out, hg_count(report, (enum hg_status)i));
         hg_buf_str(out, COUNTED[i]);
@@ -71,7 +77,7 @@ static void text_score(struct hg_buf *out, const struct hg_report *report)
 /* Why the audit is not complete. */
 static const char *text_incomplete(const struct hg_report *report)
 {
-    return hg_count(report, HG_PASS) + hg_count(report, HG_FAIL) + hg_count(report, HG_ERROR) > 0
+    return hg_count(report, HG_IGNORED) + hg_count(report, HG_SKIPPED) < HG_RULES
                ? "Incomplete: something could not be read, so the score is not final. Was it run "
                  "as root?\n"
                : "Incomplete: no rule applied. Is this the root of a system?\n";
@@ -79,7 +85,8 @@ static const char *text_incomplete(const struct hg_report *report)
 
 void hg_report_text(const struct hg_report *report, struct hg_buf *out)
 {
-    static const char *const LABELS[HG_STATUSES] = {"PASS", "FAIL", "IGNORED", "SKIPPED", "ERROR"};
+    static const char *const LABELS[HG_STATUSES] = {"PASS", "FAIL", "IGNORED", "SKIPPED", "ERROR",
+                                              "BASELINE"};
 
     hg_buf_str(out, "hostguard " HG_VERSION " - ");
     text_escaped(out, report->root, "");
@@ -93,6 +100,7 @@ void hg_report_text(const struct hg_report *report, struct hg_buf *out)
         hg_buf_str(out, hg_rules[i].title);
         hg_buf_str(out, "\n");
         text_list(out, "           - ", &result->evidence);
+        text_list(out, "           = ", &result->known);
         text_list(out, "           ! ", &result->errors);
         if (result->status == HG_FAIL) {
             hg_buf_str(out, "           > ");
@@ -156,7 +164,7 @@ void hg_report_markdown(const struct hg_report *report, struct hg_buf *out)
     for (size_t i = 0; i < HG_RULES; i++) {
         const struct hg_result *result = &report->results[i];
 
-        if (result->evidence.len + result->errors.len == 0) {
+        if (result->evidence.len + result->known.len + result->errors.len == 0) {
             continue;
         }
         hg_buf_str(out, "\n### ");
@@ -165,6 +173,7 @@ void hg_report_markdown(const struct hg_report *report, struct hg_buf *out)
         hg_buf_str(out, hg_rules[i].title);
         hg_buf_str(out, "\n\n");
         markdown_list(out, "- ", &result->evidence);
+        markdown_list(out, "- In the baseline: ", &result->known);
         markdown_list(out, "- Error: ", &result->errors);
         if (result->status == HG_FAIL) {
             hg_buf_str(out, "\n");
@@ -240,7 +249,7 @@ static void json_field(struct hg_buf *out, const char *before, const char *value
 static void json_summary(struct hg_buf *out, const struct hg_report *report)
 {
     hg_buf_str(out, "\"summary\": {");
-    for (size_t i = 0; i < HG_STATUSES; i++) {
+    for (size_t i = 0; i < statuses(report); i++) {
         json_field(out, i == 0 ? "" : ", ", hg_status_name((enum hg_status)i));
         hg_buf_str(out, ": ");
         hg_buf_uint(out, hg_count(report, (enum hg_status)i));
@@ -269,6 +278,9 @@ void hg_report_json(const struct hg_report *report, struct hg_buf *out)
         json_field(out, ",\n      \"title\": ", hg_rules[i].title);
         json_field(out, ",\n      \"fix\": ", hg_rules[i].fix);
         json_list(out, "evidence", &result->evidence);
+        if (report->has_baseline) {
+            json_list(out, "baseline", &result->known);
+        }
         json_list(out, "errors", &result->errors);
         hg_buf_str(out, "\n    }");
     }
@@ -370,6 +382,13 @@ static uint64_t sarif_hash(const char *rule, const struct hg_finding *finding)
     return hash;
 }
 
+/* The new findings first, so that the ones in the baseline never leave them out of the report. */
+static const struct hg_finding *sarif_finding(const struct hg_result *result, size_t i)
+{
+    return i < result->evidence.len ? &result->evidence.items[i]
+                                    : &result->known.items[i - result->evidence.len];
+}
+
 static void sarif_rules(struct hg_buf *out)
 {
     for (size_t i = 0; i < HG_RULES; i++) {
@@ -414,6 +433,7 @@ static void sarif_notifications(struct hg_buf *out, const struct hg_report *repo
 
     for (size_t i = 0; i < HG_RULES; i++) {
         const struct hg_findings *errors = &report->results[i].errors;
+        size_t found = report->results[i].evidence.len + report->results[i].known.len;
 
         for (size_t j = 0; j < errors->len && j < HG_LISTED; j++) {
             json_field(out, before, "error");
@@ -427,9 +447,8 @@ static void sarif_notifications(struct hg_buf *out, const struct hg_report *repo
         if (errors->len > HG_LISTED) {
             sarif_cut(out, before, i, " errors are in this report", errors->len);
         }
-        if (report->results[i].evidence.len > HG_LISTED) {
-            sarif_cut(out, before, i, " findings are in this report",
-                      report->results[i].evidence.len);
+        if (found > HG_LISTED) {
+            sarif_cut(out, before, i, " findings are in this report", found);
             before = NEXT;
         }
     }
@@ -446,11 +465,11 @@ static void sarif_results(struct hg_buf *out, const struct hg_report *report)
     const char *before = "\n        {\"ruleId\": ";
 
     for (size_t i = 0; i < HG_RULES; i++) {
-        const struct hg_findings *evidence = &report->results[i].evidence;
+        const struct hg_result *result = &report->results[i];
         uint64_t hashes[HG_LISTED];
 
-        for (size_t j = 0; j < evidence->len && j < HG_LISTED; j++) {
-            const struct hg_finding *finding = &evidence->items[j];
+        for (size_t j = 0; j < result->evidence.len + result->known.len && j < HG_LISTED; j++) {
+            const struct hg_finding *finding = sarif_finding(result, j);
             size_t equal = 1; /* the same problem may be in many lines */
 
             json_field(out, before, hg_rules[i].id);
@@ -470,7 +489,14 @@ static void sarif_results(struct hg_buf *out, const struct hg_report *report)
             }
             hg_buf_str(out, ":");
             hg_buf_uint(out, equal);
-            hg_buf_str(out, "\"}}");
+            hg_buf_str(out, "\"}");
+            if (report->has_baseline) { /* if one result has the list, all of them have it */
+                hg_buf_str(out, j < result->evidence.len
+                                    ? ", \"suppressions\": []"
+                                    : ", \"suppressions\": [{\"kind\": \"external\", "
+                                      "\"justification\": \"In the baseline\"}]");
+            }
+            hg_buf_str(out, "}");
             before = ",\n        {\"ruleId\": ";
         }
     }

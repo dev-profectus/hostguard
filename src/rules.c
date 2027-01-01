@@ -56,7 +56,8 @@ const struct hg_rule hg_rules[HG_RULES] = {
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};
 static const unsigned WEIGHTS[] = {3, 8, 15, 25};
-static const char *const STATUSES[HG_STATUSES] = {"pass", "fail", "ignored", "skipped", "error"};
+static const char *const STATUSES[HG_STATUSES] = {"pass", "fail", "ignored", "skipped", "error",
+                                                 "baseline"};
 
 const char *hg_severity_name(enum hg_severity severity)
 {
@@ -68,6 +69,17 @@ bool hg_severity_parse(const char *name, enum hg_severity *severity)
     for (size_t i = 0; i < sizeof(SEVERITIES) / sizeof(SEVERITIES[0]); i++) {
         if (strcmp(name, SEVERITIES[i]) == 0) {
             *severity = (enum hg_severity)i;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool hg_rule_find(const char *id, size_t *index)
+{
+    for (size_t i = 0; i < HG_RULES; i++) {
+        if (strcmp(id, hg_rules[i].id) == 0) {
+            *index = i;
             return true;
         }
     }
@@ -101,6 +113,7 @@ void hg_settle(struct hg_result *result, bool applies)
 void hg_ignore(struct hg_result *result)
 {
     hg_findings_free(&result->evidence);
+    hg_findings_free(&result->known);
     hg_findings_free(&result->errors);
     result->status = HG_IGNORED;
 }
@@ -134,7 +147,8 @@ bool hg_complete(const struct hg_report *report)
             return false;
         }
     }
-    return hg_count(report, HG_PASS) + hg_count(report, HG_FAIL) > 0;
+    return hg_count(report, HG_PASS) + hg_count(report, HG_FAIL) +
+               hg_count(report, HG_BASELINE) > 0;
 }
 
 bool hg_failed_at(const struct hg_report *report, enum hg_severity threshold)
@@ -151,6 +165,7 @@ void hg_report_free(struct hg_report *report)
 {
     for (size_t i = 0; i < HG_RULES; i++) {
         hg_findings_free(&report->results[i].evidence);
+        hg_findings_free(&report->results[i].known);
         hg_findings_free(&report->results[i].errors);
     }
 }
