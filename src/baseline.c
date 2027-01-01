@@ -452,6 +452,17 @@ static bool *new_flags(size_t len)
     return flags;
 }
 
+/* Of the number of a line: more digits than SIZE_MAX has would only take time. */
+static size_t line_digits(const char *text)
+{
+    size_t len = 0;
+
+    while (len < 20 && text[len] >= '0' && text[len] <= '9') {
+        len++;
+    }
+    return len;
+}
+
 /* Looks for "path:line: problem" with any other line. */
 static void find_moved(const struct hg_list *known, const struct hg_finding *finding, bool *used,
                        bool *accepted)
@@ -465,10 +476,13 @@ static void find_moved(const struct hg_list *known, const struct hg_finding *fin
         problem += place.len;
         for (size_t i = 0; i < known->len && !*accepted; i++) {
             const char *text = known->items[i];
+            size_t len;
 
-            if (!used[i] && strncmp(text, finding->path, path) == 0 && text[path] == ':' &&
-                digits(text + path + 1) > 0 &&
-                strcmp(text + path + 1 + digits(text + path + 1), problem) == 0) {
+            if (used[i] || strncmp(text, finding->path, path) != 0 || text[path] != ':') {
+                continue;
+            }
+            len = line_digits(text + path + 1);
+            if (len > 0 && strcmp(text + path + 1 + len, problem) == 0) {
                 used[i] = true;
                 *accepted = true;
             }

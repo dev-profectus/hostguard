@@ -271,6 +271,37 @@ static void test_apply(void)
     hg_report_free(&report);
 }
 
+/* A line with 60,000 digits is none: to compare many of them with each finding took minutes. */
+static void test_long_lines(void)
+{
+    struct hg_report report = {.root = "/"};
+    struct hg_baseline baseline = {0};
+    struct hg_result *result = &report.results[HG_SUDOERS];
+    struct hg_buf text = {0};
+
+    hg_buf_str(&text, "/s:");
+    for (size_t i = 0; i < 6000; i++) {
+        hg_buf_str(&text, "1234567890");
+    }
+    hg_buf_str(&text, ": p");
+    for (size_t i = 0; i < 250; i++) {
+        text.data[3 + i] = '9';
+        hg_list_add(&baseline.known[HG_SUDOERS], text.data, text.len);
+    }
+    hg_list_add(&baseline.known[HG_SUDOERS], "/s:18446744073709551615: p", 26);
+    hg_list_sort(&baseline.known[HG_SUDOERS]);
+    for (size_t i = 1; i <= 4000; i++) {
+        hg_find_at(&result->evidence, (struct hg_place){"/s", i}, "p");
+    }
+    hg_settle(result, true);
+    hg_baseline_apply(&baseline, &report);
+    CHECK_NUMBER(result->known.len, 1);
+    CHECK_NUMBER(result->evidence.len, 3999);
+    hg_buf_free(&text);
+    hg_baseline_free(&baseline);
+    hg_report_free(&report);
+}
+
 /* What the JSON report writes is what the parser reads, whatever bytes the names have. */
 static void test_round_trip(void)
 {
@@ -306,5 +337,6 @@ void test_baseline(void)
     test_json();
     test_limits();
     test_apply();
+    test_long_lines();
     test_round_trip();
 }
