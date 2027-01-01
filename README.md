@@ -1,6 +1,6 @@
 # hostguard
 
-> Read-only hardening audit for Linux hosts, written in C11 with no dependencies: 22 rules (`HG001–HG022`) on listening sockets, accounts, sudo, cron, the SSH server, kernel settings, mount options and world-writable paths, with a 0–100 score, a baseline for what is already known, and text, JSON, SARIF or Markdown output.
+> Read-only hardening audit for Linux hosts, written in C11 with no dependencies: 26 rules (`HG001–HG026`) on listening sockets, accounts, sudo, cron, systemd services, the SSH server, kernel settings, mount options and world-writable paths, with a 0–100 score, a baseline for what is already known, and text, JSON, SARIF or Markdown output.
 
 [![CI & Security](https://github.com/dev-profectus/hostguard/actions/workflows/ci.yml/badge.svg)](https://github.com/dev-profectus/hostguard/actions/workflows/ci.yml)
 [![C11](https://img.shields.io/badge/C11-POSIX%20%2F%20Linux-A8B9CC?style=flat-square&logo=c&logoColor=white)](Makefile)
@@ -27,7 +27,7 @@ FAIL     HG001  medium    TCP sockets on every interface
 PASS     HG002  low       UDP sockets on every interface
 PASS     HG003  critical  Permissions of /etc/shadow
 ...
-Score: 92/100 | 21 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 92/100 | 25 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors
 ```
 
 Run it as root. Without root some files cannot be read; the rules that need them end in `ERROR`, never in `PASS`.
@@ -44,6 +44,10 @@ sudo ./build/hostguard --root /mnt/disk
 
 # Fail only on what is not in an earlier report
 sudo ./build/hostguard --baseline report.json
+
+# Only some rules, and what one of them is about
+sudo ./build/hostguard --only HG005,HG025
+./build/hostguard --explain HG025
 ```
 
 In a workflow, see [GitHub Action](#github-action).
@@ -56,13 +60,15 @@ In a workflow, see [GitHub Action](#github-action).
 | `--allow-listen <port>` | | Port that may listen on every interface (`tcp/22`, `udp/53`); can be repeated |
 | `--ignore <rule>` | | Accept the risk of a rule; can be repeated, and the report shows it as `IGNORED` |
 | `--baseline <file>` | | Accept the findings of an earlier report in JSON. See [Baseline](#baseline) |
+| `--only <rules>` | | Run only these rules (`HG005` or `HG005,HG025`); can be repeated. See [Some rules only](#some-rules-only) |
+| `--explain <rule>` | | Show why a rule matters, its severity, its CIS and CWE references and how to fix it, and exit. It reads nothing from the system |
 | `--list-rules`, `--version`, `--help` | | Show it and exit |
 
 | Exit code | Meaning |
 | :--- | :--- |
 | `0` | Nothing at the `--fail-on` severity or above |
 | `1` | Something at that severity or above. It wins over `3` |
-| `2` | Wrong usage, a `--root` that cannot be opened, or a `--baseline` that cannot be read or is not a report |
+| `2` | Wrong usage, an unknown rule, a `--root` that cannot be opened, or a `--baseline` that cannot be read or is not a report |
 | `3` | The audit is incomplete: something could not be read or understood, or no rule applied |
 
 ---
@@ -93,6 +99,10 @@ In a workflow, see [GitHub Action](#github-action).
 | **`HG020`** | `MEDIUM` | `/tmp` or `/dev/shm` is a mount point without `noexec`, `nosuid` or `nodev` |
 | **`HG021`** | `MEDIUM` | `randomize_va_space` is below `2`, or `tcp_syncookies` is `0` |
 | **`HG022`** | `LOW` | A `UMASK` in `/etc/login.defs` lets through something that `027` takes away, as `022` does, or is not set |
+| **`HG023`** | `HIGH` | `/etc/passwd` or `/etc/group` is not owned by root, or is writable by its group or by every user; the same for `/etc/gshadow`, that also fails if it is open to every user or readable by a group other than `root` or `shadow`. So does a directory on the way to one of them |
+| **`HG024`** | `MEDIUM` | `icmp_echo_ignore_broadcasts` or `tcp_rfc1337` is `0` |
+| **`HG025`** | `MEDIUM` | `LoginGraceTime` is above 60 seconds or `0`, that is no limit, or `ClientAliveInterval` is above 300 seconds, `0` or not set |
+| **`HG026`** | `HIGH` | The program of an `ExecStart` in `/etc/systemd/system/*.service` is in `/tmp` or `/dev/shm`, or one of those files, or a directory on the way to it, is not owned by root or is writable by its group or by every user |
 
 **Score:** 100 minus 25, 15, 8 or 3 for each rule that fails (critical, high, medium, low), and never below 0. A rule counts once, however many findings it has.
 
@@ -113,6 +123,20 @@ In a workflow, see [GitHub Action](#github-action).
 - **HG019 looks at every name** in those directories, also at the ones that cron leaves out, as `.placeholder`. A job that is a link is judged by its target.
 - **HG020 is skipped when neither is a mount point.** As a directory of another file system, `/tmp` cannot have options of its own, and this rule does not ask for a mount. It fails on most hosts with systemd, that mounts `/dev/shm` without `noexec`.
 - **HG022 fails on most hosts that nobody has hardened**, as the default of Debian and Ubuntu is `022`. `27`, without the `0`, also fails: PAM reads it as octal, and useradd as decimal. Every `UMASK` of the file counts, as PAM uses the first one and useradd the last.
+- **HG024 fails on almost every host**, as the default of the kernel for `tcp_rfc1337` is `0`. Its documentation describes the setting the other way around: in the code, `1` is the value that protects connections in TIME-WAIT from a reset.
+- **HG025 also fails when nothing is set**, as HG006 does: OpenSSH waits 120 seconds for a login and never looks for lost clients. `LoginGraceTime 0` is the mitigation of CVE-2024-6387 for an sshd that cannot be updated: there, use `--ignore HG025`.
+- **HG026 looks at the program, not at its arguments.** `/bin/sh -c /tmp/job` passes. A path is judged as it is written, after `.`, `..` and `%T`, without following its links. The report has the path and never the arguments, that can have a password.
+
+---
+
+## Some rules only
+
+`--only` runs the rules that it names and no other: nothing else is read from the system, and nothing else counts for the exit code or the score. `--only HG005,HG025` is the same as `--only HG005 --only HG025`, and an unknown rule ends with code `2`.
+
+- **With `--ignore`**, a rule in both is `IGNORED`. If nothing else is left, no rule applied and the code is `3`. To ignore a rule that `--only` leaves out changes nothing.
+- **With `--baseline`**, only the findings of those rules are compared. The baseline can come from a full report. One made with `--only` accepts nothing of the other rules, so do not use it for a full audit.
+- **In the report**, text and Markdown leave out the other rules and the score line says how many were not run. JSON and SARIF keep them, with the status `not_run`.
+- **A SARIF report made with `--only` closes the alerts of the other rules** in GitHub code scanning, unless it has a `category` of its own.
 
 ---
 
@@ -133,7 +157,7 @@ FAIL     HG015  high      Protected links and SUID core dumps
            = fs.protected_hardlinks = 0
            > Set fs.protected_hardlinks and fs.protected_symlinks to 1, and fs.suid_dumpable to 0. systemd-coredump sets the last one to 2.
 ...
-Score: 85/100 | 20 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors, 1 in the baseline
+Score: 85/100 | 24 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors, 1 in the baseline
 ```
 
 - **Nothing is hidden.** Every format still shows what is in the baseline, marked as such. It only stops counting for `--fail-on` and for the score.
@@ -171,6 +195,9 @@ Score: 85/100 | 20 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors, 1 in t
 - HG019 does not look at the jobs of each user in `/var/spool/cron`, nor at the programs that a job runs.
 - HG020 reads how the file systems are mounted now, not `/etc/fstab`.
 - HG022 reads `/etc/login.defs`, or `/usr/etc/login.defs` without it, but not `/etc/login.defs.d`. A shell, PAM or a service can set another umask.
+- HG024 reads IPv4 settings. Linux has no such setting for IPv6.
+- HG025 does not look at `ClientAliveCountMax`: with `0` there, OpenSSH 8.2 and later never close a lost connection.
+- HG026 reads `ExecStart` in the `.service` files of `/etc/systemd/system`. It does not read the drop-ins (`*.service.d`), the units of packages in `/usr/lib/systemd`, the ones in `/run` or of each user, nor `ExecStartPre` and the like. `/var/tmp` does not count. An escape (`\x2f`) in the path of a program, a specifier together with `..` and a link to a unit that does not exist are reported as errors. Units masked with a link to `/dev/null` are left out.
 - HG018 cannot see an empty password inside `/etc/shadow`, that is never opened, nor the accounts that are not in `/etc/passwd`.
 - `Include` with a wildcard in a directory (`/etc/*/x.conf`) and the options in the command line of `sshd` are not followed. The first is reported as an error; the second is not.
 
@@ -186,7 +213,7 @@ Score: 85/100 | 20 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors, 1 in t
   "root": "/",
   "score": 92,
   "complete": true,
-  "summary": {"pass": 21, "fail": 1, "ignored": 0, "skipped": 0, "error": 0},
+  "summary": {"pass": 25, "fail": 1, "ignored": 0, "skipped": 0, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -207,7 +234,7 @@ Score: 85/100 | 20 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors, 1 in t
 ```
 
 - `rules` always has every rule, in order. New versions can add rules without a new `schema_version`.
-- `status` is `pass`, `fail`, `ignored`, `skipped` (it does not apply, as with no SSH server) or `error` (it applies, but something could not be read).
+- `status` is `pass`, `fail`, `ignored`, `skipped` (it does not apply, as with no SSH server) or `error` (it applies, but something could not be read). With `--baseline` it can also be `baseline`, and with `--only`, `not_run`.
 - `complete` is `false` when any rule has errors, also one that failed. Check it before you trust the score.
 - `evidence` and `errors` hold 1000 items at most; the `_total` fields count all of them.
 - With `--baseline`, each rule also has `baseline` and `baseline_total`, with what was accepted, and `evidence` only has what is new. A rule where nothing is new has the status `baseline`, that `summary` counts.
@@ -260,7 +287,7 @@ To accept what an image has today, run the action once with `format: json`, `fai
 The output `exit-code` has the exit code of hostguard. It needs Linux, `make` and a C compiler, as the Ubuntu runners of GitHub have.
 
 - **The runner of GitHub fails** with the default inputs: its user has `NOPASSWD: ALL` (HG017).
-- **Unpack the image as root**, as in `sudo tar -x --numeric-owner`. Without the real owners, HG003, HG004, HG017 and HG019 fail.
+- **Unpack the image as root**, as in `sudo tar -x --numeric-owner`. Without the real owners, HG003, HG004, HG017, HG019, HG023 and HG026 fail.
 - **An input is never part of a script.** Each one goes to hostguard as a value, and a wrong one ends with code `2`.
 - **The report cannot send commands to the runner.** The name of a file could be one, such as `##[add-mask]a`: the action turns them off while it shows the report. If you run the binary yourself over files that you do not trust, write the report to a file instead of the log.
 

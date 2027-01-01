@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+A host that passed with `0.3.0` can now fail with the same options: `HG023` and `HG026` are high, and `HG024` and `HG025` count with `--fail-on medium` or `low`. `HG024` fails with the default of the kernel, and `HG025` with the ones of OpenSSH. Use `--baseline` or `--ignore` for what you accept.
+
+### Added
+- `--only`: run only some rules. Text and Markdown leave out the others, and JSON and SARIF keep them with the status `not_run`.
+- `--explain`: why a rule matters, its severity, its CIS and CWE references and how to fix it.
+- `/etc/passwd`, `/etc/group` and `/etc/gshadow` that someone other than root can change, and `/etc/gshadow` that others can read (`HG023`).
+- Answers to broadcast pings, and resets that end connections in TIME-WAIT (`HG024`).
+- SSH logins with more than 60 seconds or no limit, and lost clients that sshd does not look for within 300 seconds (`HG025`).
+- systemd services that run a program from `/tmp` or `/dev/shm`, or that someone other than root can change (`HG026`).
+
 ## [0.3.0] - 2027-01-01
 A host that passed with `0.2.0` can now fail with the same options: `HG019` is high, and `HG020` to `HG022` count with `--fail-on medium` or `low`. `HG020` fails where systemd mounts `/dev/shm`, as it does not use `noexec`, and `HG022` with the default umask of most distributions. Use `--baseline` or `--ignore` for what you accept.
 
