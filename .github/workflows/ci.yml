@@ -59,6 +59,15 @@ jobs:
           jq -e --argjson rules "$rules" '.complete and (.rules | length) == $rules' report.json
           sudo ./build/hostguard --fail-on none
 
+      - name: Its own report is a baseline with nothing new
+        run: |
+          options=(--ignore HG001 --ignore HG002) # the sockets can change between the two
+          sudo ./build/hostguard "${options[@]}" --format json --fail-on none > baseline.json
+          sudo ./build/hostguard "${options[@]}" --baseline baseline.json --fail-on low
+          if sudo ./build/hostguard "${options[@]}" --fail-on low > /dev/null; then
+            exit 1
+          fi
+
       # Without the sockets, that can change from one run to the next.
       - name: The other formats say the same as the JSON
         run: |
@@ -116,6 +125,47 @@ jobs:
           report-file: weak.md
           sarif-file: weak.sarif
 
+      - name: The same tree, to accept what it has
+        uses: ./
+        with:
+          root: ${{ runner.temp }}/weak
+          format: json
+          fail-on: none
+          report-file: baseline.json
+
+      - name: With nothing new
+        id: known
+        uses: ./
+        with:
+          root: ${{ runner.temp }}/weak
+          fail-on: low
+          format: json
+          baseline: baseline.json
+          report-file: known.json
+          sarif-file: known.sarif
+
+      - name: Something that the baseline does not have
+        run: sudo install -m 666 /dev/null "$RUNNER_TEMP/weak/etc/new"
+
+      - name: With one new finding
+        id: new
+        continue-on-error: true
+        uses: ./
+        with:
+          root: ${{ runner.temp }}/weak
+          format: json
+          baseline: baseline.json
+          report-file: new.json
+
+      - name: A baseline that is not one
+        id: broken
+        continue-on-error: true
+        uses: ./
+        with:
+          baseline: action.yml
+          fail-on: none
+          report-file: broken.txt
+
       - name: This runner, with lists
         id: runner
         uses: ./
@@ -148,20 +198,29 @@ jobs:
           RESULTS: >-
             ${{ steps.clean.outcome }} ${{ steps.clean.outputs.exit-code }}
             ${{ steps.weak.outcome }} ${{ steps.weak.outputs.exit-code }}
+            ${{ steps.known.outcome }} ${{ steps.known.outputs.exit-code }}
+            ${{ steps.new.outcome }} ${{ steps.new.outputs.exit-code }}
+            ${{ steps.broken.outcome }} ${{ steps.broken.outputs.exit-code }}
             ${{ steps.runner.outcome }} ${{ steps.runner.outputs.exit-code }}
             ${{ steps.hostile.outcome }} ${{ steps.hostile.outputs.exit-code }}
             ${{ steps.option.outcome }} ${{ steps.option.outputs.exit-code }}
         run: |
-          test "$RESULTS" = "success 0 failure 1 success 0 failure 2 failure 2"
+          test "$RESULTS" = "success 0 failure 1 success 0 failure 1 failure 2 success 0 failure 2 failure 2"
           test ! -e pwned
           test ! -e hostile.txt
+          test ! -e broken.txt
           jq -e '.complete and .score == 100' clean.json
           jq -e '.runs[0].properties.score == 100 and .runs[0].results == []' clean.sarif
           jq -e '[.rules[] | select(.status == "ignored").id] == ["HG001", "HG002", "HG017"]' runner.json
-          jq -e '[.runs[0].results[].ruleId] | unique | length == 18' weak.sarif
+          jq -e '.runs[0] | ([.results[].ruleId] | unique) == [.tool.driver.rules[].id]' weak.sarif
+          jq -e '.complete and .score == 100 and ([.rules[].status] | unique) == ["baseline"]
+            and ([.rules[].evidence_total] | add) == 0' known.json
+          jq -e --slurpfile old baseline.json '[.rules[].baseline] == [$old[0].rules[].evidence]' known.json
+          jq -e '.runs[0].results | length > 0 and all(.[]; .suppressions | length == 1)' known.sarif
+          jq -e '[.rules[] | select(.status == "fail") | .id, .evidence] == ["HG012", ["/etc/new (mode 0666)"]]' new.json
           grep -F '##[set-output name=code]0' weak.md
           test "$(git status --porcelain --untracked-files=all | sort | tr -d '\n')" = \
-            '?? clean.json?? clean.sarif?? runner.json?? weak.md?? weak.sarif'
+            '?? baseline.json?? clean.json?? clean.sarif?? known.json?? known.sarif?? new.json?? runner.json?? weak.md?? weak.sarif'
 
       - name: No command of a report reaches the runner
         env:
@@ -169,7 +228,7 @@ jobs:
           HG_FAIL_ON: none
           HG_FORMAT: text
         run: |
-          export HG_IGNORE= HG_ALLOW_LISTEN= HG_REPORT_FILE= HG_SARIF_FILE= HG_SUDO=true
+          export HG_IGNORE= HG_ALLOW_LISTEN= HG_BASELINE= HG_REPORT_FILE= HG_SARIF_FILE= HG_SUDO=true
           GITHUB_ACTION_PATH=$PWD bash action.sh > log
           token=$(sed -n '1s/^::stop-commands::\([0-9a-f]\{32\}\)$/\1/p' log)
           test -n "$token"

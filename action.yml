@@ -21,6 +21,9 @@ inputs:
   allow-listen:
     description: Ports that may listen on every interface, as tcp/22, separated by spaces, commas or new lines
     default: ""
+  baseline:
+    description: Earlier report in JSON. Its findings stay in the report, but only new ones fail the step
+    default: ""
   report-file:
     description: File for a copy of the report
     default: ""
@@ -49,6 +52,7 @@ runs:
         HG_FORMAT: ${{ inputs.format }}
         HG_IGNORE: ${{ inputs.ignore }}
         HG_ALLOW_LISTEN: ${{ inputs.allow-listen }}
+        HG_BASELINE: ${{ inputs.baseline }}
         HG_REPORT_FILE: ${{ inputs.report-file }}
         HG_SARIF_FILE: ${{ inputs.sarif-file }}
         HG_SUDO: ${{ inputs.sudo }}

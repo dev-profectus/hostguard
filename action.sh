@@ -16,6 +16,9 @@ arguments=("--format=$HG_FORMAT" "--fail-on=$HG_FAIL_ON")
 if [[ -n $HG_ROOT ]]; then
   arguments+=("--root=$HG_ROOT")
 fi
+if [[ -n $HG_BASELINE ]]; then
+  arguments+=("--baseline=$HG_BASELINE")
+fi
 add_each() {
   local words word
   read -r -d '' -a words <<< "${2//,/ }" || true # it ends at the end of the text, not at a NUL
