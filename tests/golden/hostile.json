@@ -5,7 +5,7 @@
   "root": "hostile",
   "score": 0,
   "complete": false,
-  "summary": {"pass": 1, "fail": 7, "ignored": 0, "skipped": 1, "error": 11},
+  "summary": {"pass": 1, "fail": 7, "ignored": 0, "skipped": 1, "error": 12},
   "rules": [
     {
       "id": "HG001",
@@ -319,6 +319,20 @@
         "/proc/mounts:2: not in the format of the kernel"
       ],
       "errors_total": 1
+    },
+    {
+      "id": "HG021",
+      "severity": "medium",
+      "status": "error",
+      "title": "Random addresses (ASLR) and TCP SYN cookies",
+      "fix": "Set kernel.randomize_va_space to 2 and net.ipv4.tcp_syncookies to 1.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/proc/sys/kernel/randomize_va_space: not a number",
+        "/proc/sys/net/ipv4/tcp_syncookies: not a number"
+      ],
+      "errors_total": 2
     }
   ]
 }

@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `hardened`
 
-Score: 100/100 | 20 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 100/100 | 21 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -24,3 +24,4 @@ Score: 100/100 | 20 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
 | HG018 | critical | pass | Other accounts with UID 0 and passwords in /etc/passwd |
 | HG019 | high | pass | Permissions of the cron jobs |
 | HG020 | medium | pass | Mount options of /tmp and /dev/shm |
+| HG021 | medium | pass | Random addresses (ASLR) and TCP SYN cookies |

@@ -20,5 +20,6 @@ PASS     HG017  critical  Sudo without a password and sudoers permissions
 PASS     HG018  critical  Other accounts with UID 0 and passwords in /etc/passwd
 PASS     HG019  high      Permissions of the cron jobs
 PASS     HG020  medium    Mount options of /tmp and /dev/shm
+PASS     HG021  medium    Random addresses (ASLR) and TCP SYN cookies
 
-Score: 100/100 | 20 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 100/100 | 21 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors

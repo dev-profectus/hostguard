@@ -236,6 +236,20 @@ static void test_kernel_rules(void)
     CHANGE("proc/sys/fs/suid_dumpable", "-\n", "P 15E", HG_FILE_LINKS,
            "!/proc/sys/fs/suid_dumpable: not a number");
 
+    CHANGE("proc/sys/kernel/randomize_va_space", "1\n", "P 21F", HG_ASLR_COOKIES,
+           "kernel.randomize_va_space = 1");
+    CHANGE("proc/sys/kernel/randomize_va_space", "0\n", "P 21F", HG_ASLR_COOKIES,
+           "kernel.randomize_va_space = 0");
+    CHANGE("proc/sys/kernel/randomize_va_space", "-2\n", "P 21F", HG_ASLR_COOKIES,
+           "kernel.randomize_va_space = -2");
+    CHANGE("proc/sys/kernel/randomize_va_space", "3\n", "P", HG_ASLR_COOKIES, "");
+    CHANGE("proc/sys/kernel/randomize_va_space", "two\n", "P 21E", HG_ASLR_COOKIES,
+           "!/proc/sys/kernel/randomize_va_space: not a number");
+    CHANGE("proc/sys/net/ipv4/tcp_syncookies", "0\n", "P 21F", HG_ASLR_COOKIES,
+           "net.ipv4.tcp_syncookies = 0");
+    CHANGE("proc/sys/net/ipv4/tcp_syncookies", "2\n", "P", HG_ASLR_COOKIES, "");
+    CHANGE("proc/sys/net/ipv4/tcp_syncookies", NULL, "P", HG_ASLR_COOKIES, "");
+
     CHANGE("proc/sys/kernel/yama/ptrace_scope", "0\n", "P 11F", HG_PTRACE,
            "kernel.yama.ptrace_scope = 0");
     CHANGE("proc/sys/kernel/yama/ptrace_scope", "3\n", "P", HG_PTRACE, "");
@@ -1026,7 +1040,7 @@ static void test_whole_trees(void)
     fs_dir("void");
     TREE("void", "S", HG_RULES, "");
     options.live = true;
-    TREE("void", "S 1E 2E 8E 9E 10E 11E 13E 14E 15E 20E", HG_TCP_LISTEN,
+    TREE("void", "S 1E 2E 8E 9E 10E 11E 13E 14E 15E 20E 21E", HG_TCP_LISTEN,
          "!/proc/net/tcp: not found; is /proc mounted?");
     options.live = false;
 

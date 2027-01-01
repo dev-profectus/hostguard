@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `weak`
 
-Score: 0/100 | 0 passed, 18 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
+Score: 0/100 | 0 passed, 19 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -24,6 +24,7 @@ Score: 0/100 | 0 passed, 18 failed, 0 ignored, 0 skipped, 0 with errors, 2 in th
 | HG018 | critical | baseline | Other accounts with UID 0 and passwords in /etc/passwd |
 | HG019 | high | fail | Permissions of the cron jobs |
 | HG020 | medium | fail | Mount options of /tmp and /dev/shm |
+| HG021 | medium | fail | Random addresses (ASLR) and TCP SYN cookies |
 
 ### HG001: TCP sockets on every interface
 
@@ -174,3 +175,10 @@ chown root:root and chmod go-w each path listed: cron runs them as root.
 - `/tmp: mounted without noexec, nosuid, nodev`
 
 Add noexec, nosuid and nodev to the options of each one, in /etc/fstab or in tmp.mount of systemd. Some installers run programs from /tmp, and need another TMPDIR.
+
+### HG021: Random addresses (ASLR) and TCP SYN cookies
+
+- `kernel.randomize_va_space = 1`
+- `net.ipv4.tcp_syncookies = 0`
+
+Set kernel.randomize_va_space to 2 and net.ipv4.tcp_syncookies to 1.

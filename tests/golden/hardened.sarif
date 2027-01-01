@@ -28,7 +28,8 @@
             {"id": "HG017", "shortDescription": {"text": "Sudo without a password and sudoers permissions"}, "fullDescription": {"text": "Sudo without a password and sudoers permissions"}, "help": {"text": "Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the commands that need it. chown root:root and chmod go-w each path listed."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "9.5"}},
             {"id": "HG018", "shortDescription": {"text": "Other accounts with UID 0 and passwords in /etc/passwd"}, "fullDescription": {"text": "Other accounts with UID 0 and passwords in /etc/passwd"}, "help": {"text": "Give another UID to each account with UID 0, or remove it. Move the passwords to /etc/shadow with pwconv, and lock the accounts without one."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "9.5"}},
             {"id": "HG019", "shortDescription": {"text": "Permissions of the cron jobs"}, "fullDescription": {"text": "Permissions of the cron jobs"}, "help": {"text": "chown root:root and chmod go-w each path listed: cron runs them as root."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "8.0"}},
-            {"id": "HG020", "shortDescription": {"text": "Mount options of /tmp and /dev/shm"}, "fullDescription": {"text": "Mount options of /tmp and /dev/shm"}, "help": {"text": "Add noexec, nosuid and nodev to the options of each one, in /etc/fstab or in tmp.mount of systemd. Some installers run programs from /tmp, and need another TMPDIR."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}}
+            {"id": "HG020", "shortDescription": {"text": "Mount options of /tmp and /dev/shm"}, "fullDescription": {"text": "Mount options of /tmp and /dev/shm"}, "help": {"text": "Add noexec, nosuid and nodev to the options of each one, in /etc/fstab or in tmp.mount of systemd. Some installers run programs from /tmp, and need another TMPDIR."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG021", "shortDescription": {"text": "Random addresses (ASLR) and TCP SYN cookies"}, "fullDescription": {"text": "Random addresses (ASLR) and TCP SYN cookies"}, "help": {"text": "Set kernel.randomize_va_space to 2 and net.ipv4.tcp_syncookies to 1."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}}
           ]
         }
       },
@@ -43,8 +44,8 @@
         "score": 100,
         "complete": true,
         "root": "hardened",
-        "summary": {"pass": 20, "fail": 0, "ignored": 0, "skipped": 0, "error": 0},
-        "rules": {"HG001": "pass", "HG002": "pass", "HG003": "pass", "HG004": "pass", "HG005": "pass", "HG006": "pass", "HG007": "pass", "HG008": "pass", "HG009": "pass", "HG010": "pass", "HG011": "pass", "HG012": "pass", "HG013": "pass", "HG014": "pass", "HG015": "pass", "HG016": "pass", "HG017": "pass", "HG018": "pass", "HG019": "pass", "HG020": "pass"}
+        "summary": {"pass": 21, "fail": 0, "ignored": 0, "skipped": 0, "error": 0},
+        "rules": {"HG001": "pass", "HG002": "pass", "HG003": "pass", "HG004": "pass", "HG005": "pass", "HG006": "pass", "HG007": "pass", "HG008": "pass", "HG009": "pass", "HG010": "pass", "HG011": "pass", "HG012": "pass", "HG013": "pass", "HG014": "pass", "HG015": "pass", "HG016": "pass", "HG017": "pass", "HG018": "pass", "HG019": "pass", "HG020": "pass", "HG021": "pass"}
       },
       "results": []
     }

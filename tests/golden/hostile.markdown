@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `hostile`
 
-Score: 0/100 | 1 passed, 7 failed, 0 ignored, 1 skipped, 11 with errors
+Score: 0/100 | 1 passed, 7 failed, 0 ignored, 1 skipped, 12 with errors
 
 Incomplete: something could not be read, so the score is not final. Was it run as root?
 
@@ -26,6 +26,7 @@ Incomplete: something could not be read, so the score is not final. Was it run a
 | HG018 | critical | fail | Other accounts with UID 0 and passwords in /etc/passwd |
 | HG019 | high | skipped | Permissions of the cron jobs |
 | HG020 | medium | error | Mount options of /tmp and /dev/shm |
+| HG021 | medium | error | Random addresses (ASLR) and TCP SYN cookies |
 
 ### HG001: TCP sockets on every interface
 
@@ -163,3 +164,8 @@ Give another UID to each account with UID 0, or remove it. Move the passwords to
 ### HG020: Mount options of /tmp and /dev/shm
 
 - Error: `/proc/mounts:2: not in the format of the kernel`
+
+### HG021: Random addresses (ASLR) and TCP SYN cookies
+
+- Error: `/proc/sys/kernel/randomize_va_space: not a number`
+- Error: `/proc/sys/net/ipv4/tcp_syncookies: not a number`

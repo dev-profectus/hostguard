@@ -5,7 +5,7 @@
   "root": "ssh-include",
   "score": 44,
   "complete": true,
-  "summary": {"pass": 2, "fail": 4, "ignored": 0, "skipped": 14, "error": 0},
+  "summary": {"pass": 2, "fail": 4, "ignored": 0, "skipped": 15, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -232,6 +232,17 @@
       "status": "skipped",
       "title": "Mount options of /tmp and /dev/shm",
       "fix": "Add noexec, nosuid and nodev to the options of each one, in /etc/fstab or in tmp.mount of systemd. Some installers run programs from /tmp, and need another TMPDIR.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG021",
+      "severity": "medium",
+      "status": "skipped",
+      "title": "Random addresses (ASLR) and TCP SYN cookies",
+      "fix": "Set kernel.randomize_va_space to 2 and net.ipv4.tcp_syncookies to 1.",
       "evidence": [],
       "evidence_total": 0,
       "errors": [],

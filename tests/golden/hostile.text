@@ -96,6 +96,9 @@ FAIL     HG018  critical  Other accounts with UID 0 and passwords in /etc/passwd
 SKIPPED  HG019  high      Permissions of the cron jobs
 ERROR    HG020  medium    Mount options of /tmp and /dev/shm
            ! /proc/mounts:2: not in the format of the kernel
+ERROR    HG021  medium    Random addresses (ASLR) and TCP SYN cookies
+           ! /proc/sys/kernel/randomize_va_space: not a number
+           ! /proc/sys/net/ipv4/tcp_syncookies: not a number
 
-Score: 0/100 | 1 passed, 7 failed, 0 ignored, 1 skipped, 11 with errors
+Score: 0/100 | 1 passed, 7 failed, 0 ignored, 1 skipped, 12 with errors
 Incomplete: something could not be read, so the score is not final. Was it run as root?

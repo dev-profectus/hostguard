@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `ssh-include`
 
-Score: 44/100 | 2 passed, 4 failed, 0 ignored, 14 skipped, 0 with errors
+Score: 44/100 | 2 passed, 4 failed, 0 ignored, 15 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -24,6 +24,7 @@ Score: 44/100 | 2 passed, 4 failed, 0 ignored, 14 skipped, 0 with errors
 | HG018 | critical | skipped | Other accounts with UID 0 and passwords in /etc/passwd |
 | HG019 | high | skipped | Permissions of the cron jobs |
 | HG020 | medium | skipped | Mount options of /tmp and /dev/shm |
+| HG021 | medium | skipped | Random addresses (ASLR) and TCP SYN cookies |
 
 ### HG005: SSH root login
 

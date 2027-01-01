@@ -58,6 +58,8 @@ const struct hg_rule hg_rules[HG_RULES] = {
                    "Add noexec, nosuid and nodev to the options of each one, in /etc/fstab or in "
                    "tmp.mount of systemd. Some installers run programs from /tmp, and need "
                    "another TMPDIR."},
+    [HG_ASLR_COOKIES] = {"HG021", HG_MEDIUM, "Random addresses (ASLR) and TCP SYN cookies",
+                         "Set kernel.randomize_va_space to 2 and net.ipv4.tcp_syncookies to 1."},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

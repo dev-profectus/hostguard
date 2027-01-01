@@ -670,7 +670,7 @@ static void audit_accounts(const struct audit *audit)
     hg_settle(result, io != HG_IO_MISSING);
 }
 
-/* --- HG008 to HG011, HG013 to HG015 --- */
+/* --- HG008 to HG011, HG013 to HG015 and HG021 --- */
 
 static bool parse_number(const char *text, size_t len, long *value)
 {
@@ -726,19 +726,33 @@ static void add_value(struct hg_result *result, const char *path, long value)
 
 static const struct {
     enum hg_rule_index rule;
-    bool zero_is_bad; /* or else, any other value is */
+    enum { ZERO, NOT_ZERO, UNDER_2 } bad;
     const char *path;
 } SYSCTLS[] = {
-    {HG_FORWARDING, false, "/proc/sys/net/ipv4/ip_forward"},
-    {HG_FORWARDING, false, "/proc/sys/net/ipv6/conf/all/forwarding"},
-    {HG_KERNEL_LEAKS, true, "/proc/sys/kernel/kptr_restrict"},
-    {HG_KERNEL_LEAKS, true, "/proc/sys/kernel/dmesg_restrict"},
-    {HG_BPF_KEXEC, true, "/proc/sys/kernel/unprivileged_bpf_disabled"},
-    {HG_BPF_KEXEC, true, "/proc/sys/kernel/kexec_load_disabled"},
-    {HG_FILE_LINKS, true, "/proc/sys/fs/protected_hardlinks"},
-    {HG_FILE_LINKS, true, "/proc/sys/fs/protected_symlinks"},
-    {HG_FILE_LINKS, false, "/proc/sys/fs/suid_dumpable"},
+    {HG_FORWARDING, NOT_ZERO, "/proc/sys/net/ipv4/ip_forward"},
+    {HG_FORWARDING, NOT_ZERO, "/proc/sys/net/ipv6/conf/all/forwarding"},
+    {HG_KERNEL_LEAKS, ZERO, "/proc/sys/kernel/kptr_restrict"},
+    {HG_KERNEL_LEAKS, ZERO, "/proc/sys/kernel/dmesg_restrict"},
+    {HG_BPF_KEXEC, ZERO, "/proc/sys/kernel/unprivileged_bpf_disabled"},
+    {HG_BPF_KEXEC, ZERO, "/proc/sys/kernel/kexec_load_disabled"},
+    {HG_FILE_LINKS, ZERO, "/proc/sys/fs/protected_hardlinks"},
+    {HG_FILE_LINKS, ZERO, "/proc/sys/fs/protected_symlinks"},
+    {HG_FILE_LINKS, NOT_ZERO, "/proc/sys/fs/suid_dumpable"},
+    {HG_ASLR_COOKIES, UNDER_2, "/proc/sys/kernel/randomize_va_space"},
+    {HG_ASLR_COOKIES, ZERO, "/proc/sys/net/ipv4/tcp_syncookies"},
 };
+
+static bool is_bad_value(size_t i, long value)
+{
+    switch (SYSCTLS[i].bad) {
+    case ZERO:
+        return value == 0;
+    case NOT_ZERO:
+        return value != 0;
+    default:
+        return value < 2;
+    }
+}
 
 /* For the rules that judge each value on its own. */
 static void audit_sysctls(const struct audit *audit, enum hg_rule_index rule)
@@ -757,7 +771,7 @@ static void audit_sysctls(const struct audit *audit, enum hg_rule_index rule)
         first = first == NULL ? SYSCTLS[i].path : first;
         io = read_sysctl(audit, result, SYSCTLS[i].path, &value);
         applies = applies || io != HG_IO_MISSING;
-        if (io == HG_IO_OK && (value == 0) == SYSCTLS[i].zero_is_bad) {
+        if (io == HG_IO_OK && is_bad_value(i, value)) {
             add_value(result, SYSCTLS[i].path, value);
         }
     }
@@ -1069,6 +1083,7 @@ void hg_audit(struct hg_root *root, const struct hg_options *options, struct hg_
     audit_accounts(&audit);
     audit_cron(&audit);
     audit_mounts(&audit);
+    audit_sysctls(&audit, HG_ASLR_COOKIES);
     for (size_t i = 0; i < HG_RULES; i++) {
         if (options->ignored[i]) {
             hg_ignore(&report->results[i]);
