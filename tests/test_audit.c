@@ -507,6 +507,64 @@ static void test_sudoers_files(void)
     fs_remove("hardened/usr/etc");
 }
 
+/* `count` times `piece` between the other two, in `path` of "hardened". */
+static void check_long(const char *path, const char *before, const char *piece, size_t count,
+                       const char *after, const char *letters, size_t rule, const char *detail,
+                       int line)
+{
+    struct hg_buf text = {0};
+
+    hg_buf_str(&text, before);
+    for (size_t i = 0; i < count; i++) {
+        hg_buf_str(&text, piece);
+    }
+    hg_buf_str(&text, after);
+    check_change(path, text.data, letters, rule, detail, line);
+    hg_buf_free(&text);
+}
+
+#define LONG(path, before, piece, count, after, letters, rule, detail)                            \
+    check_long(path, before, piece, count, after, letters, rule, detail, __LINE__)
+#define SSH_ERRORS "P 4E 5E 6E 7E 16E"
+
+/* Each of these took minutes or gigabytes. */
+static void test_slow_includes(void)
+{
+    fs_file("hardened/etc/ssh/safe.conf",
+            "PasswordAuthentication no\nAllowTcpForwarding no\nMaxAuthTries 4\n");
+    LONG(SUDOERS, "@include /", "./", 2047, "x\n", "P 17E", SUDO_RULE,
+         "!/etc/sudoers:1: an include with a path that is too long");
+    LONG(SUDOERS, "@include /", "./", 2046, "ab\n", "P", SUDO_RULE, ""); /* 4095 bytes */
+    LONG(SSHD, "Include /", "./", 2048, "x\n", SSH_ERRORS, HG_SSH_ROOT,
+         "!/etc/ssh/sshd_config:1: Include of a path that is not supported");
+    LONG(SSHD, SAFE "Include /etc/", "?", 255, "\n", "P", HG_SSH_ROOT, "");
+    LONG(SSHD, SAFE "Include /etc/", "?", 256, "\n", SSH_ERRORS, HG_SSH_ROOT,
+         "!/etc/ssh/sshd_config:2: Include with a wildcard in a name that is too long");
+
+    /* The names of a directory count again each time that it is included. */
+    fs_dir("hardened/many");
+    for (int i = 0; i < 101; i++) {
+        char name[32];
+
+        snprintf(name, sizeof(name), "hardened/many/%d", i);
+        fs_dir(name);
+    }
+    LONG(SUDOERS, "", "@includedir /many\n", 99, "", "P", SUDO_RULE, "");
+    LONG(SUDOERS, "", "@includedir /many\n", 100, "", "P 17E", SUDO_RULE,
+         "!/many/: too many included files");
+    LONG(SSHD, SAFE, "Include /many/x*\n", 99, "", "P", HG_SSH_ROOT, "");
+    LONG(SSHD, SAFE, "Include /many/x*\n", 100, "", SSH_ERRORS, HG_SSH_ROOT,
+         "!/many/: too many included files");
+    for (int i = 0; i < 101; i++) {
+        char name[32];
+
+        snprintf(name, sizeof(name), "hardened/many/%d", i);
+        fs_remove(name);
+    }
+    fs_remove("hardened/many");
+    fs_remove("hardened/etc/ssh/safe.conf");
+}
+
 #define PASSWD "etc/passwd"
 #define ROOT_LINE "root:x:0:0:root:/root:/bin/bash\n"
 
@@ -751,6 +809,7 @@ void test_audit(void)
     test_ssh_tries();
     test_sudoers_files();
     test_sudoers_size();
+    test_slow_includes();
     test_accounts();
     test_permission_rules();
     test_critical_paths();

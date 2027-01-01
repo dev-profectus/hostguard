@@ -8,6 +8,8 @@
 #include "buf.h"
 #include "perms.h"
 
+#define HG_MAX_PATH 4096U /* with the NUL at the end, as PATH_MAX of the kernel */
+
 /*
  * The only module that touches the file system, and it only reads.
  *

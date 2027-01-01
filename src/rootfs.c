@@ -10,7 +10,6 @@
 
 #define MAX_DEPTH 64
 #define MAX_LINKS 40U /* as the kernel */
-#define MAX_TARGET 4096U
 #define MAX_PENDING 65536U
 #define MAX_TREE_DEPTH 32U
 
@@ -85,10 +84,10 @@ static enum hg_io follow(struct hg_root *root, struct place *at, const char *nam
                          const char *rest, char **pending)
 {
     struct hg_buf next = {0};
-    char *target = hg_resize(NULL, MAX_TARGET, 1);
-    ssize_t len = readlinkat(current(at), name, target, MAX_TARGET);
+    char *target = hg_resize(NULL, HG_MAX_PATH, 1);
+    ssize_t len = readlinkat(current(at), name, target, HG_MAX_PATH);
 
-    if (len <= 0 || (size_t)len >= MAX_TARGET || (size_t)len + strlen(rest) >= MAX_PENDING) {
+    if (len <= 0 || (size_t)len >= HG_MAX_PATH || (size_t)len + strlen(rest) >= MAX_PENDING) {
         free(target);
         return fail(root, "unreadable symbolic link");
     }
@@ -109,14 +108,19 @@ static enum hg_io follow(struct hg_root *root, struct place *at, const char *nam
 /* On HG_IO_OK the caller has to leave() the place. */
 static enum hg_io resolve(struct hg_root *root, const char *path, struct place *at)
 {
-    char *pending = hg_copy(path, strlen(path));
-    char *cursor = pending;
+    char *pending;
+    char *cursor;
     size_t original = SIZE_MAX; /* length of what is left of `path` itself, after a link */
     unsigned links = 0;
     enum hg_io result = HG_IO_OK;
 
     *at = (struct place){0};
+    if (strlen(path) >= HG_MAX_PATH) {
+        return fail(root, "path too long");
+    }
     at->fds[0] = root->fd;
+    pending = hg_copy(path, strlen(path));
+    cursor = pending;
     while (at->name == NULL && result == HG_IO_OK) {
         size_t left;
         size_t len;

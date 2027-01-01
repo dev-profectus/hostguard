@@ -33,6 +33,7 @@ static void check_read(struct hg_root *root, const char *path, size_t max, const
 static void test_links(void)
 {
     struct hg_root root;
+    struct hg_buf deep = {0};
     char name[32];
     char target[32];
 
@@ -53,6 +54,18 @@ static void test_links(void)
     READ("/etc", "error: not a regular file");
     READ("/", "error: not a regular file");
     READ("", "error: not a regular file");
+    for (size_t i = 0; i < 2043; i++) {
+        hg_buf_str(&deep, "/.");
+    }
+    hg_buf_str(&deep, "/etc/real");
+    READ(deep.data, "inside"); /* 4095 bytes */
+    hg_buf_free(&deep);
+    for (size_t i = 0; i < 2043; i++) {
+        hg_buf_str(&deep, "/.");
+    }
+    hg_buf_str(&deep, "//etc/real");
+    READ(deep.data, "error: path too long");
+    hg_buf_free(&deep);
 
     /* `..` stops at the root, as in a chroot. */
     READ("/../secret", "missing");

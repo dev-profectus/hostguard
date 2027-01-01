@@ -14,6 +14,7 @@
 #define MAX_TABLE ((size_t)16 * 1024 * 1024)
 #define MAX_SYSCTL ((size_t)4096)
 #define MAX_NAMES ((size_t)10000)
+#define MAX_PATTERN ((size_t)255) /* as a file name: fnmatch() can be slow with a long one */
 #define MAX_WALK ((size_t)200000)
 
 #define SSH_DIR "/etc/ssh/"
@@ -149,6 +150,7 @@ struct config {
     struct hg_findings *errors;
     size_t files;
     size_t includes;
+    size_t names; /* in the directories included */
     size_t bytes;
     bool stopped;
 };
@@ -157,11 +159,23 @@ static bool config_limit(struct config *config, struct hg_place at)
 {
     if (!config->stopped &&
         (config->files > MAX_CONFIG_FILES || config->includes > MAX_CONFIG_FILES ||
-         config->bytes > MAX_CONFIG_TOTAL)) {
+         config->names > MAX_NAMES || config->bytes > MAX_CONFIG_TOTAL)) {
         config->stopped = true;
         hg_config_error(config->errors, at, "too many included files");
     }
     return config->stopped;
+}
+
+/* The names of all the directories count together: one can be included many times. */
+static enum hg_io read_config_names(struct config *config, const char *dir, struct hg_list *names)
+{
+    enum hg_io io = hg_root_names(config->audit->root, dir, MAX_NAMES, names);
+
+    if (io == HG_IO_ERROR) {
+        hg_config_error(config->errors, (struct hg_place){dir, 0}, config->audit->root->why);
+    }
+    config->names += names->len;
+    return config_limit(config, (struct hg_place){dir, 0}) ? HG_IO_ERROR : io;
 }
 
 /* Whoever can change the directory can replace what is inside. */
@@ -217,7 +231,6 @@ static void include_ssh_files(void *ctx, struct hg_ssh *ssh, const char *pattern
                               struct hg_place at, unsigned depth, enum hg_ssh_scope scope)
 {
     struct config *config = ctx;
-    struct hg_root *root = config->audit->root;
     struct hg_buf path = {0};
     struct hg_list names = {0};
     const char *base;
@@ -227,7 +240,7 @@ static void include_ssh_files(void *ctx, struct hg_ssh *ssh, const char *pattern
     if (config_limit(config, at)) {
         return;
     }
-    if (pattern[0] == '\0' || pattern[0] == '~') {
+    if (pattern[0] == '\0' || pattern[0] == '~' || strlen(pattern) >= HG_MAX_PATH) {
         hg_config_error(&ssh->errors, at, "Include of a path that is not supported");
         return;
     }
@@ -245,9 +258,9 @@ static void include_ssh_files(void *ctx, struct hg_ssh *ssh, const char *pattern
     check_config_dir(config, dir);
     if (strpbrk(base, "*?[\\") == NULL) {
         read_ssh_file(config, ssh, path.data, depth, scope);
-    } else if (hg_root_names(root, dir, MAX_NAMES, &names) == HG_IO_ERROR) {
-        hg_config_error(&ssh->errors, (struct hg_place){dir, 0}, root->why);
-    } else {
+    } else if (strlen(base) > MAX_PATTERN) {
+        hg_config_error(&ssh->errors, at, "Include with a wildcard in a name that is too long");
+    } else if (read_config_names(config, dir, &names) == HG_IO_OK) {
         for (size_t i = 0; i < names.len; i++) {
             if (fnmatch(base, names.items[i], FNM_PERIOD) == 0) {
                 struct hg_buf file = {0};
@@ -422,9 +435,7 @@ static void read_sudoers_dir(struct config *config, struct hg_sudo *sudo, const 
     struct hg_list names = {0};
 
     check_config_dir(config, dir);
-    if (hg_root_names(root, dir, MAX_NAMES, &names) == HG_IO_ERROR) {
-        hg_config_error(config->errors, (struct hg_place){dir, 0}, root->why);
-    }
+    read_config_names(config, dir, &names);
     for (size_t i = 0; i < names.len; i++) {
         const char *name = names.items[i];
         struct hg_buf path = {0};
@@ -451,6 +462,10 @@ static void include_sudoers(void *ctx, struct hg_sudo *sudo, const char *name, b
 
     config->includes++;
     if (config_limit(config, at)) {
+        return;
+    }
+    if (strlen(name) >= HG_MAX_PATH) {
+        hg_config_error(config->errors, at, "an include with a path that is too long");
         return;
     }
     if (strstr(name, "%h") != NULL) {
