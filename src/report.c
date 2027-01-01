@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "utf8.h"
+
 static const char HEX[] = "0123456789abcdef";
 
 /* --- Text --- */
@@ -174,51 +176,6 @@ void hg_report_markdown(const struct hg_report *report, struct hg_buf *out)
 
 /* --- JSON --- */
 
-/* Length of the UTF-8 sequence at `text`, or 0 if it is not valid (RFC 3629, table 3-7). */
-static size_t utf8_length(const unsigned char *text)
-{
-    unsigned char low = 0x80;
-    unsigned char high = 0xBF;
-    size_t len;
-
-    if (text[0] < 0x80) {
-        return 1;
-    }
-    if (text[0] >= 0xC2 && text[0] <= 0xDF) {
-        len = 2;
-    } else if (text[0] >= 0xE0 && text[0] <= 0xEF) {
-        len = 3;
-        low = text[0] == 0xE0 ? 0xA0 : low;   /* overlong */
-        high = text[0] == 0xED ? 0x9F : high; /* surrogates */
-    } else if (text[0] >= 0xF0 && text[0] <= 0xF4) {
-        len = 4;
-        low = text[0] == 0xF0 ? 0x90 : low;   /* overlong */
-        high = text[0] == 0xF4 ? 0x8F : high; /* above U+10FFFF */
-    } else {
-        return 0;
-    }
-    /* The NUL at the end is never a continuation byte, so this stops there. */
-    for (size_t i = 1; i < len; i++) {
-        if (text[i] < low || text[i] > high) {
-            return 0;
-        }
-        low = 0x80;
-        high = 0xBF;
-    }
-    return len;
-}
-
-/* The number of the character in `len` bytes that utf8_length() accepted. */
-static uint32_t code_point(const unsigned char *text, size_t len)
-{
-    uint32_t code = len == 1 ? text[0] : text[0] & (0x7FU >> len);
-
-    for (size_t i = 1; i < len; i++) {
-        code = (code << 6) | (text[i] & 0x3FU);
-    }
-    return code;
-}
-
 /*
  * Controls, and what cannot be seen but changes the rest of the line: no width, another direction
  * or a line break that is not `\n`. On a terminal, a name with them could look like another one.
@@ -236,7 +193,7 @@ void hg_json_string(struct hg_buf *out, const char *text)
 
     hg_buf_str(out, "\"");
     while (*cursor != '\0') {
-        size_t len = utf8_length(cursor);
+        size_t len = hg_utf8_length(cursor, 4); /* the NUL ends any of them */
 
         if (len == 0) {
             hg_buf_str(out, "\\ufffd");
@@ -244,8 +201,8 @@ void hg_json_string(struct hg_buf *out, const char *text)
         } else if (*cursor == '"' || *cursor == '\\') {
             hg_buf_str(out, "\\");
             hg_buf_add(out, (const char *)cursor, 1);
-        } else if (is_hidden(code_point(cursor, len))) {
-            uint32_t code = code_point(cursor, len);
+        } else if (is_hidden(hg_utf8_code(cursor, len))) {
+            uint32_t code = hg_utf8_code(cursor, len);
 
             hg_buf_str(out, "\\u");
             for (unsigned shift = 16; shift > 0; shift -= 4) {
