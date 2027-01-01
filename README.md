@@ -92,7 +92,7 @@ In a workflow, see [GitHub Action](#github-action).
 | **`HG019`** | `HIGH` | `/etc/crontab`, `/etc/cron.{d,hourly,daily,weekly,monthly}`, a file in them, or a directory on the way to one of them is not owned by root, or is writable by its group or by every user |
 | **`HG020`** | `MEDIUM` | `/tmp` or `/dev/shm` is a mount point without `noexec`, `nosuid` or `nodev` |
 | **`HG021`** | `MEDIUM` | `randomize_va_space` is below `2`, or `tcp_syncookies` is `0` |
-| **`HG022`** | `LOW` | `UMASK` in `/etc/login.defs` lets through something that `027` takes away, as `022` does, or is not set |
+| **`HG022`** | `LOW` | A `UMASK` in `/etc/login.defs` lets through something that `027` takes away, as `022` does, or is not set |
 
 **Score:** 100 minus 25, 15, 8 or 3 for each rule that fails (critical, high, medium, low), and never below 0. A rule counts once, however many findings it has.
 
@@ -112,7 +112,7 @@ In a workflow, see [GitHub Action](#github-action).
 - **HG018 also reports `*` and `!`**, that only lock the account, as the CIS benchmarks do. The report has the name and the line, never the field.
 - **HG019 looks at every name** in those directories, also at the ones that cron leaves out, as `.placeholder`. A job that is a link is judged by its target.
 - **HG020 is skipped when neither is a mount point.** As a directory of another file system, `/tmp` cannot have options of its own, and this rule does not ask for a mount. It fails on most hosts with systemd, that mounts `/dev/shm` without `noexec`.
-- **HG022 fails on most hosts that nobody has hardened**, as the default of Debian and Ubuntu is `022`. `27`, without the `0`, also fails: PAM reads it as octal, and useradd as decimal.
+- **HG022 fails on most hosts that nobody has hardened**, as the default of Debian and Ubuntu is `022`. `27`, without the `0`, also fails: PAM reads it as octal, and useradd as decimal. Every `UMASK` of the file counts, as PAM uses the first one and useradd the last.
 
 ---
 

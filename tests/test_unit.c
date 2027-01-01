@@ -849,7 +849,7 @@ static void test_umask(void)
 
     UMASK("UMASK 027", "");
     UMASK(" \t UMASK\t \t077 \t\r\n", "");
-    UMASK("UMASK \"027\"\n", "");
+    UMASK("UMASK \"027\"\n", NOT_OCTAL); /* only useradd takes out the quotes */
     UMASK("UMASK 0027\nUMASK2 0\nXUMASK 0\n", "");
     UMASK("UMASK 037\nUMASK 127\n", ""); /* 127 is strict also in decimal, as 0177 */
     UMASK("UMASK 777\n", "f:1: UMASK 777 is decimal for useradd, without a 0 before it");
@@ -865,14 +865,27 @@ static void test_umask(void)
     UMASK("UMASK 27\n", "f:1: UMASK 27 is decimal for useradd, without a 0 before it");
     UMASK("UMASK 77\n", "f:1: UMASK 77 is decimal for useradd, without a 0 before it");
 
-    /* The last one counts, and a name without a value does not. */
-    UMASK("UMASK 022\nUMASK 027\n", "");
+    /* The last one counts for useradd, and the first one for PAM. */
+    UMASK("UMASK 022\nUMASK 027\n", "f:1: UMASK 022");
     UMASK("UMASK 027\n\nUMASK 022", "f:3: UMASK 022");
-    UMASK("UMASK 027\nUMASK\nUMASK \t\n", "");
-    UMASK("UMASK x\nUMASK 027\n", "");
+    UMASK("UMASK 022\nUMASK 027\nUMASK 0\n", "f:1: UMASK 022|f:3: UMASK 0");
+    UMASK("UMASK\nUMASK 027\n", NOT_OCTAL);
+    UMASK("UMASK 027\nUMASK \t\n", "!f:2: UMASK is not an octal number up to 0777");
+    UMASK("UMASK x\nUMASK 027\n", NOT_OCTAL);
+
+    /* These are only for PAM, and do not set the one of useradd. */
+    UMASK("umask 022\nUMASK 027\n", "f:1: UMASK 022");
+    UMASK("Umask=022\nUMASK 027\n", "f:1: UMASK 022");
+    UMASK("UMASK = 022 \t# comment\nUMASK 027\n", "!f:1: UMASK is not an octal number up to 0777");
+    UMASK("UMASK =027\n", NOT_OCTAL);
+    UMASK("UMASK=022 \t# comment\nUMASK 027\n", "f:1: UMASK 022");
+    UMASK("\vUMASK 022\nUMASK 027\n", "f:1: UMASK 022");
+    UMASK("umask 27\nUMASK 027\n", "");
+    UMASK("UMASK#\nUMASK 027\n", NOT_OCTAL);
+    UMASK("\fUMASK 027\n", NOT_SET);
     UMASK("", NOT_SET);
     UMASK("\n\n", NOT_SET);
-    UMASK("UMASK\n", NOT_SET);
+    UMASK("UMASK\n", NOT_OCTAL);
     UMASK("umask 027\n", NOT_SET);
     UMASK("UMASK=027\n", NOT_SET);
     UMASK("# UMASK 027\n#UMASK 027\n", NOT_SET);

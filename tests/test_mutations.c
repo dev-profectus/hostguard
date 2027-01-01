@@ -230,7 +230,7 @@ void test_mutations(void)
         text = mutate(LOGIN, &len);
         hg_login_defs_parse("login.defs", text, len, &evidence, &errors);
         bad += misplaced(&errors, "login.defs") + misplaced(&evidence, "login.defs");
-        bad += evidence.len > 1 ? 1U : 0U;
+        bad += evidence.len + errors.len > len + 1 ? 1U : 0U;
         hg_findings_free(&errors);
         hg_findings_free(&evidence);
         free(text);
