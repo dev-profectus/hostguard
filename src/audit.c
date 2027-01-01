@@ -525,6 +525,70 @@ static void audit_sudoers(const struct audit *audit)
     hg_settle(result, io != HG_IO_MISSING);
 }
 
+/* --- HG019 --- */
+
+/* False if there is nothing at `path`. What is not a file, cron does not run. */
+static bool check_cron_file(struct config *config, const char *path)
+{
+    struct hg_root *root = config->audit->root;
+    struct hg_meta meta;
+    enum hg_io io = hg_root_stat(root, path, &meta);
+
+    if (io == HG_IO_ERROR) {
+        hg_config_error(config->errors, (struct hg_place){path, 0}, root->why);
+    } else if (io == HG_IO_OK && meta.type == HG_FILE) {
+        hg_config_problems(path, &meta, config->owners);
+        check_way(config, path, root);
+    }
+    return io != HG_IO_MISSING;
+}
+
+/*
+ * Every name counts, also the ones that cron would leave out: which ones depends on the cron, and
+ * a file that others can change may be a link to one that runs.
+ */
+static bool check_cron_dir(struct config *config, const char *dir)
+{
+    struct hg_root *root = config->audit->root;
+    struct hg_list names = {0};
+    enum hg_io io = hg_root_names(root, dir, MAX_NAMES, &names);
+
+    if (io == HG_IO_ERROR) {
+        hg_config_error(config->errors, (struct hg_place){dir, 0}, root->why);
+    }
+    if (io != HG_IO_MISSING) {
+        check_config_dir(config, dir);
+    }
+    for (size_t i = 0; i < names.len; i++) {
+        struct hg_buf path = {0};
+
+        hg_buf_str(&path, dir);
+        hg_buf_str(&path, names.items[i]);
+        check_cron_file(config, path.data);
+        hg_buf_free(&path);
+    }
+    hg_list_free(&names);
+    return io != HG_IO_MISSING;
+}
+
+static void audit_cron(const struct audit *audit)
+{
+    static const char *const DIRS[] = {"/etc/cron.d/", "/etc/cron.hourly/", "/etc/cron.daily/",
+                                       "/etc/cron.weekly/", "/etc/cron.monthly/"};
+    struct hg_result *result = &audit->results[HG_CRON];
+    struct config config = {
+        .audit = audit,
+        .owners = &result->evidence,
+        .errors = &result->errors,
+    };
+    bool applies = check_cron_file(&config, "/etc/crontab");
+
+    for (size_t i = 0; i < sizeof(DIRS) / sizeof(DIRS[0]); i++) {
+        applies = check_cron_dir(&config, DIRS[i]) || applies;
+    }
+    hg_settle(result, applies);
+}
+
 /* --- HG018 --- */
 
 static void audit_accounts(const struct audit *audit)
@@ -941,6 +1005,7 @@ void hg_audit(struct hg_root *root, const struct hg_options *options, struct hg_
     audit_sysctls(&audit, HG_FILE_LINKS);
     audit_sudoers(&audit);
     audit_accounts(&audit);
+    audit_cron(&audit);
     for (size_t i = 0; i < HG_RULES; i++) {
         if (options->ignored[i]) {
             hg_ignore(&report->results[i]);

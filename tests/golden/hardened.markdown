@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `hardened`
 
-Score: 100/100 | 18 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 100/100 | 19 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -22,3 +22,4 @@ Score: 100/100 | 18 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
 | HG016 | medium | pass | SSH forwarding and login attempts |
 | HG017 | critical | pass | Sudo without a password and sudoers permissions |
 | HG018 | critical | pass | Other accounts with UID 0 and passwords in /etc/passwd |
+| HG019 | high | pass | Permissions of the cron jobs |

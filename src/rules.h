@@ -28,6 +28,7 @@ enum hg_rule_index {
     HG_SSH_FORWARDING,
     HG_SUDOERS,
     HG_ACCOUNTS,
+    HG_CRON,
     HG_RULES
 };
 

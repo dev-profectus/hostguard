@@ -52,6 +52,8 @@ const struct hg_rule hg_rules[HG_RULES] = {
     [HG_ACCOUNTS] = {"HG018", HG_CRITICAL, "Other accounts with UID 0 and passwords in /etc/passwd",
                      "Give another UID to each account with UID 0, or remove it. Move the "
                      "passwords to /etc/shadow with pwconv, and lock the accounts without one."},
+    [HG_CRON] = {"HG019", HG_HIGH, "Permissions of the cron jobs",
+                 "chown root:root and chmod go-w each path listed: cron runs them as root."},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

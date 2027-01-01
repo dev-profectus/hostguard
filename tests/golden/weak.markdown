@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `weak`
 
-Score: 0/100 | 0 passed, 18 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 0/100 | 0 passed, 19 failed, 0 ignored, 0 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -22,6 +22,7 @@ Score: 0/100 | 0 passed, 18 failed, 0 ignored, 0 skipped, 0 with errors
 | HG016 | medium | fail | SSH forwarding and login attempts |
 | HG017 | critical | fail | Sudo without a password and sudoers permissions |
 | HG018 | critical | fail | Other accounts with UID 0 and passwords in /etc/passwd |
+| HG019 | high | fail | Permissions of the cron jobs |
 
 ### HG001: TCP sockets on every interface
 
@@ -160,3 +161,12 @@ Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the com
 - `/etc/passwd:4: old has a password field that is not x`
 
 Give another UID to each account with UID 0, or remove it. Move the passwords to /etc/shadow with pwconv, and lock the accounts without one.
+
+### HG019: Permissions of the cron jobs
+
+- `/etc/cron.d/: writable by every user (mode 0777, uid 0, gid 0)`
+- `/etc/cron.d/: writable by its group (mode 0777, uid 0, gid 0)`
+- `/etc/cron.d/job: writable by every user (mode 0666, uid 0, gid 0)`
+- `/etc/cron.d/job: writable by its group (mode 0666, uid 0, gid 0)`
+
+chown root:root and chmod go-w each path listed: cron runs them as root.

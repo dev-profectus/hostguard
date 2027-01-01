@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `weak`
 
-Score: 0/100 | 0 passed, 16 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
+Score: 0/100 | 0 passed, 17 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -22,6 +22,7 @@ Score: 0/100 | 0 passed, 16 failed, 0 ignored, 0 skipped, 0 with errors, 2 in th
 | HG016 | medium | fail | SSH forwarding and login attempts |
 | HG017 | critical | fail | Sudo without a password and sudoers permissions |
 | HG018 | critical | baseline | Other accounts with UID 0 and passwords in /etc/passwd |
+| HG019 | high | fail | Permissions of the cron jobs |
 
 ### HG001: TCP sockets on every interface
 
@@ -156,3 +157,12 @@ Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the com
 - In the baseline: `/etc/passwd:2: toor has UID 0`
 - In the baseline: `/etc/passwd:3: guest has no password`
 - In the baseline: `/etc/passwd:4: old has a password field that is not x`
+
+### HG019: Permissions of the cron jobs
+
+- `/etc/cron.d/: writable by every user (mode 0777, uid 0, gid 0)`
+- `/etc/cron.d/: writable by its group (mode 0777, uid 0, gid 0)`
+- `/etc/cron.d/job: writable by every user (mode 0666, uid 0, gid 0)`
+- `/etc/cron.d/job: writable by its group (mode 0666, uid 0, gid 0)`
+
+chown root:root and chmod go-w each path listed: cron runs them as root.

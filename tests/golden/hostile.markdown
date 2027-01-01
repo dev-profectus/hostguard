@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `hostile`
 
-Score: 0/100 | 1 passed, 7 failed, 0 ignored, 0 skipped, 10 with errors
+Score: 0/100 | 1 passed, 7 failed, 0 ignored, 1 skipped, 10 with errors
 
 Incomplete: something could not be read, so the score is not final. Was it run as root?
 
@@ -24,6 +24,7 @@ Incomplete: something could not be read, so the score is not final. Was it run a
 | HG016 | medium | error | SSH forwarding and login attempts |
 | HG017 | critical | fail | Sudo without a password and sudoers permissions |
 | HG018 | critical | fail | Other accounts with UID 0 and passwords in /etc/passwd |
+| HG019 | high | skipped | Permissions of the cron jobs |
 
 ### HG001: TCP sockets on every interface
 

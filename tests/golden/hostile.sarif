@@ -26,7 +26,8 @@
             {"id": "HG015", "shortDescription": {"text": "Protected links and SUID core dumps"}, "fullDescription": {"text": "Protected links and SUID core dumps"}, "help": {"text": "Set fs.protected_hardlinks and fs.protected_symlinks to 1, and fs.suid_dumpable to 0. systemd-coredump sets the last one to 2."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "8.0"}},
             {"id": "HG016", "shortDescription": {"text": "SSH forwarding and login attempts"}, "fullDescription": {"text": "SSH forwarding and login attempts"}, "help": {"text": "Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes, and MaxAuthTries to 4 or less."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
             {"id": "HG017", "shortDescription": {"text": "Sudo without a password and sudoers permissions"}, "fullDescription": {"text": "Sudo without a password and sudoers permissions"}, "help": {"text": "Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the commands that need it. chown root:root and chmod go-w each path listed."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "9.5"}},
-            {"id": "HG018", "shortDescription": {"text": "Other accounts with UID 0 and passwords in /etc/passwd"}, "fullDescription": {"text": "Other accounts with UID 0 and passwords in /etc/passwd"}, "help": {"text": "Give another UID to each account with UID 0, or remove it. Move the passwords to /etc/shadow with pwconv, and lock the accounts without one."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "9.5"}}
+            {"id": "HG018", "shortDescription": {"text": "Other accounts with UID 0 and passwords in /etc/passwd"}, "fullDescription": {"text": "Other accounts with UID 0 and passwords in /etc/passwd"}, "help": {"text": "Give another UID to each account with UID 0, or remove it. Move the passwords to /etc/shadow with pwconv, and lock the accounts without one."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "9.5"}},
+            {"id": "HG019", "shortDescription": {"text": "Permissions of the cron jobs"}, "fullDescription": {"text": "Permissions of the cron jobs"}, "help": {"text": "chown root:root and chmod go-w each path listed: cron runs them as root."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "8.0"}}
           ]
         }
       },
@@ -102,8 +103,8 @@
         "score": 0,
         "complete": false,
         "root": "hostile",
-        "summary": {"pass": 1, "fail": 7, "ignored": 0, "skipped": 0, "error": 10},
-        "rules": {"HG001": "fail", "HG002": "fail", "HG003": "fail", "HG004": "error", "HG005": "fail", "HG006": "error", "HG007": "error", "HG008": "error", "HG009": "error", "HG010": "error", "HG011": "error", "HG012": "pass", "HG013": "fail", "HG014": "error", "HG015": "error", "HG016": "error", "HG017": "fail", "HG018": "fail"}
+        "summary": {"pass": 1, "fail": 7, "ignored": 0, "skipped": 1, "error": 10},
+        "rules": {"HG001": "fail", "HG002": "fail", "HG003": "fail", "HG004": "error", "HG005": "fail", "HG006": "error", "HG007": "error", "HG008": "error", "HG009": "error", "HG010": "error", "HG011": "error", "HG012": "pass", "HG013": "fail", "HG014": "error", "HG015": "error", "HG016": "error", "HG017": "fail", "HG018": "fail", "HG019": "skipped"}
       },
       "results": [
         {"ruleId": "HG001", "ruleIndex": 0, "level": "warning", "message": {"text": "tcp 0.0.0.0:22"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "proc/net/tcp", "uriBaseId": "ROOT"}}}], "partialFingerprints": {"primaryLocationLineHash": "c2806e50ef40f48f:1"}},

@@ -24,12 +24,12 @@ static void audit_tree(const char *tree, struct hg_report *report)
 /*
  * `expected` has the status of most rules and then, by number, the rules with another one: in
  * "P 9F" every rule passes and HG009 fails. The letters are Pass, Fail, Ignored, Skipped and
- * Error, for files that belong to root; without it, HG003, HG004 and HG017 also fail for the
- * owner.
+ * Error, for files that belong to root; without it, HG003, HG004, HG017 and HG019 also fail for
+ * the owner.
  */
 static void check_letters(const struct hg_report *report, const char *expected, int line)
 {
-    static const enum hg_rule_index OWNERS[] = {HG_SHADOW, HG_SSHD_FILE, HG_SUDOERS};
+    static const enum hg_rule_index OWNERS[] = {HG_SHADOW, HG_SSHD_FILE, HG_SUDOERS, HG_CRON};
     char got[HG_RULES + 1] = {0};
     char wanted[HG_RULES + 1] = {0};
     const char *cursor = expected + 1;
@@ -518,7 +518,7 @@ static void test_sudoers_files(void)
              "/etc/sudoers.d/: writable by its group (mode 0775, uid 0, gid 0)");
         fs_mode("hardened/etc/sudoers.d", 0755);
         fs_mode("hardened/etc", 0775);
-        TREE("hardened", "P 4F 17F", HG_SUDOERS,
+        TREE("hardened", "P 4F 17F 19F", HG_SUDOERS,
              "/etc/: writable by its group (mode 0775, uid 0, gid 0)");
         fs_mode("hardened/etc", 0755);
     }
@@ -661,6 +661,112 @@ static void test_accounts(void)
 #define ROOT_MODE " (mode 0755, uid 1000, gid 0)"
 #define NOT_OWNED "goes through a directory not owned by root" ROOT_MODE
 
+#define CRONTAB "etc/crontab"
+/* Without root, the evidence has the owner of every file. */
+#define CRON_RULE (geteuid() == 0 ? HG_CRON : HG_RULES)
+
+static void test_cron(void)
+{
+    static const char *const DIRS[] = {"cron.d", "cron.daily", "cron.hourly", "cron.monthly",
+                                       "cron.weekly"};
+    static const char *const FILES[] = {"job", "clean", "", "", ""};
+
+    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F", HG_CRON, "");
+    CHANGE(CRONTAB, NULL, "P", CRON_RULE, "");
+    CHECK(rename("hardened/etc/cron.daily", "hardened/etc/other") == 0);
+    fs_link("nothing", "hardened/etc/cron.daily");
+    TREE("hardened", "P 19E", CRON_RULE, "!/etc/cron.daily/: dangling symbolic link");
+    fs_remove("hardened/etc/cron.daily");
+    fs_file("hardened/etc/cron.daily", ""); /* not a directory */
+    TREE("hardened", "P", CRON_RULE, "");
+    fs_remove("hardened/etc/cron.daily");
+    CHECK(rename("hardened/etc/other", "hardened/etc/cron.daily") == 0);
+    fs_link("nothing", "hardened/etc/cron.d/link");
+    TREE("hardened", "P 19E", CRON_RULE, "!/etc/cron.d/link: dangling symbolic link");
+    fs_remove("hardened/etc/cron.d/link");
+
+    if (geteuid() != 0) {
+        fs_mode("hardened/etc/cron.d", 0);
+        TREE("hardened", "P 12E 19F", HG_RULES, "");
+        fs_mode("hardened/etc/cron.d", 0755);
+        return;
+    }
+    fs_mode("hardened/" CRONTAB, 0664);
+    TREE("hardened", "P 19F", HG_CRON,
+         "/etc/crontab: writable by its group (mode 0664, uid 0, gid 0)");
+    fs_mode("hardened/" CRONTAB, 0600);
+    TREE("hardened", "P", HG_CRON, "");
+    fs_mode("hardened/" CRONTAB, 0646);
+    TREE("hardened", "P 12F 19F", HG_CRON,
+         "/etc/crontab: writable by every user (mode 0646, uid 0, gid 0)");
+    fs_mode("hardened/" CRONTAB, 0644);
+
+    /* Each of the directories, and what is inside. */
+    for (size_t i = 0; i < sizeof(DIRS) / sizeof(DIRS[0]); i++) {
+        struct hg_buf dir = {0};
+        struct hg_buf file = {0};
+        struct hg_buf detail = {0};
+
+        hg_buf_str(&dir, "hardened/etc/");
+        hg_buf_str(&dir, DIRS[i]);
+        hg_buf_str(&file, dir.data);
+        hg_buf_str(&file, "/");
+        hg_buf_str(&file, FILES[i][0] == '\0' ? "a.b~" : FILES[i]);
+        if (FILES[i][0] == '\0') {
+            fs_dir(dir.data);
+            fs_file(file.data, "");
+        }
+        CHECK(chown(file.data, 1000, 0) == 0);
+        fs_mode(dir.data, 0775);
+        hg_buf_str(&detail, file.data + strlen("hardened"));
+        hg_buf_str(&detail, ": not owned by root (mode 0644, uid 1000, gid 0)");
+        {
+            struct hg_buf whole = {0};
+
+            hg_buf_str(&whole, dir.data + strlen("hardened"));
+            hg_buf_str(&whole, "/: writable by its group (mode 0775, uid 0, gid 0)|");
+            hg_buf_str(&whole, detail.data);
+            TREE("hardened", "P 19F", HG_CRON, whole.data);
+            hg_buf_free(&whole);
+        }
+        fs_mode(dir.data, 0755);
+        TREE("hardened", "P 19F", HG_CRON, detail.data);
+        CHECK(chown(file.data, 0, 0) == 0);
+        TREE("hardened", "P", HG_CRON, "");
+        if (FILES[i][0] == '\0') {
+            fs_remove(file.data);
+            fs_remove(dir.data);
+        }
+        hg_buf_free(&dir);
+        hg_buf_free(&file);
+        hg_buf_free(&detail);
+    }
+
+    /* A job can be a link, and then its target counts, and the way to it. */
+    fs_dir("hardened/opt");
+    fs_file("hardened/opt/run", "");
+    fs_link("/opt/run", "hardened/etc/cron.daily/link");
+    TREE("hardened", "P", HG_CRON, "");
+    fs_mode("hardened/opt/run", 0775);
+    TREE("hardened", "P 19F", HG_CRON,
+         "/etc/cron.daily/link: writable by its group (mode 0775, uid 0, gid 0)");
+    fs_mode("hardened/opt/run", 0755);
+    CHECK(chown("hardened/opt", 1000, 0) == 0);
+    TREE("hardened", "P 19F", HG_CRON, "/etc/cron.daily/link: " NOT_OWNED);
+    fs_remove("hardened/etc/cron.daily/link");
+    fs_remove("hardened/opt/run");
+    fs_remove("hardened/opt");
+
+    /* What is not a file does not run. */
+    fs_fifo("hardened/etc/cron.daily/pipe");
+    CHECK(chown("hardened/etc/cron.daily/pipe", 1000, 0) == 0);
+    fs_dir("hardened/etc/cron.daily/sub");
+    fs_mode("hardened/etc/cron.daily/sub", 0775);
+    TREE("hardened", "P", HG_CRON, "");
+    fs_remove("hardened/etc/cron.daily/pipe");
+    fs_remove("hardened/etc/cron.daily/sub");
+}
+
 /* The files belong to root, but not every directory that leads to them. */
 static void test_ways(void)
 {
@@ -668,8 +774,9 @@ static void test_ways(void)
         return;
     }
     CHECK(chown("hardened/etc", 1000, 0) == 0);
-    TREE("hardened", "P 4F 17F", HG_SSHD_FILE, "/etc/ssh/: " NOT_OWNED);
-    TREE("hardened", "P 4F 17F", HG_SUDOERS, "/etc/: not owned by root" ROOT_MODE);
+    TREE("hardened", "P 4F 17F 19F", HG_SSHD_FILE, "/etc/ssh/: " NOT_OWNED);
+    TREE("hardened", "P 4F 17F 19F", HG_SUDOERS, "/etc/: not owned by root" ROOT_MODE);
+    TREE("hardened", "P 4F 17F 19F", HG_CRON, "/etc/crontab: " NOT_OWNED);
     CHECK(chown("hardened/etc", 0, 0) == 0);
 
     fs_dir("hardened/home");
@@ -800,7 +907,7 @@ static void test_permission_rules(void)
     TREE("hardened", "P 12F", HG_WORLD_WRITABLE, "/usr/bin (mode 1777)");
     fs_mode("hardened/usr/bin", 0755);
     fs_mode("hardened", 0777);
-    TREE("hardened", "P 4F 12F 17F", HG_WORLD_WRITABLE, "/ (mode 0777)");
+    TREE("hardened", "P 4F 12F 17F 19F", HG_WORLD_WRITABLE, "/ (mode 0777)");
     fs_mode("hardened", 0755);
 
     /* A link has mode 0777 and means nothing; /bin is /usr/bin, and is not listed twice. */
@@ -867,7 +974,7 @@ static void test_whole_trees(void)
     TREE("weak", "F", HG_RP_FILTER,
          "net.ipv4.conf.eth0.rp_filter = 0|net.ipv4.conf.wlan0.rp_filter = 0");
     TREE("weak", "F", HG_TCP_LISTEN, "tcp 0.0.0.0:22|tcp 0.0.0.0:8080|tcp [::]:22|tcp [::]:3000");
-    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F", HG_SSH_PASSWORDS,
+    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S", HG_SSH_PASSWORDS,
          "!/etc/ssh/self.conf: too many nested Include levels|"
          "/etc/ssh/self.conf:1: too many included files|"
          "/etc/ssh/sshd_config:2: Include of a path that is not supported|"
@@ -913,6 +1020,7 @@ static void test_places_of_findings(void)
     if (geteuid() == 0) {
         PLACES("weak", HG_SSHD_FILE, "/etc/ssh/sshd_config|/etc/ssh/sshd_config");
         PLACES("weak", HG_SUDOERS, "/etc/sudoers|/etc/sudoers:1|/etc/sudoers:2");
+        PLACES("weak", HG_CRON, "/etc/cron.d/|/etc/cron.d/|/etc/cron.d/job|/etc/cron.d/job");
     }
     /* What is not set has a file, but no line. */
     PLACES("ssh-include", HG_SSH_PASSWORDS, "/etc/ssh/sshd_config:9|/etc/ssh/sshd_config");
@@ -954,6 +1062,7 @@ void test_audit(void)
     test_slow_includes();
     test_swapped_file();
     test_accounts();
+    test_cron();
     test_permission_rules();
     test_critical_paths();
     test_ways();

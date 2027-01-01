@@ -5,7 +5,7 @@
   "root": "hostile",
   "score": 0,
   "complete": false,
-  "summary": {"pass": 1, "fail": 7, "ignored": 0, "skipped": 0, "error": 10},
+  "summary": {"pass": 1, "fail": 7, "ignored": 0, "skipped": 1, "error": 10},
   "rules": [
     {
       "id": "HG001",
@@ -295,6 +295,17 @@
         "/etc/passwd:4: not in the format of passwd(5)"
       ],
       "errors_total": 2
+    },
+    {
+      "id": "HG019",
+      "severity": "high",
+      "status": "skipped",
+      "title": "Permissions of the cron jobs",
+      "fix": "chown root:root and chmod go-w each path listed: cron runs them as root.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
     }
   ]
 }
