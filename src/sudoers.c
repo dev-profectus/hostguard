@@ -546,7 +546,8 @@ static bool skip_names(struct lexer *lexer)
 
         skip_blanks(lexer);
         start = lexer->cursor;
-        while (peek(lexer, 0) != '\0' && !is_one_of(peek(lexer, 0), ", \t\r\n")) {
+        while (peek(lexer, 0) != '\0' && !is_one_of(peek(lexer, 0), ", \t\r\n") &&
+               !(peek(lexer, 0) == '\\' && is_newline(lexer, 1))) {
             if (!skip_piece(lexer)) {
                 return false;
             }

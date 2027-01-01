@@ -207,6 +207,8 @@ static void test_defaults(void)
     SUDO("Defaults:a !authenticate\nDefaults@b !authenticate\nDefaults> c !authenticate\n",
          "c:1: " OPEN "|c:2: " OPEN "|c:3: " OPEN);
     SUDO("Defaults:\"a b\" , %:c, !d !authenticate\n", "c:1: " OPEN);
+    SUDO("Defaults:a\\\n !authenticate\nDefaults:a\\\r\n,b !authenticate\n",
+         "c:2: " OPEN "|c:4: " OPEN);
     SUDO("Defaults a=\"!authenticate\", b=!authenticate\n", "!c:1: " REFUSED);
     SUDO("Defaults a=\", !authenticate\", !b, !!authenticate, c -= d\n", "");
     SUDO("Defaults !authenticated\n", "");
