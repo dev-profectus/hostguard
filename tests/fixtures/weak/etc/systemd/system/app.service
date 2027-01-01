@@ -1,0 +1,8 @@
+[Unit]
+Description=App
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/bin/tool
+ExecStart=@/tmp/app/run app --password MUST-NOT-BE-PRINTED
+ExecStart="/dev/shm/x y"

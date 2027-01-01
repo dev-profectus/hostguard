@@ -1,0 +1,5 @@
+[Service
+ExecStart=/tmp/app
+[Service]
+ExecStart="/usr/bin/tool
+ExecStart=/t\x6dp/app

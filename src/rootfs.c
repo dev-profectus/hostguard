@@ -390,6 +390,30 @@ enum hg_io hg_root_names(struct hg_root *root, const char *path, size_t max, str
     return why == NULL ? HG_IO_OK : fail(root, why);
 }
 
+bool hg_root_links_to(struct hg_root *root, const char *dir, const char *name,
+                      const char *target)
+{
+    char got[32]; /* a longer one is cut, and is not the same */
+    size_t len = strlen(target);
+    bool same = false;
+    struct place at;
+    int fd;
+
+    if (resolve(root, dir, &at) != HG_IO_OK) {
+        return false;
+    }
+    fd = openat(current(&at), at.name, OPEN_DIR);
+    if (fd >= 0) {
+        ssize_t size = readlinkat(fd, name, got, sizeof(got));
+
+        same = size > 0 && (size_t)size == len && len < sizeof(got) &&
+               memcmp(got, target, len) == 0;
+        close(fd);
+    }
+    leave(&at);
+    return same;
+}
+
 static char *join(const char *dir, const char *name)
 {
     struct hg_buf path = {0};

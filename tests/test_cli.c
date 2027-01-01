@@ -156,7 +156,7 @@ static void test_usage(void)
 
 /* Files of root. */
 #define BY_OWNER                                                                                  \
-    "--ignore HG003 --ignore HG004 --ignore HG017 --ignore HG019 --ignore HG023 "
+    "--ignore HG003 --ignore HG004 --ignore HG017 --ignore HG019 --ignore HG023 --ignore HG026 "
 #define TEXT "hostguard " HG_VERSION " - "
 
 /* A tree with nothing but the sockets of "weak". */

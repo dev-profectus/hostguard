@@ -5,7 +5,7 @@
   "root": "weak",
   "score": 0,
   "complete": true,
-  "summary": {"pass": 0, "fail": 25, "ignored": 0, "skipped": 0, "error": 0},
+  "summary": {"pass": 0, "fail": 26, "ignored": 0, "skipped": 0, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -367,6 +367,21 @@
         "ClientAliveInterval is not set (default: 0)"
       ],
       "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG026",
+      "severity": "high",
+      "status": "fail",
+      "title": "Service units that others can change or that run from /tmp",
+      "fix": "Move the program to a directory of root, as /usr/local/sbin, and change ExecStart. chown root:root and chmod go-w each path listed.",
+      "evidence": [
+        "/etc/systemd/system/app.service: writable by its group (mode 0664, uid 0, gid 0)",
+        "/etc/systemd/system/app.service:7: ExecStart runs /tmp/app/run",
+        "/etc/systemd/system/app.service:8: ExecStart runs /dev/shm/x y"
+      ],
+      "evidence_total": 3,
       "errors": [],
       "errors_total": 0
     }

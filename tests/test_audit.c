@@ -30,7 +30,7 @@ static void audit_tree(const char *tree, struct hg_report *report)
 static void check_letters(const struct hg_report *report, const char *expected, int line)
 {
     static const enum hg_rule_index OWNERS[] = {HG_SHADOW, HG_SSHD_FILE, HG_SUDOERS, HG_CRON,
-                                               HG_ACCOUNT_FILES};
+                                               HG_ACCOUNT_FILES, HG_UNITS};
     char got[HG_RULES + 1] = {0};
     char wanted[HG_RULES + 1] = {0};
     const char *cursor = expected + 1;
@@ -594,7 +594,7 @@ static void test_sudoers_files(void)
              "/etc/sudoers.d/: writable by its group (mode 0775, uid 0, gid 0)");
         fs_mode("hardened/etc/sudoers.d", 0755);
         fs_mode("hardened/etc", 0775);
-        TREE("hardened", "P 4F 17F 19F 23F", HG_SUDOERS,
+        TREE("hardened", "P 4F 17F 19F 23F 26F", HG_SUDOERS,
              "/etc/: writable by its group (mode 0775, uid 0, gid 0)");
         fs_mode("hardened/etc", 0755);
     }
@@ -892,7 +892,7 @@ static void test_cron(void)
     CHECK(chown("hardened/opt", 1000, 0) == 0);
     TREE("hardened", "P 19F", HG_CRON, "/etc/cron.daily/link: " NOT_OWNED);
     fs_mode("hardened/etc", 0775); /* two of them, and a baseline can have only one */
-    TREE("hardened", "P 4F 17F 19F 23F", HG_CRON,
+    TREE("hardened", "P 4F 17F 19F 23F 26F", HG_CRON,
          "/etc/cron.daily/link: " NOT_OWNED "|/etc/crontab: goes through a directory that others "
          "can write to (mode 0775, uid 0, gid 0)");
     fs_mode("hardened/etc", 0755);
@@ -1067,9 +1067,9 @@ static void test_ways(void)
         return;
     }
     CHECK(chown("hardened/etc", 1000, 0) == 0);
-    TREE("hardened", "P 4F 17F 19F 23F", HG_SSHD_FILE, "/etc/ssh/: " NOT_OWNED);
-    TREE("hardened", "P 4F 17F 19F 23F", HG_SUDOERS, "/etc/: not owned by root" ROOT_MODE);
-    TREE("hardened", "P 4F 17F 19F 23F", HG_CRON, "/etc/crontab: " NOT_OWNED);
+    TREE("hardened", "P 4F 17F 19F 23F 26F", HG_SSHD_FILE, "/etc/ssh/: " NOT_OWNED);
+    TREE("hardened", "P 4F 17F 19F 23F 26F", HG_SUDOERS, "/etc/: not owned by root" ROOT_MODE);
+    TREE("hardened", "P 4F 17F 19F 23F 26F", HG_CRON, "/etc/crontab: " NOT_OWNED);
     CHECK(chown("hardened/etc", 0, 0) == 0);
 
     fs_dir("hardened/home");
@@ -1200,7 +1200,7 @@ static void test_permission_rules(void)
     TREE("hardened", "P 12F", HG_WORLD_WRITABLE, "/usr/bin (mode 1777)");
     fs_mode("hardened/usr/bin", 0755);
     fs_mode("hardened", 0777);
-    TREE("hardened", "P 4F 12F 17F 19F 23F", HG_WORLD_WRITABLE, "/ (mode 0777)");
+    TREE("hardened", "P 4F 12F 17F 19F 23F 26F", HG_WORLD_WRITABLE, "/ (mode 0777)");
     fs_mode("hardened", 0755);
 
     /* A link has mode 0777 and means nothing; /bin is /usr/bin, and is not listed twice. */
@@ -1363,6 +1363,111 @@ static void test_places_of_findings(void)
     PLACES("ssh-include", HG_SSH_PASSWORDS, "/etc/ssh/sshd_config:9|/etc/ssh/sshd_config");
 }
 
+#define UNIT "etc/systemd/system/app.service"
+#define UNIT_DIR "hardened/etc/systemd/system/"
+/* Without root, the evidence has the owner of every file. */
+#define UNIT_RULE (geteuid() == 0 ? HG_UNITS : HG_RULES)
+
+static void test_units(void)
+{
+    static const char TEXT[] = "[Service]\nExecStart=/tmp/a\n";
+    struct hg_buf big = {0};
+
+    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P 25F", HG_UNITS, "");
+    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P", UNIT_RULE,
+         "!/etc/systemd/system/app.service:1: not the name of a section|"
+         "/etc/systemd/system/app.service:4: unbalanced quotes in ExecStart|"
+         "/etc/systemd/system/app.service:5: an escape in the program of ExecStart is not "
+         "supported");
+    CHANGE(UNIT, NULL, "P", UNIT_RULE, "");
+    CHANGE(UNIT, "", "P", UNIT_RULE, ""); /* masked too */
+    CHANGE(UNIT, TEXT, "P 26F", UNIT_RULE,
+           "/etc/systemd/system/app.service:2: ExecStart runs /tmp/a");
+
+    /* Only services, and not what is in other directories. */
+    fs_file(UNIT_DIR "a.timer", TEXT);
+    fs_file(UNIT_DIR ".service", TEXT);
+    fs_file(UNIT_DIR "a.service.bak", TEXT);
+    fs_dir(UNIT_DIR "a.target.wants");
+    TREE("hardened", "P", UNIT_RULE, "");
+    fs_remove(UNIT_DIR "a.timer");
+    fs_remove(UNIT_DIR ".service");
+    fs_remove(UNIT_DIR "a.service.bak");
+    fs_remove(UNIT_DIR "a.target.wants");
+
+    /* There is no /dev in this tree, and only that target masks a unit. */
+    fs_link("/dev/null", UNIT_DIR "a@.service");
+    TREE("hardened", "P", UNIT_RULE, "");
+    fs_remove(UNIT_DIR "a@.service");
+    fs_link("/dev/nul", UNIT_DIR "a.service");
+    TREE("hardened", "P 26E", UNIT_RULE, "!/etc/systemd/system/a.service: dangling symbolic link");
+    fs_remove(UNIT_DIR "a.service");
+    fs_link("/dev/null/and/a/path/that/is/longer/than/the/buffer", UNIT_DIR "a.service");
+    TREE("hardened", "P 26E", UNIT_RULE, "!/etc/systemd/system/a.service: dangling symbolic link");
+    fs_remove(UNIT_DIR "a.service");
+    fs_fifo(UNIT_DIR "a.service");
+    TREE("hardened", "P 26E", UNIT_RULE, "!/etc/systemd/system/a.service: not a regular file");
+    fs_remove(UNIT_DIR "a.service");
+
+    /* An alias is a link, and runs what its target says. */
+    fs_file("hardened/usr/a.service", TEXT);
+    fs_link("../../../usr/a.service", UNIT_DIR "b.service");
+    TREE("hardened", "P 26F", UNIT_RULE,
+         "/etc/systemd/system/b.service:2: ExecStart runs /tmp/a");
+    fs_remove("hardened/usr/a.service");
+    fs_remove(UNIT_DIR "b.service");
+
+    /* Each file is small enough, but not all of them together. */
+    for (size_t i = 0; i < 100000; i++) {
+        hg_buf_str(&big, "##########");
+    }
+    for (char c = 'a'; c <= 'q'; c++) {
+        char name[] = UNIT_DIR "0.service";
+
+        name[sizeof(UNIT_DIR) - 1] = c;
+        fs_file(name, big.data);
+    }
+    TREE("hardened", "P 26E", UNIT_RULE,
+         "!/etc/systemd/system/q.service: too much text in all the units");
+    for (char c = 'a'; c <= 'q'; c++) {
+        char name[] = UNIT_DIR "0.service";
+
+        name[sizeof(UNIT_DIR) - 1] = c;
+        fs_remove(name);
+    }
+    hg_buf_free(&big);
+
+    if (geteuid() != 0) {
+        return;
+    }
+    TREE("weak", "F", HG_UNITS,
+         "/etc/systemd/system/app.service: writable by its group (mode 0664, uid 0, gid 0)|"
+         "/etc/systemd/system/app.service:7: ExecStart runs /tmp/app/run|"
+         "/etc/systemd/system/app.service:8: ExecStart runs /dev/shm/x y");
+    fs_mode("hardened/" UNIT, 0646);
+    TREE("hardened", "P 12F 26F", HG_UNITS,
+         "/etc/systemd/system/app.service: writable by every user (mode 0646, uid 0, gid 0)");
+    fs_mode("hardened/" UNIT, 0644);
+    CHECK(chown("hardened/" UNIT, 1000, 0) == 0);
+    TREE("hardened", "P 26F", HG_UNITS,
+         "/etc/systemd/system/app.service: not owned by root (mode 0644, uid 1000, gid 0)");
+    CHECK(chown("hardened/" UNIT, 0, 0) == 0);
+    fs_mode("hardened/etc/systemd/system", 0775);
+    TREE("hardened", "P 26F", HG_UNITS,
+         "/etc/systemd/system/: writable by its group (mode 0775, uid 0, gid 0)");
+    fs_mode("hardened/etc/systemd/system", 0755);
+
+    /* A unit of root, in a directory of somebody else. */
+    fs_dir("hardened/opt");
+    fs_file("hardened/opt/a.service", "");
+    fs_link("/opt/a.service", UNIT_DIR "a.service");
+    CHECK(chown("hardened/opt", 1000, 0) == 0);
+    TREE("hardened", "P 26F", HG_UNITS, "/etc/systemd/system/a.service: " NOT_OWNED);
+    fs_remove(UNIT_DIR "a.service");
+    fs_remove("hardened/opt/a.service");
+    fs_remove("hardened/opt");
+}
+
 /* What Git does not keep of the fixtures. */
 static void prepare(void)
 {
@@ -1375,6 +1480,7 @@ static void prepare(void)
     fs_mode("weak/etc/sudoers", 0664);
     fs_mode("weak/etc/cron.d", 0777);
     fs_mode("weak/etc/cron.d/job", 0666);
+    fs_mode("weak/" UNIT, 0664);
     fs_mode("weak/usr/bin/tool", 0777);
     if (geteuid() == 0) {
         CHECK(chown("hardened/etc/shadow", 0, 42) == 0);
@@ -1410,6 +1516,7 @@ void test_audit(void)
     test_many_ways();
     test_mounts();
     test_umask();
+    test_units();
     test_permission_rules();
     test_critical_paths();
     test_ways();

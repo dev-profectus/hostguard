@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `hostile`
 
-Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 15 with errors
+Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 16 with errors
 
 Incomplete: something could not be read, so the score is not final. Was it run as root?
 
@@ -31,6 +31,7 @@ Incomplete: something could not be read, so the score is not final. Was it run a
 | HG023 | high | pass | Permissions of the account files |
 | HG024 | medium | error | Answers to broadcast pings and resets in TIME-WAIT |
 | HG025 | medium | error | SSH time limits for logins and lost clients |
+| HG026 | high | error | Service units that others can change or that run from /tmp |
 
 ### HG001: TCP sockets on every interface
 
@@ -193,3 +194,9 @@ Give another UID to each account with UID 0, or remove it. Move the passwords to
 - Error: `/etc/ssh/sshd_config:4: sshd does not accept this value`
 - Error: `/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block`
 - Error: `/etc/ssh/sshd_config:7: sshd does not accept this value`
+
+### HG026: Service units that others can change or that run from /tmp
+
+- Error: `/etc/systemd/system/app.service:1: not the name of a section`
+- Error: `/etc/systemd/system/app.service:4: unbalanced quotes in ExecStart`
+- Error: `/etc/systemd/system/app.service:5: an escape in the program of ExecStart is not supported`

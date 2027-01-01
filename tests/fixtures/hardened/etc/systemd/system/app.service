@@ -1,0 +1,5 @@
+[Unit]
+Description=ExecStart=/tmp/app
+
+[Service]
+ExecStart=/usr/bin/tool --log /tmp/app.log

@@ -10,6 +10,7 @@
 #include "rules.h"
 #include "sshconf.h"
 #include "test.h"
+#include "units.h"
 
 /* --- /proc/net --- */
 
@@ -1023,6 +1024,135 @@ static void test_umask(void)
     hg_buf_free(&text);
 }
 
+/* --- Service units --- */
+
+static void check_unit(const char *text, size_t len, const char *expected, int line)
+{
+    struct hg_findings evidence = {0};
+    struct hg_findings errors = {0};
+    struct hg_buf got = {0};
+    char *exact = hg_resize(NULL, len == 0 ? 1 : len, 1); /* nothing after the last byte */
+    char *texts;
+
+    memcpy(exact, text, len);
+    hg_unit_parse("f", exact, len, &evidence, &errors);
+    texts = test_texts(&evidence);
+    hg_buf_str(&got, texts);
+    free(texts);
+    texts = test_texts(&errors);
+    hg_buf_str(&got, errors.len > 0 ? "!" : "");
+    hg_buf_str(&got, texts);
+    free(texts);
+    test_text(got.data, expected, __FILE__, line);
+    for (size_t i = 0; i < evidence.len; i++) {
+        CHECK_TEXT(evidence.items[i].path, "f");
+        CHECK(evidence.items[i].line > 0);
+    }
+    hg_buf_free(&got);
+    hg_findings_free(&evidence);
+    hg_findings_free(&errors);
+    free(exact);
+}
+
+#define TEXT(text, expected) check_unit(text, sizeof(text) - 1, expected, __LINE__)
+#define START(value, expected) TEXT("[Service]\nExecStart=" value, expected)
+#define RUNS "f:2: ExecStart runs "
+#define ESCAPE "!f:2: an escape in the program of ExecStart is not supported"
+#define UP "!f:2: a specifier and `..` in the program of ExecStart are not supported"
+#define QUOTES "!f:2: unbalanced quotes in ExecStart"
+
+static void test_units(void)
+{
+    /* Where the program is. */
+    START("/tmp/a", RUNS "/tmp/a");
+    START("/dev/shm/a\n", RUNS "/dev/shm/a");
+    START("/tmp/a b /tmp/c\n", RUNS "/tmp/a");
+    START("/usr/bin/a /tmp/b\n", "");
+    START("/tmpa/b\n", "");
+    START("/usr/tmp/a\n", "");
+    START("/dev/shmem/a\n", "");
+    START("/var/tmp/a\n", "");
+    START("/tmp\n", "");
+    START("tmp/a\n", "");
+    START("//tmp///a/\n", RUNS "/tmp/a");
+    START("/./tmp/./a\n", RUNS "/tmp/a");
+    START("/usr/../tmp/a\n", RUNS "/tmp/a");
+    START("/../../dev/x/../shm/a\n", RUNS "/dev/shm/a");
+    START("/tmp/../usr/bin/a\n", "");
+    START("/tmp/.../..a/a..\n", RUNS "/tmp/.../..a/a..");
+    START("%T/a\n", RUNS "/tmp/a");
+    START("/%T/%i%%\n", RUNS "/tmp/%i%");
+    START("%t/a\n", "");
+    START("/tmp/a%\n", RUNS "/tmp/a%");
+    START("/tmp/.a/b\n", RUNS "/tmp/.a/b");
+    START("%t/../tmp/a\n", UP);
+    START("/usr/%i/..\n", UP);
+    START("/usr/%i/..a\n", "");
+    START("%%/../%T/a\n", "");
+    START("%T/..\n", "");
+
+    /* What can be around it. */
+    START("-/tmp/a\n", RUNS "/tmp/a");
+    START("@/tmp/a b\n", RUNS "/tmp/a");
+    START("-@:+/tmp/a\n", RUNS "/tmp/a");
+    START("!!/tmp/a\n", RUNS "/tmp/a");
+    START("|/tmp/a\n", RUNS "/tmp/a");
+    START("-\n", "");
+    START("\"/tmp/a b\" c\n", RUNS "/tmp/a b");
+    START("'-/tmp/a' c\n", RUNS "/tmp/a");
+    START("/t\"mp\"/'a'\n", RUNS "/tmp/a");
+    START("\"/tmp/a\n", QUOTES);
+    START("/tmp/a 'b\n", RUNS "/tmp/a" QUOTES);
+    START("/t\\x6dp/a\n", ESCAPE);
+    START("/usr/bin/a \\x6d \\\" /tmp/b\n", "");
+    START(" \t /tmp/a \t\n", RUNS "/tmp/a");
+
+    /* More than one command. */
+    START("/a ; /tmp/b ; /tmp/c\n", RUNS "/tmp/b|" RUNS "/tmp/c");
+    START("/a ;\n", "");
+    START("/a /b; /tmp/c\n", "");
+    START("/a \\; /tmp/c\n", "");
+    START("/a ';' /tmp/c\n", "");
+    START("/a ;/tmp/c\n", "");
+    START("; /tmp/a\n", RUNS "/tmp/a");
+    START("/a ; ; ';' /tmp/b\n", RUNS "/tmp/b");
+    START("/a 'b ; /tmp/c\n", QUOTES);
+    START("/tmp/a\nExecStart=/tmp/b\n", RUNS "/tmp/a|f:3: ExecStart runs /tmp/b");
+    START("/tmp/a\nExecStart=\nExecStart=/b\n", ""); /* the first one never runs */
+    START("/tmp/a\nExecStart= \t\nExecStart=/tmp/b\n", "f:4: ExecStart runs /tmp/b");
+
+    /* Sections, names and comments. */
+    TEXT("ExecStart=/tmp/a\n", "");
+    TEXT("[Unit]\nExecStart=/tmp/a\n", "");
+    TEXT("[Service]\n[Unit]\nExecStart=/tmp/a\n", "");
+    TEXT("[service]\nExecStart=/tmp/a\n", "");
+    TEXT(" [Service] \n \tExecStart \t= /tmp/a\n", RUNS "/tmp/a");
+    TEXT("[Service]\n[Unit]\n[Service]\nExecStart=/tmp/a\n", "f:4: ExecStart runs /tmp/a");
+    TEXT("[Service\nExecStart=/tmp/a\n", "!f:1: not the name of a section");
+    TEXT("[Service]\nexecstart=/tmp/a\nExecStartPre=/tmp/a\nXExecStart=/tmp/a\n", "");
+    TEXT("[Service]\n#ExecStart=/tmp/a\n ; ExecStart=/tmp/b\nExecStart\n=/tmp/c\n", "");
+    TEXT("\xEF\xBB\xBF[Service]\nExecStart=/tmp/a\n", RUNS "/tmp/a");
+    TEXT("[Service]\r\nExecStart=/tmp/a\r\n", RUNS "/tmp/a");
+    TEXT("[Service]\rExecStart=/tmp/a", RUNS "/tmp/a");
+    TEXT("[Service]\nExecStart=/tmp/a\0\n", "!f: contains NUL bytes");
+    TEXT("", "");
+
+    /* Lines that go on. */
+    START("\\\n /tmp/a", RUNS "/tmp/a");
+    START("\\\r\n/tmp/a\r\n", RUNS "/tmp/a");
+    START("/a ; \\\n\r/tmp/a\n", RUNS "/tmp/a");
+    START("/a ; \\\n\n/tmp/a\n", "");
+    START("/a\r\n\n\rExecStart=/tmp/a\n", "f:4: ExecStart runs /tmp/a");
+    START("-\\\n/tmp/a\n", ""); /* there is a space between the two */
+    START("/a \\\n# one \\\n  ; /tmp/b\n ; /tmp/c\n", "");
+    START("/a \\\n /b ; \\\n/tmp/c\nExecStart=/tmp/d\n",
+          RUNS "/tmp/c|f:5: ExecStart runs /tmp/d");
+    START("/a \\\n\nExecStart=/tmp/b\n", "f:4: ExecStart runs /tmp/b");
+    START("/a \\\\\nExecStart=/tmp/b\n", "f:3: ExecStart runs /tmp/b");
+    START("/tmp/a \\", RUNS "/tmp/a");
+    TEXT("[Service]\nDescription=a \\\nExecStart=/tmp/a\n", "");
+}
+
 /* An empty file is a buffer that was never allocated. */
 static void test_empty_files(void)
 {
@@ -1093,6 +1223,7 @@ void test_unit(void)
     test_passwd();
     test_mounts();
     test_umask();
+    test_units();
     test_score();
     test_full_lists();
     test_escaping();

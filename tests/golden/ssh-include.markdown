@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `ssh-include`
 
-Score: 36/100 | 3 passed, 5 failed, 0 ignored, 17 skipped, 0 with errors
+Score: 36/100 | 3 passed, 5 failed, 0 ignored, 18 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -29,6 +29,7 @@ Score: 36/100 | 3 passed, 5 failed, 0 ignored, 17 skipped, 0 with errors
 | HG023 | high | pass | Permissions of the account files |
 | HG024 | medium | skipped | Answers to broadcast pings and resets in TIME-WAIT |
 | HG025 | medium | fail | SSH time limits for logins and lost clients |
+| HG026 | high | skipped | Service units that others can change or that run from /tmp |
 
 ### HG005: SSH root login
 

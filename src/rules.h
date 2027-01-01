@@ -35,6 +35,7 @@ enum hg_rule_index {
     HG_ACCOUNT_FILES,
     HG_BROADCASTS,
     HG_SSH_TIMES,
+    HG_UNITS,
     HG_RULES
 };
 

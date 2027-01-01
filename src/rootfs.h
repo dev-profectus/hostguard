@@ -51,6 +51,10 @@ enum hg_io hg_root_names(struct hg_root *root, const char *path, size_t max, str
  */
 const char *hg_file_read(const char *path, size_t max, struct hg_buf *out);
 
+/* True if `name`, in the directory `dir`, is a symbolic link with exactly this target. */
+bool hg_root_links_to(struct hg_root *root, const char *dir, const char *name,
+                      const char *target);
+
 enum hg_depth { HG_ITSELF, HG_ENTRIES, HG_TREE };
 
 struct hg_walk {

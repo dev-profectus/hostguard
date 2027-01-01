@@ -206,6 +206,16 @@ const struct hg_rule hg_rules[HG_RULES] = {
                       "5.1.7, 5.1.13",
                       "CWE-613: Insufficient Session Expiration; CWE-770: Allocation of "
                       "Resources Without Limits or Throttling"},
+    [HG_UNITS] = {"HG026", HG_HIGH, "Service units that others can change or that run from /tmp",
+                  "Move the program to a directory of root, as /usr/local/sbin, and change "
+                  "ExecStart. chown root:root and chmod go-w each path listed.",
+                  "systemd runs these services, mostly as root. Every user can write to /tmp and "
+                  "/dev/shm, that are also empty after a reboot: the first one to create the "
+                  "file of the program chooses what the service runs. Whoever can write to the "
+                  "unit does not even have to wait for that.",
+                  NULL,
+                  "CWE-732: Incorrect Permission Assignment for Critical Resource; CWE-379: "
+                  "Creation of Temporary File in Directory with Insecure Permissions"},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

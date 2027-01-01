@@ -12,6 +12,7 @@
 #include "sshconf.h"
 #include "sudoers.h"
 #include "test.h"
+#include "units.h"
 
 /*
  * Broken versions of valid inputs, always the same ones. Each is copied to a block of its exact
@@ -160,6 +161,9 @@ void test_mutations(void)
         "a /tmp tmpfs rw,noexec,nosuid 0 0\n / b rw 0 0\na /tmp c nodev 0 0\n";
     static const char LOGIN[] = "# UMASK 0\n\tUMASK \"027\" \nMAIL_DIR /a\nUMASK 22\nUMASK\n";
     static const char GROUP[] = "root:x:0:\nadm:x:4:a,b\nshadow:x:42:\n";
+    static const char UNIT[] =
+        "[Unit]\n# a \\\n[Service]\nExecStart=\nExecStart=-@/tmp/a \"b c\" \\\n"
+        "  ; comment\n  'd' ; \"/dev/../%T/e\" \\x41 ;\r\nExecStart=!/usr/bin/f\n";
     size_t bad = 0;
 
     for (unsigned round = 0; round < ROUNDS; round++) {
@@ -231,6 +235,14 @@ void test_mutations(void)
         hg_login_defs_parse("login.defs", text, len, &evidence, &errors);
         bad += misplaced(&errors, "login.defs") + misplaced(&evidence, "login.defs");
         bad += evidence.len + errors.len > len + 1 ? 1U : 0U;
+        hg_findings_free(&errors);
+        hg_findings_free(&evidence);
+        free(text);
+
+        text = mutate(UNIT, &len);
+        hg_unit_parse("unit", text, len, &evidence, &errors);
+        bad += misplaced(&errors, "unit") + misplaced(&evidence, "unit");
+        bad += evidence.len > len / 5 ? 1U : 0U;
         hg_findings_free(&errors);
         hg_findings_free(&evidence);
         free(text);

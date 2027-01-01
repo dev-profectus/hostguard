@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `weak`
 
-Score: 0/100 | 0 passed, 23 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
+Score: 0/100 | 0 passed, 24 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -29,6 +29,7 @@ Score: 0/100 | 0 passed, 23 failed, 0 ignored, 0 skipped, 0 with errors, 2 in th
 | HG023 | high | fail | Permissions of the account files |
 | HG024 | medium | fail | Answers to broadcast pings and resets in TIME-WAIT |
 | HG025 | medium | fail | SSH time limits for logins and lost clients |
+| HG026 | high | fail | Service units that others can change or that run from /tmp |
 
 ### HG001: TCP sockets on every interface
 
@@ -213,3 +214,11 @@ Set net.ipv4.icmp_echo_ignore_broadcasts and net.ipv4.tcp_rfc1337 to 1.
 - `ClientAliveInterval is not set (default: 0)`
 
 Set LoginGraceTime to 60 or less, but not to 0, that means no limit, and ClientAliveInterval to a value from 1 to 300.
+
+### HG026: Service units that others can change or that run from /tmp
+
+- `/etc/systemd/system/app.service: writable by its group (mode 0664, uid 0, gid 0)`
+- `/etc/systemd/system/app.service:7: ExecStart runs /tmp/app/run`
+- `/etc/systemd/system/app.service:8: ExecStart runs /dev/shm/x y`
+
+Move the program to a directory of root, as /usr/local/sbin, and change ExecStart. chown root:root and chmod go-w each path listed.

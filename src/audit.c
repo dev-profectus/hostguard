@@ -9,6 +9,7 @@
 #include "passwd.h"
 #include "sshconf.h"
 #include "sudoers.h"
+#include "units.h"
 
 #define MAX_CONFIG ((size_t)1024 * 1024)
 #define MAX_CONFIG_TOTAL ((size_t)4 * 1024 * 1024)
@@ -16,6 +17,7 @@
 #define MAX_TABLE ((size_t)16 * 1024 * 1024)
 #define MAX_SYSCTL ((size_t)4096)
 #define MAX_NAMES ((size_t)10000)
+#define MAX_UNITS ((size_t)16 * 1024 * 1024) /* the text of all of them */
 #define MAX_WEAK_DIRS 1000U
 #define MAX_PATTERN ((size_t)255) /* as a file name: fnmatch() can be slow with a long one */
 #define MAX_WALK ((size_t)200000)
@@ -696,6 +698,76 @@ static void audit_account_files(const struct audit *audit)
     hg_settle(result, applies);
 }
 
+/* --- HG026 --- */
+
+static void check_unit(struct config *config, const char *dir, const char *name,
+                       struct hg_result *result)
+{
+    struct hg_root *root = config->audit->root;
+    struct hg_buf path = {0};
+    struct hg_buf text = {0};
+    struct hg_meta meta = {0}; /* without any problem, if nothing is known */
+    enum hg_io io;
+
+    hg_buf_str(&path, dir);
+    hg_buf_str(&path, name);
+    io = hg_root_read(root, path.data, MAX_CONFIG, &text, &meta);
+    if (io == HG_IO_ERROR) {
+        hg_config_error(config->errors, (struct hg_place){path.data, 0}, root->why);
+    }
+    if (io != HG_IO_MISSING) {
+        hg_config_problems(path.data, &meta, config->owners);
+        check_way(config, path.data, &root->weak);
+    }
+    config->bytes += text.len;
+    if (config->bytes > MAX_UNITS) {
+        config->stopped = true;
+        hg_config_error(config->errors, (struct hg_place){path.data, 0},
+                        "too much text in all the units");
+    } else if (io == HG_IO_OK) {
+        hg_unit_parse(path.data, text.data, text.len, &result->evidence, &result->errors);
+    }
+    hg_buf_free(&text);
+    hg_buf_free(&path);
+}
+
+static bool is_service(const char *name)
+{
+    size_t len = strlen(name);
+
+    return len > strlen(".service") && strcmp(name + len - strlen(".service"), ".service") == 0;
+}
+
+static void audit_units(const struct audit *audit)
+{
+    const char *dir = "/etc/systemd/system/";
+    struct hg_result *result = &audit->results[HG_UNITS];
+    struct config config = {
+        .audit = audit,
+        .owners = &result->evidence,
+        .errors = &result->errors,
+    };
+    struct hg_list names = {0};
+    enum hg_io io = hg_root_names(audit->root, dir, MAX_NAMES, &names);
+
+    if (io == HG_IO_ERROR) {
+        add_error(result, dir, audit->root->why);
+    }
+    if (io != HG_IO_MISSING) {
+        check_config_dir(&config, dir);
+    }
+    for (size_t i = 0; i < names.len && !config.stopped; i++) {
+        /* A unit that is a link to /dev/null is masked: it never runs. */
+        if (is_service(names.items[i]) &&
+            !hg_root_links_to(audit->root, dir, names.items[i], "/dev/null")) {
+            check_unit(&config, dir, names.items[i], result);
+        }
+    }
+    hg_list_free(&names);
+    free(config.weak.items);
+    hg_settle(result, io != HG_IO_MISSING);
+}
+
 /* --- HG020 --- */
 
 static void judge_mount(struct hg_result *result, const char *path, const struct hg_mount *mount)
@@ -1234,6 +1306,9 @@ static void audit_rule(const struct audit *audit, enum hg_rule_index rule)
         break;
     case HG_ACCOUNT_FILES:
         audit_account_files(audit);
+        break;
+    case HG_UNITS:
+        audit_units(audit);
         break;
     case HG_MOUNTS:
         audit_mounts(audit);

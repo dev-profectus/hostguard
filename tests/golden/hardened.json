@@ -5,7 +5,7 @@
   "root": "hardened",
   "score": 100,
   "complete": true,
-  "summary": {"pass": 25, "fail": 0, "ignored": 0, "skipped": 0, "error": 0},
+  "summary": {"pass": 26, "fail": 0, "ignored": 0, "skipped": 0, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -277,6 +277,17 @@
       "status": "pass",
       "title": "SSH time limits for logins and lost clients",
       "fix": "Set LoginGraceTime to 60 or less, but not to 0, that means no limit, and ClientAliveInterval to a value from 1 to 300.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG026",
+      "severity": "high",
+      "status": "pass",
+      "title": "Service units that others can change or that run from /tmp",
+      "fix": "Move the program to a directory of root, as /usr/local/sbin, and change ExecStart. chown root:root and chmod go-w each path listed.",
       "evidence": [],
       "evidence_total": 0,
       "errors": [],

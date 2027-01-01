@@ -5,7 +5,7 @@
   "root": "hostile",
   "score": 0,
   "complete": false,
-  "summary": {"pass": 2, "fail": 7, "ignored": 0, "skipped": 1, "error": 15},
+  "summary": {"pass": 2, "fail": 7, "ignored": 0, "skipped": 1, "error": 16},
   "rules": [
     {
       "id": "HG001",
@@ -391,6 +391,21 @@
         "/etc/ssh/sshd_config:7: sshd does not accept this value"
       ],
       "errors_total": 8
+    },
+    {
+      "id": "HG026",
+      "severity": "high",
+      "status": "error",
+      "title": "Service units that others can change or that run from /tmp",
+      "fix": "Move the program to a directory of root, as /usr/local/sbin, and change ExecStart. chown root:root and chmod go-w each path listed.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/etc/systemd/system/app.service:1: not the name of a section",
+        "/etc/systemd/system/app.service:4: unbalanced quotes in ExecStart",
+        "/etc/systemd/system/app.service:5: an escape in the program of ExecStart is not supported"
+      ],
+      "errors_total": 3
     }
   ]
 }
