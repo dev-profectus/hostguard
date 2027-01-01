@@ -1,4 +1,5 @@
 #include <fcntl.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
@@ -83,6 +84,30 @@ static void check_run(const char *arguments, int code, const char *out, const ch
 
 #define RUN(arguments, code, out, err) check_run(arguments, code, out, err, __LINE__)
 
+/* A size that overflows ends the program: it never becomes a block that is too small. */
+static void test_memory_limits(void)
+{
+    for (int i = 0; i < 2; i++) {
+        volatile size_t huge = i == 0 ? SIZE_MAX / 2 + 2 : SIZE_MAX - 10;
+        int status = 0;
+        pid_t child = fork();
+
+        if (child == 0) {
+            struct hg_buf buf = {.len = 10};
+
+            close(STDERR_FILENO);
+            if (i == 0) {
+                free(hg_resize(NULL, huge, 2));
+            } else {
+                hg_buf_add(&buf, "", huge);
+            }
+            _exit(98);
+        }
+        CHECK(child > 0 && waitpid(child, &status, 0) == child);
+        CHECK(WIFEXITED(status) && WEXITSTATUS(status) == HG_EXIT_INCOMPLETE);
+    }
+}
+
 static void test_usage(void)
 {
     RUN("--help", 0, "Usage: hostguard [options]\n", "");
@@ -156,6 +181,7 @@ static void test_exit_codes(void)
     RUN("--root weak --ignore HG003 --ignore HG007 --ignore HG017 --ignore HG018 "
         "--fail-on critical", 0, TEXT "weak\n", "");
     RUN(BY_OWNER "--root weak --ignore HG005 --ignore HG007", 1, TEXT "weak\n", "");
+    RUN(BY_OWNER "--root weak --ignore HG007 --ignore HG018", 1, TEXT "weak\n", "");
     RUN(BY_OWNER "--root weak --ignore HG005 --ignore HG007 --ignore HG012 --ignore HG015 "
         "--ignore HG018", 0, TEXT "weak\n", "");
     /* An incomplete audit is never a success, and a finding weighs more. */
@@ -233,6 +259,7 @@ void test_cli(const char *binary)
 
     program = binary;
     CHECK(chdir("fixtures") == 0);
+    test_memory_limits();
     test_usage();
     test_exit_codes();
     for (size_t i = 0; i < sizeof(TREES) / sizeof(TREES[0]); i++) {

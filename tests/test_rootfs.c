@@ -149,6 +149,9 @@ static void test_files(void)
         READ("/etc/real", "error: Permission denied");
         READ("/etc/dir/file", "error: Permission denied");
         CHECK_NUMBER(hg_root_stat(&root, "/etc/real", &meta), HG_IO_OK);
+        fs_mode("tree/etc/dir", 0444); /* its names can be listed, and nothing more */
+        READ("/etc/dir/file", "error: Permission denied");
+        READ("/etc/dir/none", "error: Permission denied");
         fs_mode("tree/etc/dir", 0755);
     }
     fs_mode("tree/etc/real", 0644);

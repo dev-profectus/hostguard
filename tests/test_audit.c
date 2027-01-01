@@ -212,6 +212,8 @@ static void test_kernel_rules(void)
     CHANGE("proc/sys/fs/suid_dumpable", "2\n", "P 15F", HG_FILE_LINKS, "fs.suid_dumpable = 2");
     CHANGE("proc/sys/fs/suid_dumpable", "", "P 15E", HG_FILE_LINKS,
            "!/proc/sys/fs/suid_dumpable: not a number");
+    CHANGE("proc/sys/fs/suid_dumpable", "-\n", "P 15E", HG_FILE_LINKS,
+           "!/proc/sys/fs/suid_dumpable: not a number");
 
     CHANGE("proc/sys/kernel/yama/ptrace_scope", "0\n", "P 11F", HG_PTRACE,
            "kernel.yama.ptrace_scope = 0");
@@ -293,6 +295,8 @@ static void test_ssh_rules(void)
             "PasswordAuthentication no\nAllowTcpForwarding no\nMaxAuthTries 4\n");
     CHANGE(SSHD, SAFE "PermitRootLogin yes\n", "P 5F", HG_SSH_ROOT,
            "/etc/ssh/sshd_config:2: PermitRootLogin yes");
+    CHANGE(SSHD, SAFE "Include ~/a\n", "P 4E 5E 6E 7E 16E", HG_SSH_ROOT,
+           "!/etc/ssh/sshd_config:2: Include of a path that is not supported");
     CHANGE(SSHD, SAFE "PermitEmptyPasswords yes\n", "P 7F", HG_SSH_EMPTY,
            "/etc/ssh/sshd_config:2: PermitEmptyPasswords yes");
     CHANGE(SSHD, SAFE "Match User a\nPermitRootLogin yes\n", "P 5F", HG_SSH_ROOT,
@@ -616,6 +620,47 @@ static void test_permission_rules(void)
     fs_remove(STRANGE);
 }
 
+/* Each critical path with a file that anyone can change, and another one a level below. */
+static void test_critical_paths(void)
+{
+    static const char *const DIRS[] = {
+        "", "/etc", "/usr", "/usr/bin", "/usr/sbin", "/usr/local", "/usr/local/bin",
+        "/usr/local/sbin", "/usr/lib", "/usr/lib/systemd", "/usr/lib/systemd/system", "/bin",
+        "/sbin", "/lib", "/lib/systemd", "/lib/systemd/system",
+        "/boot",
+    };
+
+    for (size_t i = 0; i < sizeof(DIRS) / sizeof(DIRS[0]); i++) {
+        static const char *const NAMES[] = {"", "/file", "/sub", "/sub/low"};
+
+        for (size_t j = 0; j < sizeof(NAMES) / sizeof(NAMES[0]); j++) {
+            struct hg_buf path = {0};
+
+            hg_buf_str(&path, "paths");
+            hg_buf_str(&path, DIRS[i]);
+            hg_buf_str(&path, NAMES[j]);
+            if (j % 2 == 0) {
+                fs_dir(path.data);
+            } else {
+                fs_file(path.data, "");
+                fs_mode(path.data, 0666);
+            }
+            hg_buf_free(&path);
+        }
+    }
+    fs_mode("paths/usr", 0777);
+    fs_mode("paths/usr/local", 0777);
+    TREE("paths", "S 12F", HG_WORLD_WRITABLE,
+         "/bin/file (mode 0666)|/boot/file (mode 0666)|/boot/sub/low (mode 0666)|"
+         "/etc/file (mode 0666)|/etc/sub/low (mode 0666)|"
+         "/lib/systemd/system/file (mode 0666)|/lib/systemd/system/sub/low (mode 0666)|"
+         "/sbin/file (mode 0666)|/usr (mode 0777)|/usr/bin/file (mode 0666)|"
+         "/usr/lib/systemd/system/file (mode 0666)|"
+         "/usr/lib/systemd/system/sub/low (mode 0666)|/usr/local (mode 0777)|"
+         "/usr/local/bin/file (mode 0666)|/usr/local/sbin/file (mode 0666)|"
+         "/usr/sbin/file (mode 0666)");
+}
+
 static void test_whole_trees(void)
 {
     TREE("hardened", "P", HG_RULES, "");
@@ -708,6 +753,7 @@ void test_audit(void)
     test_sudoers_size();
     test_accounts();
     test_permission_rules();
+    test_critical_paths();
     TREE("hardened", "P", HG_RULES, ""); /* every change was undone */
     CHECK(chdir("..") == 0);
     CHECK_NUMBER(fs_open_descriptors(), before);

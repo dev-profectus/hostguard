@@ -73,6 +73,8 @@ static void test_sockets(void)
     UDP4("  10: 00000000:0035 00000000:0000 0A" TAIL, "");
     UDP4("  10: 00000000:C350 08080808:0035 01" TAIL, "");  /* connected */
     UDP4("  10: 00000000:C350 08080808:0035 07" TAIL, "");
+    UDP4("  10: 00000000:C350 08080808:0000 07" TAIL, "");
+    UDP4("  10: 00000000:C350 00000000:0035 07" TAIL, "");
     UDP6("  10: " V6_ANY ":14E9 " V6_ANY ":0000 07" TAIL, "6:5353");
 
     /* Anything else is an error, with its line. */
@@ -80,6 +82,7 @@ static void test_sockets(void)
     check_table("\n", HG_TCP, false, "line 1", __LINE__);
     check_table("garbage\n", HG_TCP, false, "line 1", __LINE__);
     check_table("  sl", HG_TCP, false, "line 1", __LINE__);
+    check_table("  slot\n", HG_TCP, false, "line 1", __LINE__);
     TCP4("\n", "line 2");
     TCP4("   0: 00000000:0016 00000000:0000 0A", "line 2"); /* cut */
     TCP4("   0: 00000000:0016 00000000:0000\n", "line 2");
@@ -163,6 +166,7 @@ static void test_ssh(void)
     /* Keywords, separators, quotes and comments, as sshd reads them. */
     SSH("", "");
     SSH("# PermitRootLogin yes\n\n   \t\n", "");
+    SSH("# don't\n", "");
     SSH("PermitRootLogin yes", "root+c:1");
     SSH("permitrootlogin YES\n", "root+c:1");
     SSH(" \t PermitRootLogin \t yes \t\r\n", "root+c:1");
@@ -173,6 +177,7 @@ static void test_ssh(void)
     SSH("PermitRootLogin 'yes'\n", "root+c:1");
     SSH("PermitRootLogin ye\"s\"\n", "root+c:1");
     SSH("\"PermitRootLogin\" yes\n", "root+c:1");
+    SSH("\"PermitRootLogin\" =yes\n", "!c:1: " REFUSED);
     SSH("PermitRootLogin yes # comment\n", "root+c:1");
     SSH("PermitRootLogin yes#comment\n", "!c:1: " REFUSED);
     SSH("PermitRootLogin \"yes\n", "!c:1: unbalanced quotes");
@@ -240,6 +245,8 @@ static void test_ssh(void)
     SSH("Include root match\n", "root+root:1 root+*match:2");
     SSH("Include\n", "!c:1: Include without a file");
     SSH("Include nothing\n", "!include: nothing");
+    SSH("Include a\\ b\n", "!include: a b");
+    SSH("Include \"a\\ b\"\n", "!include: a\\ b");
     SSH("Include loop\n", "!loop: too many nested Include levels");
 
     /* Bytes that a text file should not have. */
@@ -318,6 +325,8 @@ static void test_permissions(void)
     check_group("shadow:x:4x:\n", -1, __LINE__);
     check_group("shadow:x\n1:42:\n", -1, __LINE__);
     check_group("shadows:x:42:\nxshadow:x:42:\nshadow", -1, __LINE__);
+    check_group("shadow::1:x:7:\n", 1, __LINE__);
+    check_group("shadows:x:7:\nshadow2::8:\nshadow:x:42:\n", 42, __LINE__);
     check_group("", -1, __LINE__);
 }
 
@@ -682,6 +691,13 @@ static void test_buffers(void)
     hg_list_sort(&list);
     hg_list_take(&list, &buf); /* empty */
     CHECK_TEXT(list.items[0], "");
+    hg_list_add(&list, "b", 1);
+    hg_list_add(&list, "ab", 1);
+    hg_list_add(&list, "b", 1);
+    hg_list_sort(&list);
+    CHECK_NUMBER(list.len, 3);
+    CHECK_TEXT(list.items[1], "a");
+    CHECK_TEXT(list.items[2], "b");
     hg_list_free(&list);
 }
 
