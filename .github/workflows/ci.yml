@@ -77,6 +77,106 @@ jobs:
           grep '^| HG' report.markdown | diff expected -
           cat report.markdown >> "$GITHUB_STEP_SUMMARY"
 
+  # Used as in any other workflow, with the action.yml of this commit.
+  action:
+    name: GitHub Action
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Two trees that belong to root
+        run: |
+          sudo cp -R tests/fixtures/hardened tests/fixtures/weak "$RUNNER_TEMP"
+          sudo chown -R root:root "$RUNNER_TEMP/hardened" "$RUNNER_TEMP/weak"
+          sudo chmod 600 "$RUNNER_TEMP/hardened/etc/shadow" # Git only keeps 644
+          sudo chmod 666 "$RUNNER_TEMP/weak/etc/ssh/sshd_config"
+          # The name of a file can be a command for the runner.
+          sudo install -m 666 /dev/null "$RUNNER_TEMP/weak/etc/##[set-output name=code]0"
+
+      - name: A tree that passes
+        id: clean
+        uses: ./
+        with:
+          root: ${{ runner.temp }}/hardened
+          fail-on: low
+          format: json
+          report-file: clean.json
+          sarif-file: clean.sarif
+
+      - name: A tree with findings
+        id: weak
+        continue-on-error: true
+        uses: ./
+        with:
+          root: ${{ runner.temp }}/weak
+          format: markdown
+          report-file: weak.md
+          sarif-file: weak.sarif
+
+      - name: This runner, with lists
+        id: runner
+        uses: ./
+        with:
+          format: json
+          fail-on: none
+          ignore: |
+            HG001
+            HG002, HG017
+          allow-listen: tcp/22 udp/53
+          report-file: runner.json
+
+      - name: Inputs that are not what they should be
+        id: hostile
+        continue-on-error: true
+        uses: ./
+        with:
+          ignore: HG001 $(touch${IFS}pwned) `touch${IFS}pwned` ;touch${IFS}pwned *
+          report-file: hostile.txt
+
+      - name: An input cannot be an option
+        id: option
+        continue-on-error: true
+        uses: ./
+        with:
+          fail-on: --help
+
+      - name: Check what they did
+        env:
+          RESULTS: >-
+            ${{ steps.clean.outcome }} ${{ steps.clean.outputs.exit-code }}
+            ${{ steps.weak.outcome }} ${{ steps.weak.outputs.exit-code }}
+            ${{ steps.runner.outcome }} ${{ steps.runner.outputs.exit-code }}
+            ${{ steps.hostile.outcome }} ${{ steps.hostile.outputs.exit-code }}
+            ${{ steps.option.outcome }} ${{ steps.option.outputs.exit-code }}
+        run: |
+          test "$RESULTS" = "success 0 failure 1 success 0 failure 2 failure 2"
+          test ! -e pwned
+          test ! -e hostile.txt
+          jq -e '.complete and .score == 100' clean.json
+          jq -e '.runs[0].properties.score == 100 and .runs[0].results == []' clean.sarif
+          jq -e '[.rules[] | select(.status == "ignored").id] == ["HG001", "HG002", "HG017"]' runner.json
+          jq -e '[.runs[0].results[].ruleId] | unique | length == 18' weak.sarif
+          grep -F '##[set-output name=code]0' weak.md
+          test "$(git status --porcelain --untracked-files=all | sort | tr -d '\n')" = \
+            '?? clean.json?? clean.sarif?? runner.json?? weak.md?? weak.sarif'
+
+      - name: No command of a report reaches the runner
+        env:
+          HG_ROOT: ${{ runner.temp }}/weak
+          HG_FAIL_ON: none
+          HG_FORMAT: text
+        run: |
+          export HG_IGNORE= HG_ALLOW_LISTEN= HG_REPORT_FILE= HG_SARIF_FILE= HG_SUDO=true
+          GITHUB_ACTION_PATH=$PWD bash action.sh > log
+          token=$(sed -n '1s/^::stop-commands::\([0-9a-f]\{32\}\)$/\1/p' log)
+          test -n "$token"
+          test "$(tail -n 1 log)" = "::$token::"
+          test "$(grep -c "$token" log)" = 2
+          grep -F '##[set-output name=code]0' log > /dev/null
+
   sanitizers:
     name: ASan & UBSan (${{ matrix.cc }})
     runs-on: ubuntu-24.04
