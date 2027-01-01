@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.3.0] - 2027-01-01
 A host that passed with `0.2.0` can now fail with the same options: `HG019` is high, and `HG020` to `HG022` count with `--fail-on medium` or `low`. `HG020` fails where systemd mounts `/dev/shm`, as it does not use `noexec`, and `HG022` with the default umask of most distributions. Use `--baseline` or `--ignore` for what you accept.
 
 ### Added
@@ -9,9 +9,17 @@ A host that passed with `0.2.0` can now fail with the same options: `HG019` is h
 - `/tmp` and `/dev/shm` mounted without `noexec`, `nosuid` or `nodev` (`HG020`).
 - Partial address space randomization and SYN cookies that are off (`HG021`).
 - A default `UMASK` more open than `027`, or not set (`HG022`).
+- `docs/SECURITY_AUDIT.md` has a second review, of the code of this version.
 
 ### Changed
 - The JSON has up to 1000 findings and errors of each rule, as the SARIF. It had 20.
+- The findings of `HG017` say who can use sudo, where and as whom, and the ones of a `Match` block say which one. With a report of `0.2.0` as the baseline they are new, and GitHub code scanning opens their alerts again.
+
+### Security
+- Many links through long paths, in the directories of cron or `sudoers`, could keep the audit busy for hours. Over one million steps for the whole audit, they are now errors.
+
+### Fixed
+- Only the first directory that others can change was reported on the way to a file, for `HG004` and `HG017`. Now all of them are.
 
 ## [0.2.0] - 2027-01-01
 A host that passed with `0.1.0` can now fail, also with the default `--fail-on high`: `HG015` fails where systemd-coredump is in use, and `HG017` with the `NOPASSWD: ALL` of many cloud images. Without root, `HG017` ends in an error, because only root can read `sudoers`. Use `--ignore` for what you accept.
