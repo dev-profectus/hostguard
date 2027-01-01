@@ -1,0 +1,158 @@
+## hostguard @VERSION@: `weak`
+
+Score: 0/100 | 0 passed, 16 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
+
+| Rule | Severity | Status | Check |
+| --- | --- | --- | --- |
+| HG001 | medium | fail | TCP sockets on every interface |
+| HG002 | low | fail | UDP sockets on every interface |
+| HG003 | critical | fail | Permissions of /etc/shadow |
+| HG004 | high | fail | Permissions of the SSH server configuration |
+| HG005 | high | baseline | SSH root login |
+| HG006 | medium | fail | SSH password login |
+| HG007 | critical | fail | SSH empty passwords |
+| HG008 | medium | fail | Packet forwarding between interfaces |
+| HG009 | medium | fail | Source address validation (rp_filter) |
+| HG010 | low | fail | Kernel addresses and log hidden from users |
+| HG011 | medium | fail | Restricted ptrace (Yama) |
+| HG012 | high | fail | World-writable critical paths |
+| HG013 | medium | fail | ICMP redirects and source routing |
+| HG014 | medium | fail | Unprivileged BPF and kexec disabled |
+| HG015 | high | fail | Protected links and SUID core dumps |
+| HG016 | medium | fail | SSH forwarding and login attempts |
+| HG017 | critical | fail | Sudo without a password and sudoers permissions |
+| HG018 | critical | baseline | Other accounts with UID 0 and passwords in /etc/passwd |
+
+### HG001: TCP sockets on every interface
+
+- `tcp 0.0.0.0:8080`
+- `tcp [::]:3000`
+- In the baseline: `tcp 0.0.0.0:22`
+- In the baseline: `tcp [::]:22`
+
+Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen.
+
+### HG002: UDP sockets on every interface
+
+- `udp 0.0.0.0:111`
+- `udp [::]:5353`
+
+Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen.
+
+### HG003: Permissions of /etc/shadow
+
+- `/etc/shadow: not owned by root (mode 0666, uid 1000, gid 1000)`
+- `/etc/shadow: open to every user (mode 0666, uid 1000, gid 1000)`
+- `/etc/shadow: readable by a group other than root or shadow (mode 0666, uid 1000, gid 1000)`
+- `/etc/shadow: writable by its group (mode 0666, uid 1000, gid 1000)`
+
+chown root:shadow /etc/shadow && chmod 0640 /etc/shadow (root:root and 0600 where there is no shadow group).
+
+### HG004: Permissions of the SSH server configuration
+
+- `/etc/ssh/sshd_config: writable by every user (mode 0666, uid 0, gid 0)`
+- `/etc/ssh/sshd_config: writable by its group (mode 0666, uid 0, gid 0)`
+
+chown root:root and chmod go-w each file listed.
+
+### HG005: SSH root login
+
+- In the baseline: `/etc/ssh/sshd_config:1: PermitRootLogin yes`
+
+### HG006: SSH password login
+
+- `/etc/ssh/sshd_config:2: PasswordAuthentication yes`
+- `KbdInteractiveAuthentication is not set (default: yes), and UsePAM is yes`
+
+Set PasswordAuthentication and KbdInteractiveAuthentication to no, and log in with keys.
+
+### HG007: SSH empty passwords
+
+- `/etc/ssh/sshd_config:3: PermitEmptyPasswords yes`
+
+Set PermitEmptyPasswords to no.
+
+### HG008: Packet forwarding between interfaces
+
+- `net.ipv4.ip_forward = 1`
+- `net.ipv6.conf.all.forwarding = 1`
+
+Set each value listed to 0. Routers and container hosts need it: use --ignore HG008.
+
+### HG009: Source address validation (rp_filter)
+
+- `net.ipv4.conf.eth0.rp_filter = 0`
+- `net.ipv4.conf.wlan0.rp_filter = 0`
+
+Set net.ipv4.conf.all.rp_filter to 1, or to 2 with asymmetric routes.
+
+### HG010: Kernel addresses and log hidden from users
+
+- `kernel.dmesg_restrict = 0`
+- `kernel.kptr_restrict = 0`
+
+Set kernel.kptr_restrict and kernel.dmesg_restrict to 1.
+
+### HG011: Restricted ptrace (Yama)
+
+- `kernel.yama.ptrace_scope = 0`
+
+Enable the Yama security module and set kernel.yama.ptrace_scope to 1.
+
+### HG012: World-writable critical paths
+
+- `/etc/cron.d (mode 0777)`
+- `/etc/cron.d/job (mode 0666)`
+- `/etc/shadow (mode 0666)`
+- `/etc/ssh/sshd_config (mode 0666)`
+- `/usr/bin/tool (mode 0777)`
+
+chmod o-w each path listed.
+
+### HG013: ICMP redirects and source routing
+
+- `net.ipv4.conf.all.accept_source_route = 1`
+- `net.ipv4.conf.eth0.accept_redirects = 1`
+- `net.ipv4.conf.wlan0.accept_source_route = 1`
+- `net.ipv6.conf.all.accept_source_route = 1`
+- `net.ipv6.conf.eth0.accept_redirects = 1`
+- `net.ipv6.conf.eth0.accept_source_route = 1`
+
+Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and net.ipv6.conf.all, and in each interface listed: IPv6 does not look at net.ipv6.conf.all.accept_redirects.
+
+### HG014: Unprivileged BPF and kexec disabled
+
+- `kernel.kexec_load_disabled = 0`
+- `kernel.unprivileged_bpf_disabled = 0`
+
+Set kernel.unprivileged_bpf_disabled and kernel.kexec_load_disabled to 1. Neither can go back to 0 without a reboot, and kdump has to load its kernel before.
+
+### HG015: Protected links and SUID core dumps
+
+- `fs.protected_symlinks = 0`
+- `fs.suid_dumpable = 2`
+- In the baseline: `fs.protected_hardlinks = 0`
+
+Set fs.protected_hardlinks and fs.protected_symlinks to 1, and fs.suid_dumpable to 0. systemd-coredump sets the last one to 2.
+
+### HG016: SSH forwarding and login attempts
+
+- `/etc/ssh/sshd_config:5: X11Forwarding yes`
+- `/etc/ssh/sshd_config:6: MaxAuthTries 10`
+- `AllowTcpForwarding is not set (default: yes)`
+
+Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes, and MaxAuthTries to 4 or less.
+
+### HG017: Sudo without a password and sudoers permissions
+
+- `/etc/sudoers: writable by its group (mode 0664, uid 0, gid 0)`
+- `/etc/sudoers:1: Defaults !authenticate`
+- `/etc/sudoers:2: NOPASSWD: ALL`
+
+Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the commands that need it. chown root:root and chmod go-w each path listed.
+
+### HG018: Other accounts with UID 0 and passwords in /etc/passwd
+
+- In the baseline: `/etc/passwd:2: toor has UID 0`
+- In the baseline: `/etc/passwd:3: guest has no password`
+- In the baseline: `/etc/passwd:4: old has a password field that is not x`

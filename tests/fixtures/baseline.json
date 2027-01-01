@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "tool": "hostguard",
+  "rules": [
+    {"id": "HG001", "evidence": ["tcp 0.0.0.0:22", "tcp [::]:22", "tcp 0.0.0.0:443"]},
+    {"id": "HG005", "evidence": ["/etc/ssh/sshd_config:12: PermitRootLogin yes"]},
+    {"id": "HG013", "evidence": []},
+    {"id": "HG015", "evidence": ["fs.protected_hardlinks = 0", "fs.suid_dumpable = 1"]},
+    {"id": "HG018", "evidence": ["/etc/passwd:2: toor has UID 0", "/etc/passwd:3: guest has no password"],
+     "baseline": ["/etc/passwd:9: old has a password field that is not x"]}
+  ]
+}

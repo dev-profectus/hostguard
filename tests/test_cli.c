@@ -195,7 +195,8 @@ static void test_exit_codes(void)
     RUN(SOCKETS " --allow-listen udp/5353", 0, TEXT "sockets\n", "");
 }
 
-static void check_golden(const char *tree, const char *format)
+/* `name` is the one of the reference, for the audit of `tree` with `more` arguments. */
+static void check_golden(const char *name, const char *tree, const char *more, const char *format)
 {
     struct hg_buf path = {0};
     struct hg_buf arguments = {0};
@@ -207,6 +208,7 @@ static void check_golden(const char *tree, const char *format)
 
     hg_buf_str(&arguments, "--fail-on none --root ");
     hg_buf_str(&arguments, tree);
+    hg_buf_str(&arguments, more);
     hg_buf_str(&arguments, " --format ");
     hg_buf_str(&arguments, format);
     first = run_program(arguments.data, NULL);
@@ -214,7 +216,7 @@ static void check_golden(const char *tree, const char *format)
     CHECK_TEXT(second.out, first.out);
     if (geteuid() == 0) {
         hg_buf_str(&path, "../golden/");
-        hg_buf_str(&path, tree);
+        hg_buf_str(&path, name);
         hg_buf_str(&path, ".");
         hg_buf_str(&path, format);
         golden = fs_read(path.data);
@@ -233,6 +235,66 @@ static void check_golden(const char *tree, const char *format)
     hg_buf_free(&path);
     hg_buf_free(&arguments);
     hg_buf_free(&expected);
+}
+
+/* A report with these options is the baseline of the next one. */
+static void save_baseline(const char *arguments)
+{
+    struct run result = run_program(arguments, NULL);
+
+    CHECK_NUMBER(result.code, 0);
+    fs_file("saved.json", result.out);
+    free_run(&result);
+}
+
+#define REFUSED "hostguard: could not use the --baseline file: "
+
+static void test_baseline_option(void)
+{
+    save_baseline("--root weak --format json --fail-on none");
+    RUN("--root weak --fail-on low --baseline saved.json", 0, TEXT "weak\n", "");
+    /* A report with a baseline has everything that the next one needs. */
+    save_baseline("--root weak --format json --fail-on low --baseline saved.json");
+    RUN("--root weak --fail-on low --baseline=saved.json", 0, TEXT "weak\n", "");
+    /* What is new fails. */
+    fs_file("weak/proc/sys/fs/suid_dumpable", "1\n");
+    RUN("--root weak --baseline saved.json", 1, TEXT "weak\n", "");
+    RUN("--root weak --baseline saved.json --fail-on critical", 0, TEXT "weak\n", "");
+    RUN("--root weak --baseline saved.json --ignore HG015", 0, TEXT "weak\n", "");
+    fs_file("weak/proc/sys/fs/suid_dumpable", "2\n");
+
+    /* An error is not in it, as what could not be read may be anything. */
+    fs_file("weak/proc/sys/kernel/kptr_restrict", "x\n");
+    RUN("--root weak --baseline saved.json", 3, TEXT "weak\n", "");
+    fs_file("weak/proc/sys/kernel/kptr_restrict", "0\n");
+    fs_remove("saved.json");
+
+    RUN("--baseline", 2, "", "hostguard: missing value: \"--baseline\"\n");
+    RUN("--baseline=", 2, "", "hostguard: empty file name: \"--baseline\"\n");
+    RUN("--baseline baseline.json --nothing", 2, "", "hostguard: unknown option: \"--nothing\"\n");
+    RUN("--root weak --baseline none", 2, "", REFUSED "No such file or directory\n");
+    RUN("--root weak --baseline weak", 2, "", REFUSED "not a regular file\n");
+    RUN("--root weak --baseline /dev/zero", 2, "", REFUSED "not a regular file\n");
+    RUN("--root weak --fail-on none --baseline weak/etc/passwd", 2, "",
+        REFUSED "line 1: not a JSON report of hostguard\n");
+    RUN("--root weak --baseline ../golden/weak.sarif", 2, "", REFUSED "line ");
+    fs_fifo("fifo");
+    RUN("--root weak --baseline fifo", 2, "", REFUSED "not a regular file\n");
+    fs_remove("fifo");
+    fs_file("empty", "");
+    RUN("--root weak --baseline empty", 2, "", REFUSED "line 1: empty\n");
+    fs_remove("empty");
+    fs_link("baseline.json", "link");
+    RUN("--root weak --fail-on none --baseline link", 0, TEXT "weak\n", "");
+    fs_remove("link");
+
+    /* One byte over the limit, and not a byte of it is looked at. */
+    fs_file("big", "{");
+    CHECK(truncate("big", 16 * 1024 * 1024) == 0);
+    RUN("--root weak --baseline big", 2, "", REFUSED "line 1: not valid JSON\n");
+    CHECK(truncate("big", 16 * 1024 * 1024 + 1) == 0);
+    RUN("--root weak --baseline big", 2, "", REFUSED "larger than the limit\n");
+    fs_remove("big");
 }
 
 static void test_live_system(void)
@@ -264,9 +326,13 @@ void test_cli(const char *binary)
     test_exit_codes();
     for (size_t i = 0; i < sizeof(TREES) / sizeof(TREES[0]); i++) {
         for (size_t j = 0; j < sizeof(FORMATS) / sizeof(FORMATS[0]); j++) {
-            check_golden(TREES[i], FORMATS[j]);
+            check_golden(TREES[i], TREES[i], "", FORMATS[j]);
         }
     }
+    for (size_t i = 0; i < sizeof(FORMATS) / sizeof(FORMATS[0]); i++) {
+        check_golden("baseline", "weak", " --baseline baseline.json", FORMATS[i]);
+    }
+    test_baseline_option();
     test_live_system();
     CHECK(chdir("..") == 0);
 }

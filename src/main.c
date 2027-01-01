@@ -4,10 +4,12 @@
 #include <string.h>
 
 #include "audit.h"
+#include "baseline.h"
 #include "report.h"
 
 #define EXIT_FINDINGS 1
 #define EXIT_USAGE 2
+#define MAX_BASELINE ((size_t)16 * 1024 * 1024)
 
 static const char USAGE[] =
     "Usage: hostguard [options]\n"
@@ -20,12 +22,14 @@ static const char USAGE[] =
     "  --allow-listen <port>   Port that may listen on every interface, as tcp/22 or udp/53;\n"
     "                          can be repeated\n"
     "  --ignore <rule>         Accept the risk of a rule, as HG008; can be repeated\n"
+    "  --baseline <file>       Accept the findings of an earlier report in JSON: only new ones\n"
+    "                          count for --fail-on and the score\n"
     "  --list-rules            Show the rules and exit\n"
     "  --version               Show the version and exit\n"
     "  --help                  Show this help and exit\n"
     "\n"
-    "Exit codes: 0 nothing at the --fail-on severity or above, 1 something is, 2 wrong usage,\n"
-    "3 the audit is incomplete.\n";
+    "Exit codes: 0 nothing at the --fail-on severity or above, 1 something is, 2 wrong usage\n"
+    "or baseline, 3 the audit is incomplete.\n";
 
 typedef void report_function(const struct hg_report *report, struct hg_buf *out);
 
@@ -41,6 +45,7 @@ static const struct {
 
 struct arguments {
     const char *root;
+    const char *baseline; /* NULL without one */
     report_function *format;
     bool can_fail;
     enum hg_severity threshold;
@@ -91,6 +96,10 @@ static int set_option(struct arguments *arguments, const char *name, const char 
         arguments->root = value;
         return *value == '\0' ? usage_error("empty directory", name) : 0;
     }
+    if (strcmp(name, "--baseline") == 0) {
+        arguments->baseline = value;
+        return *value == '\0' ? usage_error("empty file name", name) : 0;
+    }
     if (strcmp(name, "--format") == 0) {
         for (size_t i = 0; i < sizeof(FORMATS) / sizeof(FORMATS[0]); i++) {
             if (strcmp(value, FORMATS[i].name) == 0) {
@@ -132,7 +141,7 @@ static int set_option(struct arguments *arguments, const char *name, const char 
 static bool takes_value(const char *name)
 {
     static const char *const NAMES[] = {"--root", "--format", "--fail-on", "--allow-listen",
-                                        "--ignore"};
+                                        "--ignore", "--baseline"};
 
     for (size_t i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]); i++) {
         if (strcmp(name, NAMES[i]) == 0) {
@@ -193,7 +202,29 @@ static int list_rules(void)
     return code;
 }
 
-static int run(const struct arguments *arguments)
+/* Returns 0 or an exit code. Nothing of the file is printed, as it may be any file. */
+static int read_baseline(const char *path, struct hg_baseline *baseline)
+{
+    struct hg_buf text = {0};
+    size_t line = 0;
+    const char *why = hg_file_read(path, MAX_BASELINE, &text);
+
+    if (why == NULL) {
+        why = hg_baseline_parse(baseline, text.data, text.len, &line);
+    }
+    hg_buf_free(&text);
+    if (why == NULL) {
+        return 0;
+    }
+    fputs("hostguard: could not use the --baseline file: ", stderr);
+    if (line > 0) {
+        fprintf(stderr, "line %zu: ", line);
+    }
+    fprintf(stderr, "%s\n", why);
+    return EXIT_USAGE;
+}
+
+static int run(const struct arguments *arguments, const struct hg_baseline *baseline)
 {
     struct hg_report report = {.root = arguments->root};
     struct hg_root root;
@@ -206,6 +237,9 @@ static int run(const struct arguments *arguments)
     }
     hg_audit(&root, &arguments->options, &report);
     hg_root_close(&root);
+    if (arguments->baseline != NULL) {
+        hg_baseline_apply(baseline, &report);
+    }
     arguments->format(&report, &text);
     code = print(text.data, text.len);
     if (code == 0 && arguments->can_fail && hg_failed_at(&report, arguments->threshold)) {
@@ -225,6 +259,7 @@ int main(int argc, char **argv)
         .can_fail = true,
         .threshold = HG_HIGH,
     };
+    struct hg_baseline baseline = {0};
     int code;
 
     /* These three win over anything else in the command line. */
@@ -240,12 +275,16 @@ int main(int argc, char **argv)
         }
     }
     code = parse_arguments(argc, argv, &arguments);
+    if (code == 0 && arguments.baseline != NULL) {
+        code = read_baseline(arguments.baseline, &baseline);
+    }
     if (code == 0) {
         arguments.options.live = arguments.root == NULL;
         arguments.root = arguments.options.live ? "/" : arguments.root;
         arguments.options.allowed = arguments.allowed;
-        code = run(&arguments);
+        code = run(&arguments, &baseline);
     }
+    hg_baseline_free(&baseline);
     free(arguments.allowed);
     return code;
 }

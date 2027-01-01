@@ -291,6 +291,29 @@ enum hg_io hg_root_read(struct hg_root *root, const char *path, size_t max, stru
     return result;
 }
 
+const char *hg_file_read(const char *path, size_t max, struct hg_buf *out)
+{
+    struct hg_root none = {.fd = -1};
+    struct stat st;
+    int fd = -1;
+
+    if (stat(path, &st) != 0) {
+        fail(&none, strerror(errno));
+    } else if (!S_ISREG(st.st_mode)) {
+        fail(&none, "not a regular file");
+    } else if ((fd = open(path, OPEN_FILE & ~O_NOFOLLOW)) < 0 || fstat(fd, &st) != 0) {
+        fail(&none, strerror(errno));
+    } else if (!S_ISREG(st.st_mode)) {
+        fail(&none, "not a regular file");
+    } else {
+        read_all(&none, fd, max, out);
+    }
+    if (fd >= 0) {
+        close(fd);
+    }
+    return none.why;
+}
+
 /* NULL at the end, or on an error if `*why` was set. Skips "." and "..". */
 static const char *next_name(DIR *dir, const char **why)
 {

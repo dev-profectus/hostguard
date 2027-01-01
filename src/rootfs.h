@@ -45,6 +45,12 @@ enum hg_io hg_root_read(struct hg_root *root, const char *path, size_t max, stru
 /* The sorted names in a directory; more than `max` is an error. */
 enum hg_io hg_root_names(struct hg_root *root, const char *path, size_t max, struct hg_list *out);
 
+/*
+ * A file that the user named in the command line, with the rules of hg_root_read() but outside of
+ * any root, as a link there is their own choice. Returns NULL or what went wrong.
+ */
+const char *hg_file_read(const char *path, size_t max, struct hg_buf *out);
+
 enum hg_depth { HG_ITSELF, HG_ENTRIES, HG_TREE };
 
 struct hg_walk {
