@@ -1,0 +1,54 @@
+name: hostguard
+description: Read-only hardening audit of a Linux runner, or of an unpacked root file system
+author: dev-profectus
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  root:
+    description: Directory with the system tree to audit, instead of the runner
+    default: ""
+  fail-on:
+    description: "Lowest severity that fails the step: none, low, medium, high or critical"
+    default: high
+  format:
+    description: "Format of the report in the log: text, json, markdown or sarif. With markdown, it also goes to the summary of the job"
+    default: text
+  ignore:
+    description: Rules whose risk is accepted, as HG008, separated by spaces, commas or new lines
+    default: ""
+  allow-listen:
+    description: Ports that may listen on every interface, as tcp/22, separated by spaces, commas or new lines
+    default: ""
+  report-file:
+    description: File for a copy of the report
+    default: ""
+  sarif-file:
+    description: File for a SARIF report with the same rules, for GitHub code scanning
+    default: ""
+  sudo:
+    description: Use sudo when it needs no password. Without root, some rules end in an error
+    default: "true"
+
+outputs:
+  exit-code:
+    description: "Exit code of hostguard: 0 passed, 1 findings, 2 wrong inputs, 3 incomplete"
+    value: ${{ steps.audit.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    # The inputs only go through the environment: inside `run`, they would be part of the script.
+    - id: audit
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/action.sh"
+      env:
+        HG_ROOT: ${{ inputs.root }}
+        HG_FAIL_ON: ${{ inputs.fail-on }}
+        HG_FORMAT: ${{ inputs.format }}
+        HG_IGNORE: ${{ inputs.ignore }}
+        HG_ALLOW_LISTEN: ${{ inputs.allow-listen }}
+        HG_REPORT_FILE: ${{ inputs.report-file }}
+        HG_SARIF_FILE: ${{ inputs.sarif-file }}
+        HG_SUDO: ${{ inputs.sudo }}
