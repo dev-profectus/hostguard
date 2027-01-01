@@ -53,6 +53,7 @@ struct hg_ssh {
     size_t len;
     size_t cap;
     size_t rest[HG_SSH_KEYS]; /* 1 + the position of what hg_ssh_find() returns, or 0 */
+    bool set[HG_SSH_KEYS];    /* in the current Match block, where the first value wins too */
     struct hg_list files; /* the names that the settings point to */
     struct hg_findings errors;
     hg_ssh_include *include;

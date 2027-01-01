@@ -221,7 +221,9 @@ static void test_ssh(void)
     /* The first value wins, except that every Match block can bring its own. */
     SSH("PermitRootLogin no\nPermitRootLogin yes\n", "root-c:1");
     SSH("PermitRootLogin no\nMatch User a\n  PermitRootLogin yes\n", "root-c:1 root+*c:3");
-    SSH("Match User a\nPermitRootLogin yes\nPermitRootLogin yes\n", "root+*c:2 root+*c:3");
+    SSH("Match User a\nPermitRootLogin yes\nPermitRootLogin yes\n", "root+*c:2");
+    SSH("Match User a\nPermitRootLogin no\nPermitRootLogin yes\nMatch User b\n"
+        "PermitRootLogin yes\n", "root-*c:2 root+*c:5");
     SSH("Match User a\nX y\nMatch all\nPermitRootLogin yes\n", "root+@c:4");
     SSH("Match ALL\nPermitRootLogin yes\n", "root+@c:2");
     SSH("PermitRootLogin yes\nMatch all\nPermitRootLogin no\n", "root+c:1 root-@c:3");
@@ -239,6 +241,12 @@ static void test_ssh(void)
     SSH("PermitRootLogin no\nInclude root\n", "root-c:1");
     SSH("Include match\nPermitRootLogin no\n", "root+*match:2 root-c:2");
     SSH("Match User a\nInclude root\n", "root+*root:1");
+    SSH("Match User a\nInclude root\nPermitRootLogin no\n", "root+*root:1");
+    SSH("Match User a\nPermitRootLogin no\nInclude root\n", "root-*c:2");
+    /* A block in the included file is another one, and after it the first goes on. */
+    SSH("Match User a\nPermitRootLogin no\nInclude match\nPermitRootLogin yes\n",
+        "root-*c:2 root+*match:2");
+    SSH("Match User a\nInclude match\nPermitRootLogin yes\n", "root+*match:2 root+*c:3");
     SSH("Match User a\nInclude all\n", "root+*all:2");
     SSH("Match all\nInclude root\n", "root+@root:1");
     SSH("Include all\nPermitRootLogin no\n", "root+@all:2");
@@ -702,7 +710,7 @@ static void test_ssh_limits(void)
     CHECK_NUMBER(ssh.errors.len, 1);
     hg_ssh_free(&ssh);
 
-    hg_ssh_parse(&ssh, "c", "Match User a\nUseDNS no\nX11Forwarding no\nX11Forwarding no\n", 57,
+    hg_ssh_parse(&ssh, "c", "Match User a\nUseDNS no\nX11Forwarding no\nMaxAuthTries 22\n", 56,
                  0, HG_SSH_GLOBAL);
     CHECK_NUMBER(ssh.len, 2);
     CHECK(ssh.items[0].file == ssh.items[1].file); /* a copy in each could be gigabytes */

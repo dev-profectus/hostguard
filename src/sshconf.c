@@ -27,6 +27,8 @@ struct context {
     unsigned depth;
     enum hg_ssh_scope outer; /* where the file itself was included */
     enum hg_ssh_scope *scope;
+    bool *has_match;
+    bool *set; /* before the first Match of the file: what hg_ssh.set goes back to after it */
 };
 
 static bool same_word(const char *text, const char *lower)
@@ -197,6 +199,12 @@ static void set_option(struct hg_ssh *ssh, enum hg_ssh_key key, const struct hg_
     if (before != NULL && (before->scope == scope || before->scope == HG_SSH_MATCH_ALL)) {
         return;
     }
+    if (scope == HG_SSH_MATCH) {
+        if (ssh->set[key]) {
+            return;
+        }
+        ssh->set[key] = true;
+    }
     ssh->items = hg_grow(ssh->items, ssh->len, &ssh->cap, sizeof(*ssh->items));
     ssh->items[ssh->len++] = (struct hg_ssh_setting){
         .key = key,
@@ -217,6 +225,11 @@ static void apply(struct hg_ssh *ssh, const char *keyword, const struct hg_list 
         bool all = arguments->len == 1 && same_word(arguments->items[0], "all");
 
         *in->scope = all && in->outer != HG_SSH_MATCH ? HG_SSH_MATCH_ALL : HG_SSH_MATCH;
+        if (!*in->has_match) {
+            memcpy(in->set, ssh->set, sizeof(ssh->set));
+            *in->has_match = true;
+        }
+        memset(ssh->set, 0, sizeof(ssh->set));
         return;
     }
     if (same_word(keyword, "include")) {
@@ -266,6 +279,8 @@ void hg_ssh_parse(struct hg_ssh *ssh, const char *file, const char *text, size_t
     const char *cursor = text;
     const char *end;
     enum hg_ssh_scope current = scope;
+    bool has_match = false;
+    bool set[HG_SSH_KEYS];
     size_t number = 1;
 
     if (depth > HG_SSH_MAX_DEPTH) {
@@ -287,7 +302,13 @@ void hg_ssh_parse(struct hg_ssh *ssh, const char *file, const char *text, size_t
     while (cursor < end) {
         const char *stop = memchr(cursor, '\n', (size_t)(end - cursor));
         const struct context in = {
-            .at = {file, number}, .depth = depth, .outer = scope, .scope = &current};
+            .at = {file, number},
+            .depth = depth,
+            .outer = scope,
+            .scope = &current,
+            .has_match = &has_match,
+            .set = set,
+        };
 
         if (stop == NULL) {
             stop = end;
@@ -295,5 +316,8 @@ void hg_ssh_parse(struct hg_ssh *ssh, const char *file, const char *text, size_t
         parse_line(ssh, cursor, stop, &in);
         cursor = stop < end ? stop + 1 : end;
         number++;
+    }
+    if (has_match) { /* its last block ends here, and the one that included it goes on */
+        memcpy(ssh->set, set, sizeof(set));
     }
 }
