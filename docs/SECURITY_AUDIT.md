@@ -1,6 +1,9 @@
 # Security audit
 
-A review of all the C code of hostguard, done as an attacker would, on 2027-01-01 over the code after `0.1.0` (`128fd16`). It is a review by the project itself, and not by an independent third party. The fixes are in `0.2.0`.
+Two reviews of hostguard, done as an attacker would, on 2027-01-01. They are by the project itself, and not by an independent third party.
+
+- **[First](#findings):** all the C code after `0.1.0` (`128fd16`), with 18 rules. The fixes are in `0.2.0`.
+- **[Second](#second-review-030):** what came after `0.2.0` (`556cc02`): `--baseline`, HG019 to HG022 and the input `baseline` of the GitHub Action, and what they share with the rest. The fixes are in `0.3.0`.
 
 ## Who the attacker is
 
@@ -11,7 +14,9 @@ hostguard runs as root and reads files that others may control. Two cases matter
 
 Whoever can already write as root on the running system is out of scope: they do not need hostguard.
 
-Severity: `P0` runs code or leaves the tree. `P1` uses up the machine, or hides from a rule what the rule is about. `P2` is a wrong or misleading result with less at stake.
+Severity: `P0` runs code or leaves the tree. `P1` uses up the machine, or hides from a rule what the rule is about. `P2` is a wrong or misleading result with less at stake, and `P3` a gap that few systems have.
+
+The baseline brings a third case: **whoever proposes a change to an audited tree**, as in a pull request, wants something new to pass as something that was already accepted. Whoever can change the baseline itself needs no trick, so it has to be reviewed like code.
 
 ## Findings
 
@@ -141,3 +146,101 @@ And what it cannot see:
 - What changes while it runs. Each file is read once and whole, but two files may be from different moments.
 
 Reading a tree from a network or FUSE file system can block for as long as that file system wants: there is no time limit. Use `timeout` for one that you do not trust.
+
+## Second review (`0.3.0`)
+
+No `P0` was found. All of these are fixed, each one in its own commit with a test that fails without the fix. H11, H13, H14 and H15 also were in `0.2.0`, where there was no baseline to hide them.
+
+| | Severity | Where | Problem |
+| :--- | :--- | :--- | :--- |
+| [H11](#h11) | `P1` | `rootfs.c` | The links of a directory of cron can take hours |
+| [H12](#h12) | `P2` | `baseline.c` | Line numbers with thousands of digits take minutes |
+| [H13](#h13) | `P2` | `audit.c`, `rootfs.c` | Only the first directory that others can change is reported |
+| [H14](#h14) | `P2` | `sudoers.c` | A baseline accepts `NOPASSWD: ALL` for another user |
+| [H15](#h15) | `P2` | `sshconf.c` | A baseline accepts another `Match` block |
+| [H16](#h16) | `P2` | `logindefs.c` | HG022 passes with an open umask in each session |
+| [H17](#h17) | `P3` | `audit.c` | HG022 is skipped on openSUSE |
+| [H18](#h18) | `P3` | `audit.c` | HG019 does not look at `/etc/anacrontab` and `/etc/cron.yearly` |
+| [H19](#h19) | `P2` | `action.sh` | The action can write over its own baseline, and hide what is new |
+
+### H11
+**The links of a directory of cron can take hours.** Each path has 40 links at most, as in the kernel, but each link can have 2000 steps and a directory 10,000 names.
+
+- **Proof:** 200 links in `/etc/cron.daily` to a chain of 39 links of 1600 steps: 23 seconds. With 10,000 in each of the directories it would be more than an hour. The same in `/etc/sudoers.d`.
+- **Fix:** one million steps through links for the whole audit. Over that, each path with a link is an error. The same tree now takes 2 seconds.
+- **Test:** `test_slow_links()`.
+
+### H12
+**Line numbers with thousands of digits take minutes.** To see if a finding only moved, the number of the line is skipped in each text of the baseline, for each finding.
+
+- **Proof:** a baseline of 8 MB with 1000 lines of 8000 digits, and a `sudoers` with 200,000 rules: 20 seconds, and it grows with both files.
+- **Fix:** a line number has 20 digits at most, as the largest one that there can be. The same files now take less than a second.
+- **Test:** `test_long_lines()`.
+
+### H13
+**Only the first directory that others can change is reported.** On the way to a file there can be two of them. With the first one in the baseline, the second was never seen.
+
+- **Proof:** `/etc` with mode `0775` in the baseline, and then a new job that is a link into a directory of another user. The audit passed with `--fail-on low`.
+- **Fix:** all of them are reported, each one once for each rule, up to 1000.
+- **Test:** `test_cron()` and `test_many_ways()`.
+
+### H14
+**A baseline accepts `NOPASSWD: ALL` for another user.** The finding only said the file and the line.
+
+- **Proof:** with `deploy ALL=(ALL) NOPASSWD: ALL` in the baseline, the same line for `mallory` passed. So did `(www)` changed to `(ALL)`, and `Defaults:deploy !authenticate` changed to another user.
+- **Fix:** the finding has the users, the hosts and the runas, as in `/etc/sudoers:5: deploy ALL = (ALL) NOPASSWD: ALL`.
+- **Test:** `test_who()`.
+
+### H15
+**A baseline accepts another `Match` block.** The finding said "in a Match block", and not which one.
+
+- **Proof:** `PermitRootLogin yes` for `Match Address 10.0.0.1` in the baseline, changed to `Match Address *`. It passed.
+- **Fix:** the finding has what the block selects, as it is written.
+- **Test:** `test_ssh_match()` and `test_ssh_forwarding()`.
+
+### H16
+**HG022 passes with an open umask in each session.** It took the last `UMASK` of the file, as useradd does. `pam_umask` takes the first one, in any case, also with a `=`, and ignores a value in quotes.
+
+- **Proof:** `UMASK 022` and then `UMASK 027`, on Ubuntu 24.04: `su - user` had `0002`, and HG022 passed.
+- **Fix:** every line that one of the two could use has to be strict, or it is a finding or an error.
+- **Test:** `test_umask()`.
+
+### H17
+**HG022 is skipped on openSUSE.** Its file is `/usr/etc/login.defs`, with `UMASK 022`, and `/etc/login.defs` does not exist.
+
+- **Fix:** it is read when the other one does not exist, as with `sshd_config` and `sudoers`.
+- **Test:** `test_umask()`.
+
+### H18
+**HG019 does not look at `/etc/anacrontab` and `/etc/cron.yearly`.** Debian 13 has both, and they also run as root.
+
+- **Test:** `test_cron()`.
+
+### H19
+**The action can write over its own baseline, and hide what is new.** With the same file as `baseline` and `report-file`, the new report replaced the baseline before the second audit, the one of the `sarif-file`.
+
+- **Proof:** a tree with one new finding. The step failed, but in the SARIF file all the results had a suppression, and the next run would pass.
+- **Fix:** the action ends with code `2` if `report-file` or `sarif-file` is the file of the baseline, also by another name.
+- **Test:** the step "A report over its own baseline" of the CI.
+
+### What was looked for and not found
+
+| Area | How |
+| :--- | :--- |
+| Overflows, leaks and crashes | libFuzzer with both sanitizers over the baseline, `sshd_config`, `sudoers`, `login.defs`, `/proc/mounts` and the four reports: 110,000 inputs |
+| JSON that another reader would read in another way | 12,000 broken baselines, compared with `json` of Python: accepted only when it is valid and has the keys of a report once. NUL bytes, invalid UTF-8, half of a surrogate pair and more than 16 levels are refused |
+| Memory | 16 MiB for the file, 2000 findings for each rule |
+| A finding that a report hides | Every report in JSON is read back as a baseline in the fuzzer, and only the names that are not valid UTF-8 stay as new |
+| A file swapped while it is read | The type is checked before and after opening it, also for the baseline. In cron, whoever can swap a file can write to its directory, and that is a finding |
+| The input `baseline` as an option or a script | It goes through the environment and after a `=` |
+
+HG020 and HG021 were compared with `findmnt` and the running kernel, and HG022 with `useradd` and `su`. The code of the fixes was broken on purpose in 51 ways, and the tests did not notice five. Two of them showed a case without a test, that now has one; the other three change no result.
+
+### Limits
+
+- A baseline compares what a finding says. Who is in a group or in an alias of `sudoers`, which program listens on a port, and the `Match` block around an `Include` of a file with its own are not in it.
+- Two users of `sudoers` in quotes that only differ in the number of spaces are the same text.
+- HG020 looks at the names `/tmp` and `/dev/shm`. If one is a link, the mount point has another name, and it is not judged.
+- HG021 does not ask for SYN cookies in a kernel that was built without them.
+- HG022 does not read `/etc/login.defs.d` of openSUSE, nor the options of `pam_umask`. With `USERGROUPS_ENAB yes`, PAM gives the group the same access as the user when it is their own group.
+- `/proc/mounts` is read in pieces: a file system mounted at that moment may not be there.
