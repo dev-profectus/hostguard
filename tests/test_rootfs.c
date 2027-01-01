@@ -146,6 +146,13 @@ static void test_files(void)
     /* It would wait for a writer for ever. */
     fs_fifo("tree/fifo");
     READ("/fifo", "error: not a regular file");
+    /* Its owner and mode are known even if it cannot be read. */
+    fs_mode("tree/fifo", 0642);
+    CHECK_NUMBER(hg_root_read(&root, "/fifo", 9, &deep, &meta), HG_IO_ERROR);
+    CHECK_NUMBER(meta.mode, 0642);
+    meta.mode = 0;
+    CHECK_NUMBER(hg_root_read(&root, "/none", 9, &deep, &meta), HG_IO_MISSING);
+    CHECK_NUMBER(meta.mode, 0);
     CHECK(mknod("tree/socket", S_IFSOCK | 0600, 0) == 0);
     READ("/socket", "error: not a regular file"); /* not even tried */
     CHECK_NUMBER(hg_root_stat(&root, "/fifo", &meta), HG_IO_OK);

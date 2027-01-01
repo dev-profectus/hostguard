@@ -1,6 +1,8 @@
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "audit.h"
@@ -486,6 +488,10 @@ static void test_sudoers_files(void)
         CHECK(chown(PIECE, 0, 0) == 0);
         fs_fifo("hardened/etc/sudoers.d/pipe");
         TREE("hardened", "P", HG_SUDOERS, "");
+        fs_mode("hardened/etc/sudoers.d/pipe", 0664);
+        CHANGE(SUDOERS, "@include sudoers.d/pipe\n", "P 17F", HG_SUDOERS,
+               "/etc/sudoers.d/pipe: writable by its group (mode 0664, uid 0, gid 0)"
+               "!/etc/sudoers.d/pipe: not a regular file");
         fs_remove("hardened/etc/sudoers.d/pipe");
 
         fs_mode("hardened/etc/sudoers.d", 0775);
@@ -563,6 +569,51 @@ static void test_slow_includes(void)
     }
     fs_remove("hardened/many");
     fs_remove("hardened/etc/ssh/safe.conf");
+}
+
+/*
+ * One file is bad for its text and the other for its mode, and another process puts now one and
+ * now the other in the same place. No audit may take the text of one and the mode of the other.
+ */
+static void test_swapped_file(void)
+{
+    static const char *const NAMES[] = {"text", "mode"};
+    size_t passed = 0;
+    char *before = fs_read("hardened/" SUDOERS);
+    pid_t child;
+
+    if (geteuid() != 0) { /* without root, HG017 always fails for the owner */
+        free(before);
+        return;
+    }
+    fs_file("text", "a ALL=NOPASSWD: ALL\n");
+    fs_file("mode", "a ALL=ALL\n");
+    fs_mode("mode", 0666);
+    CHECK(link("text", "next") == 0 && rename("next", "hardened/" SUDOERS) == 0);
+    child = fork();
+    if (child == 0) {
+        for (size_t i = 1;; i++) {
+            if (link(NAMES[i % 2], "next") != 0 || rename("next", "hardened/" SUDOERS) != 0) {
+                _exit(1);
+            }
+        }
+    }
+    CHECK(child > 0);
+    for (int i = 0; i < 300; i++) {
+        struct hg_report report;
+
+        audit_tree("hardened", &report);
+        passed += report.results[HG_SUDOERS].status == HG_PASS ? 1U : 0U;
+        hg_report_free(&report);
+    }
+    CHECK_NUMBER(passed, 0);
+    CHECK(kill(child, SIGKILL) == 0 && waitpid(child, NULL, 0) == child);
+    fs_remove("text");
+    fs_remove("mode");
+    remove("next"); /* if it was between the two calls */
+    fs_remove("hardened/" SUDOERS);
+    fs_file("hardened/" SUDOERS, before);
+    free(before);
 }
 
 #define PASSWD "etc/passwd"
@@ -810,6 +861,7 @@ void test_audit(void)
     test_sudoers_files();
     test_sudoers_size();
     test_slow_includes();
+    test_swapped_file();
     test_accounts();
     test_permission_rules();
     test_critical_paths();

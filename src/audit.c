@@ -193,18 +193,16 @@ static enum hg_io read_config(struct config *config, const char *path, struct hg
 {
     struct hg_root *root = config->audit->root;
     const struct hg_place at = {path, 0};
-    struct hg_meta meta;
-    enum hg_io io = hg_root_stat(root, path, &meta);
+    struct hg_meta meta = {0}; /* without any problem, if nothing is known */
+    enum hg_io io;
 
     config->files++;
     if (config_limit(config, at)) {
         return HG_IO_ERROR;
     }
-    if (io == HG_IO_OK) {
-        /* Its owner and mode count even if it cannot be opened. */
-        hg_config_problems(path, &meta, config->owners);
-        io = hg_root_read(root, path, MAX_CONFIG, text, &meta);
-    }
+    /* All of it in one look: between two, someone could put another file there. */
+    io = hg_root_read(root, path, MAX_CONFIG, text, &meta);
+    hg_config_problems(path, &meta, config->owners);
     if (io == HG_IO_ERROR) {
         hg_config_error(config->errors, at, root->why);
     } else if (io == HG_IO_OK) {

@@ -253,6 +253,7 @@ enum hg_io hg_root_read(struct hg_root *root, const char *path, size_t max, stru
     if (result != HG_IO_OK) {
         return result;
     }
+    *meta = describe(&at.st);
     /* Checked before opening, because opening a device may have effects, and again after. */
     if (!S_ISREG(at.st.st_mode)) {
         result = fail(root, "not a regular file");

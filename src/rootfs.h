@@ -33,7 +33,10 @@ void hg_root_close(struct hg_root *root);
 
 /* Never opens the file, only its parent directories. */
 enum hg_io hg_root_stat(struct hg_root *root, const char *path, struct hg_meta *meta);
-/* Regular files only. More than `max` bytes is an error, not a shorter result. */
+/*
+ * Regular files only. More than `max` bytes is an error, not a shorter result. `meta` is the one
+ * of the file that was read and, on an error, of what is there; or it stays as it was.
+ */
 enum hg_io hg_root_read(struct hg_root *root, const char *path, size_t max, struct hg_buf *out,
                         struct hg_meta *meta);
 /* The sorted names in a directory; more than `max` is an error. */
