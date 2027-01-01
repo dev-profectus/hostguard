@@ -208,6 +208,28 @@ static size_t utf8_length(const unsigned char *text)
     return len;
 }
 
+/* The number of the character in `len` bytes that utf8_length() accepted. */
+static uint32_t code_point(const unsigned char *text, size_t len)
+{
+    uint32_t code = len == 1 ? text[0] : text[0] & (0x7FU >> len);
+
+    for (size_t i = 1; i < len; i++) {
+        code = (code << 6) | (text[i] & 0x3FU);
+    }
+    return code;
+}
+
+/*
+ * Controls, and what cannot be seen but changes the rest of the line: no width, another direction
+ * or a line break that is not `\n`. On a terminal, a name with them could look like another one.
+ */
+static bool is_hidden(uint32_t code)
+{
+    return code < 0x20 || (code >= 0x7F && code <= 0x9F) || code == 0x061C ||
+           (code >= 0x200B && code <= 0x200F) || (code >= 0x2028 && code <= 0x202E) ||
+           (code >= 0x2060 && code <= 0x206F) || code == 0xFEFF;
+}
+
 void hg_json_string(struct hg_buf *out, const char *text)
 {
     const unsigned char *cursor = (const unsigned char *)text;
@@ -222,12 +244,13 @@ void hg_json_string(struct hg_buf *out, const char *text)
         } else if (*cursor == '"' || *cursor == '\\') {
             hg_buf_str(out, "\\");
             hg_buf_add(out, (const char *)cursor, 1);
-        } else if (*cursor < 0x20 || *cursor == 0x7F || (*cursor == 0xC2 && cursor[1] < 0xA0)) {
-            /* C0 and C1 controls; those of C1 have two bytes, and the second is the code. */
-            unsigned char code = cursor[len - 1];
-            char escape[6] = {'\\', 'u', '0', '0', HEX[code >> 4], HEX[code & 0x0F]};
+        } else if (is_hidden(code_point(cursor, len))) {
+            uint32_t code = code_point(cursor, len);
 
-            hg_buf_add(out, escape, sizeof(escape));
+            hg_buf_str(out, "\\u");
+            for (unsigned shift = 16; shift > 0; shift -= 4) {
+                hg_buf_add(out, &HEX[(code >> (shift - 4)) & 0x0FU], 1);
+            }
         } else {
             hg_buf_add(out, (const char *)cursor, len);
         }

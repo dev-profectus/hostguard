@@ -550,7 +550,13 @@ static void test_escaping(void)
     JSON("\n\r\t\x01\x1b\x7f", "\\u000a\\u000d\\u0009\\u0001\\u001b\\u007f");
     JSON("\xC3\xA9 \xE2\x82\xAC \xF0\x9F\x94\x92", "\xC3\xA9 \xE2\x82\xAC \xF0\x9F\x94\x92");
     JSON("\xC2\x9B[31m", "\\u009b[31m");           /* C1 control */
+    JSON("\xC2\x9F\xE2\x80\x8B", "\\u009f\\u200b");
     JSON("\xC2\xA0", "\xC2\xA0");                  /* the first that is not */
+    JSON("a\xE2\x80\xAEhs.b", "a\\u202ehs.b");    /* it would look like "ab.sh" */
+    JSON("\xD8\x9C\xE2\x80\xA8\xE2\x81\xA9\xEF\xBB\xBF", "\\u061c\\u2028\\u2069\\ufeff");
+    JSON("\xE2\x80\x8A\xE2\x80\x90", "\xE2\x80\x8A\xE2\x80\x90"); /* the ones next to them */
+    JSON("\xE2\x80\xAF\xE2\x81\xB0", "\xE2\x80\xAF\xE2\x81\xB0");
+    JSON("\xF0\x90\x80\x8B", "\xF0\x90\x80\x8B");
     JSON("\xFF", "\\ufffd");
     JSON("\x80", "\\ufffd");                       /* continuation alone */
     JSON("a\xC3", "a\\ufffd");                     /* cut */
