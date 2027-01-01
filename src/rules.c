@@ -60,6 +60,8 @@ const struct hg_rule hg_rules[HG_RULES] = {
                    "another TMPDIR."},
     [HG_ASLR_COOKIES] = {"HG021", HG_MEDIUM, "Random addresses (ASLR) and TCP SYN cookies",
                          "Set kernel.randomize_va_space to 2 and net.ipv4.tcp_syncookies to 1."},
+    [HG_UMASK] = {"HG022", HG_LOW, "Default umask in /etc/login.defs",
+                  "Set UMASK to 027 or 077, with the 0. Files that already exist keep their mode."},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

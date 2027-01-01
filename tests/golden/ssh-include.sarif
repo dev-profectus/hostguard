@@ -29,7 +29,8 @@
             {"id": "HG018", "shortDescription": {"text": "Other accounts with UID 0 and passwords in /etc/passwd"}, "fullDescription": {"text": "Other accounts with UID 0 and passwords in /etc/passwd"}, "help": {"text": "Give another UID to each account with UID 0, or remove it. Move the passwords to /etc/shadow with pwconv, and lock the accounts without one."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "9.5"}},
             {"id": "HG019", "shortDescription": {"text": "Permissions of the cron jobs"}, "fullDescription": {"text": "Permissions of the cron jobs"}, "help": {"text": "chown root:root and chmod go-w each path listed: cron runs them as root."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "8.0"}},
             {"id": "HG020", "shortDescription": {"text": "Mount options of /tmp and /dev/shm"}, "fullDescription": {"text": "Mount options of /tmp and /dev/shm"}, "help": {"text": "Add noexec, nosuid and nodev to the options of each one, in /etc/fstab or in tmp.mount of systemd. Some installers run programs from /tmp, and need another TMPDIR."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
-            {"id": "HG021", "shortDescription": {"text": "Random addresses (ASLR) and TCP SYN cookies"}, "fullDescription": {"text": "Random addresses (ASLR) and TCP SYN cookies"}, "help": {"text": "Set kernel.randomize_va_space to 2 and net.ipv4.tcp_syncookies to 1."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}}
+            {"id": "HG021", "shortDescription": {"text": "Random addresses (ASLR) and TCP SYN cookies"}, "fullDescription": {"text": "Random addresses (ASLR) and TCP SYN cookies"}, "help": {"text": "Set kernel.randomize_va_space to 2 and net.ipv4.tcp_syncookies to 1."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG022", "shortDescription": {"text": "Default umask in /etc/login.defs"}, "fullDescription": {"text": "Default umask in /etc/login.defs"}, "help": {"text": "Set UMASK to 027 or 077, with the 0. Files that already exist keep their mode."}, "defaultConfiguration": {"level": "note"}, "properties": {"tags": ["security"], "security-severity": "3.0"}}
           ]
         }
       },
@@ -44,8 +45,8 @@
         "score": 44,
         "complete": true,
         "root": "ssh-include",
-        "summary": {"pass": 2, "fail": 4, "ignored": 0, "skipped": 15, "error": 0},
-        "rules": {"HG001": "skipped", "HG002": "skipped", "HG003": "skipped", "HG004": "pass", "HG005": "fail", "HG006": "fail", "HG007": "fail", "HG008": "skipped", "HG009": "skipped", "HG010": "skipped", "HG011": "skipped", "HG012": "pass", "HG013": "skipped", "HG014": "skipped", "HG015": "skipped", "HG016": "fail", "HG017": "skipped", "HG018": "skipped", "HG019": "skipped", "HG020": "skipped", "HG021": "skipped"}
+        "summary": {"pass": 2, "fail": 4, "ignored": 0, "skipped": 16, "error": 0},
+        "rules": {"HG001": "skipped", "HG002": "skipped", "HG003": "skipped", "HG004": "pass", "HG005": "fail", "HG006": "fail", "HG007": "fail", "HG008": "skipped", "HG009": "skipped", "HG010": "skipped", "HG011": "skipped", "HG012": "pass", "HG013": "skipped", "HG014": "skipped", "HG015": "skipped", "HG016": "fail", "HG017": "skipped", "HG018": "skipped", "HG019": "skipped", "HG020": "skipped", "HG021": "skipped", "HG022": "skipped"}
       },
       "results": [
         {"ruleId": "HG005", "ruleIndex": 4, "level": "error", "message": {"text": "/etc/ssh/sshd_config.d/10-first.conf:3: PermitRootLogin yes, in a Match block"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/ssh/sshd_config.d/10-first.conf", "uriBaseId": "ROOT"}, "region": {"startLine": 3}}}], "partialFingerprints": {"primaryLocationLineHash": "e7e9aa5a04e067ad:1"}},

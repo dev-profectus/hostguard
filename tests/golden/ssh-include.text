@@ -31,5 +31,6 @@ SKIPPED  HG018  critical  Other accounts with UID 0 and passwords in /etc/passwd
 SKIPPED  HG019  high      Permissions of the cron jobs
 SKIPPED  HG020  medium    Mount options of /tmp and /dev/shm
 SKIPPED  HG021  medium    Random addresses (ASLR) and TCP SYN cookies
+SKIPPED  HG022  low       Default umask in /etc/login.defs
 
-Score: 44/100 | 2 passed, 4 failed, 0 ignored, 15 skipped, 0 with errors
+Score: 44/100 | 2 passed, 4 failed, 0 ignored, 16 skipped, 0 with errors

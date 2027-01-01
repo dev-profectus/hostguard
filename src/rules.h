@@ -31,6 +31,7 @@ enum hg_rule_index {
     HG_CRON,
     HG_MOUNTS,
     HG_ASLR_COOKIES,
+    HG_UMASK,
     HG_RULES
 };
 

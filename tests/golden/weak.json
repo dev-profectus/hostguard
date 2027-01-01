@@ -5,7 +5,7 @@
   "root": "weak",
   "score": 0,
   "complete": true,
-  "summary": {"pass": 0, "fail": 21, "ignored": 0, "skipped": 0, "error": 0},
+  "summary": {"pass": 0, "fail": 22, "ignored": 0, "skipped": 0, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -312,6 +312,19 @@
         "net.ipv4.tcp_syncookies = 0"
       ],
       "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG022",
+      "severity": "low",
+      "status": "fail",
+      "title": "Default umask in /etc/login.defs",
+      "fix": "Set UMASK to 027 or 077, with the 0. Files that already exist keep their mode.",
+      "evidence": [
+        "/etc/login.defs:2: UMASK 022"
+      ],
+      "evidence_total": 1,
       "errors": [],
       "errors_total": 0
     }

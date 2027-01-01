@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "logindefs.h"
 #include "mounts.h"
 #include "netlisten.h"
 #include "passwd.h"
@@ -789,14 +790,112 @@ static void test_mounts(void)
     MOUNT(TMP("noexec") "tmpfs /tmp tmpfs rw 0 0", "x!2"); /* cut */
 }
 
+/* --- login.defs --- */
+
+/* The evidence and then, after `!`, the errors. */
+static void check_umask(const char *text, size_t len, const char *expected, int line)
+{
+    struct hg_findings evidence = {0};
+    struct hg_findings errors = {0};
+    struct hg_buf got = {0};
+    char *exact = hg_resize(NULL, len == 0 ? 1 : len, 1); /* nothing after the last byte */
+    char *parts[2];
+
+    memcpy(exact, text, len);
+    hg_login_defs_parse("f", exact, len, &evidence, &errors);
+    parts[0] = test_texts(&evidence);
+    parts[1] = test_texts(&errors);
+    hg_buf_str(&got, parts[0]);
+    hg_buf_str(&got, errors.len > 0 ? "!" : "");
+    hg_buf_str(&got, parts[1]);
+    test_text(got.data, expected, __FILE__, line);
+    free(parts[0]);
+    free(parts[1]);
+    hg_buf_free(&got);
+    hg_findings_free(&evidence);
+    hg_findings_free(&errors);
+    free(exact);
+}
+
+#define UMASK(text, expected) check_umask(text, sizeof(text) - 1, expected, __LINE__)
+#define NOT_SET "UMASK is not set (default: 022)"
+#define NOT_OCTAL "!f:1: UMASK is not an octal number up to 0777"
+
+static void test_umask(void)
+{
+    struct hg_buf text = {0};
+
+    UMASK("UMASK 027", "");
+    UMASK(" \t UMASK\t \t077 \t\r\n", "");
+    UMASK("UMASK \"027\"\n", "");
+    UMASK("UMASK 0027\nUMASK2 0\nXUMASK 0\n", "");
+    UMASK("UMASK 037\nUMASK 127\n", ""); /* 127 is strict also in decimal, as 0177 */
+    UMASK("UMASK 777\n", "f:1: UMASK 777 is decimal for useradd, without a 0 before it");
+
+    /* Each bit of 027 that is missing. */
+    UMASK("UMASK 007\n", "f:1: UMASK 007");
+    UMASK("UMASK 026\n", "f:1: UMASK 026");
+    UMASK("UMASK 025\n", "f:1: UMASK 025");
+    UMASK("UMASK 023\n", "f:1: UMASK 023");
+    UMASK("UMASK 022\n", "f:1: UMASK 022");
+    UMASK("UMASK 0\n", "f:1: UMASK 0");
+    UMASK("UMASK 22\n", "f:1: UMASK 22");
+    UMASK("UMASK 27\n", "f:1: UMASK 27 is decimal for useradd, without a 0 before it");
+    UMASK("UMASK 77\n", "f:1: UMASK 77 is decimal for useradd, without a 0 before it");
+
+    /* The last one counts, and a name without a value does not. */
+    UMASK("UMASK 022\nUMASK 027\n", "");
+    UMASK("UMASK 027\n\nUMASK 022", "f:3: UMASK 022");
+    UMASK("UMASK 027\nUMASK\nUMASK \t\n", "");
+    UMASK("UMASK x\nUMASK 027\n", "");
+    UMASK("", NOT_SET);
+    UMASK("\n\n", NOT_SET);
+    UMASK("UMASK\n", NOT_SET);
+    UMASK("umask 027\n", NOT_SET);
+    UMASK("UMASK=027\n", NOT_SET);
+    UMASK("# UMASK 027\n#UMASK 027\n", NOT_SET);
+
+    UMASK("UMASK 028\n", NOT_OCTAL);
+    UMASK("UMASK 0x17\n", NOT_OCTAL);
+    UMASK("UMASK -027\n", NOT_OCTAL);
+    UMASK("UMASK 01027\n", NOT_OCTAL);
+    UMASK("UMASK 0777777777777777777777777777\n", NOT_OCTAL);
+    UMASK("UMASK 0100000000000000000000027\n", NOT_OCTAL); /* 027 in 64 bits */
+    UMASK("UMASK 027 # octal\n", NOT_OCTAL);
+    UMASK("UMASK \"\"\n", NOT_OCTAL);
+    UMASK("UMASK 027\n\0", "!f: contains NUL bytes");
+
+    /* In the piece after the limit, shadow-utils would read another setting. */
+    for (size_t i = 0; i < 1022; i++) {
+        hg_buf_str(&text, "#");
+    }
+    hg_buf_str(&text, "\nUMASK 027\n");
+    check_umask(text.data, text.len, "", __LINE__);
+    text.data[1022] = '#'; /* now one line, that could have the UMASK */
+    check_umask(text.data, text.len, "!f:1: line too long", __LINE__);
+    hg_buf_free(&text);
+    for (size_t i = 0; i < 1023; i++) {
+        hg_buf_str(&text, "#");
+    }
+    hg_buf_str(&text, "\nUMASK 027\n");
+    check_umask(text.data, text.len, "!f:1: line too long", __LINE__);
+    hg_buf_free(&text);
+}
+
 /* An empty file is a buffer that was never allocated. */
 static void test_empty_files(void)
 {
     struct hg_sockets sockets = {0};
     struct hg_ssh ssh = {.include = include_memory};
     struct hg_mount mount;
+    struct hg_findings evidence = {0};
+    struct hg_findings errors = {0};
     uint32_t gid = 0;
 
+    hg_login_defs_parse("f", NULL, 0, &evidence, &errors);
+    CHECK_NUMBER(evidence.len, 1);
+    CHECK_NUMBER(errors.len, 0);
+    hg_findings_free(&evidence);
     CHECK_NUMBER(hg_mount_find(NULL, 0, "/tmp", &mount), 0);
     CHECK(!mount.found);
     CHECK_NUMBER(hg_net_parse(NULL, 0, HG_TCP, false, &sockets), 1);
@@ -850,6 +949,7 @@ void test_unit(void)
     test_replaceable();
     test_passwd();
     test_mounts();
+    test_umask();
     test_score();
     test_full_lists();
     test_escaping();

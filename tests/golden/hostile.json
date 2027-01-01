@@ -5,7 +5,7 @@
   "root": "hostile",
   "score": 0,
   "complete": false,
-  "summary": {"pass": 1, "fail": 7, "ignored": 0, "skipped": 1, "error": 12},
+  "summary": {"pass": 1, "fail": 7, "ignored": 0, "skipped": 1, "error": 13},
   "rules": [
     {
       "id": "HG001",
@@ -333,6 +333,19 @@
         "/proc/sys/net/ipv4/tcp_syncookies: not a number"
       ],
       "errors_total": 2
+    },
+    {
+      "id": "HG022",
+      "severity": "low",
+      "status": "error",
+      "title": "Default umask in /etc/login.defs",
+      "fix": "Set UMASK to 027 or 077, with the 0. Files that already exist keep their mode.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/etc/login.defs:2: UMASK is not an octal number up to 0777"
+      ],
+      "errors_total": 1
     }
   ]
 }

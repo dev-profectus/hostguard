@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `weak`
 
-Score: 0/100 | 0 passed, 19 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
+Score: 0/100 | 0 passed, 20 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -25,6 +25,7 @@ Score: 0/100 | 0 passed, 19 failed, 0 ignored, 0 skipped, 0 with errors, 2 in th
 | HG019 | high | fail | Permissions of the cron jobs |
 | HG020 | medium | fail | Mount options of /tmp and /dev/shm |
 | HG021 | medium | fail | Random addresses (ASLR) and TCP SYN cookies |
+| HG022 | low | fail | Default umask in /etc/login.defs |
 
 ### HG001: TCP sockets on every interface
 
@@ -182,3 +183,9 @@ Add noexec, nosuid and nodev to the options of each one, in /etc/fstab or in tmp
 - `net.ipv4.tcp_syncookies = 0`
 
 Set kernel.randomize_va_space to 2 and net.ipv4.tcp_syncookies to 1.
+
+### HG022: Default umask in /etc/login.defs
+
+- `/etc/login.defs:2: UMASK 022`
+
+Set UMASK to 027 or 077, with the 0. Files that already exist keep their mode.

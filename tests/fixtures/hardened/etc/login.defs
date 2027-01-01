@@ -1,0 +1,4 @@
+# Comment
+MAIL_DIR	/var/mail
+UMASK		027
+HOME_MODE	0700

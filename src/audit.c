@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "logindefs.h"
 #include "mounts.h"
 #include "passwd.h"
 #include "sshconf.h"
@@ -651,12 +652,16 @@ static void audit_mounts(const struct audit *audit)
     hg_settle(result, applies);
 }
 
-/* --- HG018 --- */
+/* --- HG018 and HG022 --- */
 
-static void audit_accounts(const struct audit *audit)
+typedef void config_parser(const char *file, const char *text, size_t len,
+                           struct hg_findings *evidence, struct hg_findings *errors);
+
+/* For the rules about the text of one file. */
+static void audit_file(const struct audit *audit, enum hg_rule_index rule, const char *path,
+                       config_parser *parse)
 {
-    const char *path = "/etc/passwd";
-    struct hg_result *result = &audit->results[HG_ACCOUNTS];
+    struct hg_result *result = &audit->results[rule];
     struct hg_buf text = {0};
     struct hg_meta meta;
     enum hg_io io = hg_root_read(audit->root, path, MAX_CONFIG, &text, &meta);
@@ -664,7 +669,7 @@ static void audit_accounts(const struct audit *audit)
     if (io == HG_IO_ERROR) {
         add_error(result, path, audit->root->why);
     } else if (io == HG_IO_OK) {
-        hg_passwd_parse(path, text.data, text.len, &result->evidence, &result->errors);
+        parse(path, text.data, text.len, &result->evidence, &result->errors);
     }
     hg_buf_free(&text);
     hg_settle(result, io != HG_IO_MISSING);
@@ -1080,10 +1085,11 @@ void hg_audit(struct hg_root *root, const struct hg_options *options, struct hg_
     audit_sysctls(&audit, HG_BPF_KEXEC);
     audit_sysctls(&audit, HG_FILE_LINKS);
     audit_sudoers(&audit);
-    audit_accounts(&audit);
+    audit_file(&audit, HG_ACCOUNTS, "/etc/passwd", hg_passwd_parse);
     audit_cron(&audit);
     audit_mounts(&audit);
     audit_sysctls(&audit, HG_ASLR_COOKIES);
+    audit_file(&audit, HG_UMASK, "/etc/login.defs", hg_login_defs_parse);
     for (size_t i = 0; i < HG_RULES; i++) {
         if (options->ignored[i]) {
             hg_ignore(&report->results[i]);

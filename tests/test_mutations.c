@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "baseline.h"
+#include "logindefs.h"
 #include "mounts.h"
 #include "netlisten.h"
 #include "passwd.h"
@@ -157,6 +158,7 @@ void test_mutations(void)
         "{\"id\": \"HG002\", \"evidence\": [], \"baseline\": [\"b\\n\"]}]}\n";
     static const char MOUNTS[] =
         "a /tmp tmpfs rw,noexec,nosuid 0 0\n / b rw 0 0\na /tmp c nodev 0 0\n";
+    static const char LOGIN[] = "# UMASK 0\n\tUMASK \"027\" \nMAIL_DIR /a\nUMASK 22\nUMASK\n";
     static const char GROUP[] = "root:x:0:\nadm:x:4:a,b\nshadow:x:42:\n";
     size_t bad = 0;
 
@@ -223,6 +225,14 @@ void test_mutations(void)
         line = hg_mount_find(text, len, "/tmp", &mount);
         bad += line > len ? 1U : 0U;
         bad += !mount.found && (mount.noexec || mount.nosuid || mount.nodev) ? 1U : 0U;
+        free(text);
+
+        text = mutate(LOGIN, &len);
+        hg_login_defs_parse("login.defs", text, len, &evidence, &errors);
+        bad += misplaced(&errors, "login.defs") + misplaced(&evidence, "login.defs");
+        bad += evidence.len > 1 ? 1U : 0U;
+        hg_findings_free(&errors);
+        hg_findings_free(&evidence);
         free(text);
 
         text = mutate(GROUP, &len);

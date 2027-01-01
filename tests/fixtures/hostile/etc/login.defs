@@ -1,0 +1,2 @@
+UMASK 027
+UMASK u=rwx,g=,o=[2J

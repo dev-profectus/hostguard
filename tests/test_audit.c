@@ -781,6 +781,23 @@ static void test_cron(void)
     fs_remove("hardened/etc/cron.daily/sub");
 }
 
+#define LOGIN "etc/login.defs"
+
+static void test_umask(void)
+{
+    CHANGE(LOGIN, "UMASK 022\n", "P 22F", HG_UMASK, "/etc/login.defs:1: UMASK 022");
+    CHANGE(LOGIN, "#UMASK 027\n", "P 22F", HG_UMASK, "UMASK is not set (default: 022)");
+    CHANGE(LOGIN, "UMASK x\n", "P 22E", HG_UMASK,
+           "!/etc/login.defs:1: UMASK is not an octal number up to 0777");
+    CHANGE(LOGIN, NULL, "P 22S", HG_UMASK, "");
+    fs_mode("hardened/" LOGIN, 0);
+    if (geteuid() != 0) {
+        TREE("hardened", "P 22E", HG_UMASK, "!/etc/login.defs: Permission denied");
+    }
+    fs_mode("hardened/" LOGIN, 0644);
+    PLACES("weak", HG_UMASK, "/etc/login.defs:2");
+}
+
 #define MOUNTS "proc/mounts"
 #define ROOT_MOUNT "/dev/vda1 / ext4 rw,relatime 0 0\n"
 #define SAFE_TMP "tmpfs /tmp tmpfs rw,nosuid,nodev,noexec 0 0\n"
@@ -1116,6 +1133,7 @@ void test_audit(void)
     test_accounts();
     test_cron();
     test_mounts();
+    test_umask();
     test_permission_rules();
     test_critical_paths();
     test_ways();

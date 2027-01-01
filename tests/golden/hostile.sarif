@@ -29,7 +29,8 @@
             {"id": "HG018", "shortDescription": {"text": "Other accounts with UID 0 and passwords in /etc/passwd"}, "fullDescription": {"text": "Other accounts with UID 0 and passwords in /etc/passwd"}, "help": {"text": "Give another UID to each account with UID 0, or remove it. Move the passwords to /etc/shadow with pwconv, and lock the accounts without one."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "9.5"}},
             {"id": "HG019", "shortDescription": {"text": "Permissions of the cron jobs"}, "fullDescription": {"text": "Permissions of the cron jobs"}, "help": {"text": "chown root:root and chmod go-w each path listed: cron runs them as root."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "8.0"}},
             {"id": "HG020", "shortDescription": {"text": "Mount options of /tmp and /dev/shm"}, "fullDescription": {"text": "Mount options of /tmp and /dev/shm"}, "help": {"text": "Add noexec, nosuid and nodev to the options of each one, in /etc/fstab or in tmp.mount of systemd. Some installers run programs from /tmp, and need another TMPDIR."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
-            {"id": "HG021", "shortDescription": {"text": "Random addresses (ASLR) and TCP SYN cookies"}, "fullDescription": {"text": "Random addresses (ASLR) and TCP SYN cookies"}, "help": {"text": "Set kernel.randomize_va_space to 2 and net.ipv4.tcp_syncookies to 1."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}}
+            {"id": "HG021", "shortDescription": {"text": "Random addresses (ASLR) and TCP SYN cookies"}, "fullDescription": {"text": "Random addresses (ASLR) and TCP SYN cookies"}, "help": {"text": "Set kernel.randomize_va_space to 2 and net.ipv4.tcp_syncookies to 1."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG022", "shortDescription": {"text": "Default umask in /etc/login.defs"}, "fullDescription": {"text": "Default umask in /etc/login.defs"}, "help": {"text": "Set UMASK to 027 or 077, with the 0. Files that already exist keep their mode."}, "defaultConfiguration": {"level": "note"}, "properties": {"tags": ["security"], "security-severity": "3.0"}}
           ]
         }
       },
@@ -101,15 +102,16 @@
             {"level": "error", "associatedRule": {"id": "HG018"}, "message": {"text": "/etc/passwd:4: not in the format of passwd(5)"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/passwd", "uriBaseId": "ROOT"}, "region": {"startLine": 4}}}]},
             {"level": "error", "associatedRule": {"id": "HG020"}, "message": {"text": "/proc/mounts:2: not in the format of the kernel"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "proc/mounts", "uriBaseId": "ROOT"}, "region": {"startLine": 2}}}]},
             {"level": "error", "associatedRule": {"id": "HG021"}, "message": {"text": "/proc/sys/kernel/randomize_va_space: not a number"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "proc/sys/kernel/randomize_va_space", "uriBaseId": "ROOT"}}}]},
-            {"level": "error", "associatedRule": {"id": "HG021"}, "message": {"text": "/proc/sys/net/ipv4/tcp_syncookies: not a number"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "proc/sys/net/ipv4/tcp_syncookies", "uriBaseId": "ROOT"}}}]}]
+            {"level": "error", "associatedRule": {"id": "HG021"}, "message": {"text": "/proc/sys/net/ipv4/tcp_syncookies: not a number"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "proc/sys/net/ipv4/tcp_syncookies", "uriBaseId": "ROOT"}}}]},
+            {"level": "error", "associatedRule": {"id": "HG022"}, "message": {"text": "/etc/login.defs:2: UMASK is not an octal number up to 0777"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/login.defs", "uriBaseId": "ROOT"}, "region": {"startLine": 2}}}]}]
         }
       ],
       "properties": {
         "score": 0,
         "complete": false,
         "root": "hostile",
-        "summary": {"pass": 1, "fail": 7, "ignored": 0, "skipped": 1, "error": 12},
-        "rules": {"HG001": "fail", "HG002": "fail", "HG003": "fail", "HG004": "error", "HG005": "fail", "HG006": "error", "HG007": "error", "HG008": "error", "HG009": "error", "HG010": "error", "HG011": "error", "HG012": "pass", "HG013": "fail", "HG014": "error", "HG015": "error", "HG016": "error", "HG017": "fail", "HG018": "fail", "HG019": "skipped", "HG020": "error", "HG021": "error"}
+        "summary": {"pass": 1, "fail": 7, "ignored": 0, "skipped": 1, "error": 13},
+        "rules": {"HG001": "fail", "HG002": "fail", "HG003": "fail", "HG004": "error", "HG005": "fail", "HG006": "error", "HG007": "error", "HG008": "error", "HG009": "error", "HG010": "error", "HG011": "error", "HG012": "pass", "HG013": "fail", "HG014": "error", "HG015": "error", "HG016": "error", "HG017": "fail", "HG018": "fail", "HG019": "skipped", "HG020": "error", "HG021": "error", "HG022": "error"}
       },
       "results": [
         {"ruleId": "HG001", "ruleIndex": 0, "level": "warning", "message": {"text": "tcp 0.0.0.0:22"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "proc/net/tcp", "uriBaseId": "ROOT"}}}], "partialFingerprints": {"primaryLocationLineHash": "c2806e50ef40f48f:1"}},

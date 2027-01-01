@@ -96,5 +96,8 @@ FAIL     HG021  medium    Random addresses (ASLR) and TCP SYN cookies
            - kernel.randomize_va_space = 1
            - net.ipv4.tcp_syncookies = 0
            > Set kernel.randomize_va_space to 2 and net.ipv4.tcp_syncookies to 1.
+FAIL     HG022  low       Default umask in /etc/login.defs
+           - /etc/login.defs:2: UMASK 022
+           > Set UMASK to 027 or 077, with the 0. Files that already exist keep their mode.
 
-Score: 0/100 | 0 passed, 19 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
+Score: 0/100 | 0 passed, 20 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
