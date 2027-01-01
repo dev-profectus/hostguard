@@ -23,9 +23,9 @@ static void audit_tree(const char *tree, struct hg_report *report)
 
 /*
  * `expected` has the status of most rules and then, by number, the rules with another one: in
- * "P 9F" every rule passes and HG009 fails. The letters are Pass, Fail, Ignored, Skipped and
- * Error, for files that belong to root; without it, HG003, HG004, HG017 and HG019 also fail for
- * the owner.
+ * "P 9F" every rule passes and HG009 fails. The letters are Pass, Fail, Ignored, Skipped, Error
+ * and Not run, for files that belong to root; without it, the rules in OWNERS also fail for the
+ * owner.
  */
 static void check_letters(const struct hg_report *report, const char *expected, int line)
 {
@@ -35,7 +35,7 @@ static void check_letters(const struct hg_report *report, const char *expected, 
     const char *cursor = expected + 1;
 
     for (size_t i = 0; i < HG_RULES; i++) {
-        got[i] = "PFISE"[report->results[i].status];
+        got[i] = "PFISEBN"[report->results[i].status];
         wanted[i] = expected[0];
     }
     while (*cursor != '\0') {
@@ -1184,6 +1184,50 @@ static void test_whole_trees(void)
     options.ignored[HG_WORLD_WRITABLE] = false;
 }
 
+static size_t count_steps(const char *tree)
+{
+    struct hg_report report = {.root = tree};
+    struct hg_root root;
+    size_t steps;
+
+    CHECK_NUMBER(hg_root_open(&root, tree), HG_IO_OK);
+    hg_audit(&root, &options, &report);
+    steps = root.steps;
+    hg_root_close(&root);
+    hg_report_free(&report);
+    return steps;
+}
+
+static void test_only(void)
+{
+    options.has_only = true;
+    TREE("weak", "N", HG_TCP_LISTEN, ""); /* the command line never asks for none */
+
+    /* One of the rules that share their files does not bring the others, or their errors. */
+    options.only[HG_SSH_ROOT] = true;
+    TREE("weak", "N 5F", HG_SSH_ROOT, "/etc/ssh/sshd_config:1: PermitRootLogin yes");
+    TREE("weak", "N 5F", HG_SSH_EMPTY, "");
+    TREE("hostile", "N 5F", HG_SSH_PASSWORDS, "");
+    TREE("void", "N 5S", HG_SSH_ROOT, "");
+    options.only[HG_RP_FILTER] = true;
+    options.ignored[HG_RP_FILTER] = true;
+    options.ignored[HG_TCP_LISTEN] = true; /* it does not run, so there is nothing to ignore */
+    TREE("weak", "N 5F 9I", HG_RP_FILTER, "");
+    options.ignored[HG_RP_FILTER] = false;
+    options.ignored[HG_TCP_LISTEN] = false;
+    options.only[HG_SSH_ROOT] = false;
+
+    /* What was not chosen is not even read. */
+    fs_link("clean", "hardened/etc/cron.daily/link");
+    CHECK_NUMBER(count_steps("hardened"), 0);
+    options.only[HG_CRON] = true;
+    CHECK(count_steps("hardened") > 0);
+    fs_remove("hardened/etc/cron.daily/link");
+    options.only[HG_CRON] = false;
+    options.only[HG_RP_FILTER] = false;
+    options.has_only = false;
+}
+
 static void test_places_of_findings(void)
 {
     PLACES("weak", HG_TCP_LISTEN, "/proc/net/tcp|/proc/net/tcp|/proc/net/tcp6|/proc/net/tcp6");
@@ -1236,6 +1280,7 @@ void test_audit(void)
     prepare();
     test_whole_trees();
     test_places_of_findings();
+    test_only();
     test_network_rules();
     test_kernel_rules();
     test_redirects();

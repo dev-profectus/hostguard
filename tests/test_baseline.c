@@ -261,11 +261,11 @@ static void test_apply(void)
     CHECK(!hg_complete(&report));
     hg_findings_free(&report.results[0].errors);
     report.results[0].status = HG_BASELINE;
-    hg_ignore(&report.results[1]);
+    hg_drop(&report.results[1], HG_IGNORED);
     CHECK(hg_complete(&report)); /* it did audit something */
     CHECK(!hg_failed_at(&report, HG_LOW));
     CHECK_NUMBER(hg_score(&report), 100);
-    hg_ignore(&report.results[0]);
+    hg_drop(&report.results[0], HG_IGNORED);
     CHECK_NUMBER(report.results[0].known.len, 0);
     hg_baseline_free(&baseline);
     hg_report_free(&report);

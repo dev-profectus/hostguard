@@ -420,10 +420,12 @@ static bool forwarding_disabled(const struct hg_ssh *ssh)
     return rest != NULL && rest->value != 0;
 }
 
+static const enum hg_rule_index SSH_RULES[] = {HG_SSHD_FILE, HG_SSH_ROOT, HG_SSH_PASSWORDS,
+                                               HG_SSH_EMPTY, HG_SSH_FORWARDING};
+
+/* All of SSH_RULES at once, as they are about the same files. */
 static void audit_ssh(const struct audit *audit)
 {
-    static const enum hg_rule_index RULES[] = {HG_SSHD_FILE, HG_SSH_ROOT, HG_SSH_PASSWORDS,
-                                               HG_SSH_EMPTY, HG_SSH_FORWARDING};
     struct config config = {.audit = audit, .owners = &audit->results[HG_SSHD_FILE].evidence};
     struct hg_ssh ssh = {.include = include_ssh_files, .ctx = &config};
     const char *file = SSHD_CONFIG;
@@ -454,8 +456,8 @@ static void audit_ssh(const struct audit *audit)
         }
         ssh_evidence(&ssh, file, HG_SSH_MAX_TRIES, "", &audit->results[HG_SSH_FORWARDING]);
     }
-    for (size_t i = 0; i < sizeof(RULES) / sizeof(RULES[0]); i++) {
-        struct hg_result *result = &audit->results[RULES[i]];
+    for (size_t i = 0; i < sizeof(SSH_RULES) / sizeof(SSH_RULES[0]); i++) {
+        struct hg_result *result = &audit->results[SSH_RULES[i]];
 
         for (size_t j = 0; j < ssh.errors.len; j++) {
             const struct hg_finding *error = &ssh.errors.items[j];
@@ -1113,31 +1115,96 @@ static void audit_world_writable(const struct audit *audit)
     hg_settle(result, applies);
 }
 
+static bool is_ssh_rule(size_t rule)
+{
+    for (size_t i = 0; i < sizeof(SSH_RULES) / sizeof(SSH_RULES[0]); i++) {
+        if (SSH_RULES[i] == rule) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void audit_rule(const struct audit *audit, enum hg_rule_index rule)
+{
+    switch (rule) {
+    case HG_TCP_LISTEN:
+        audit_sockets(audit, HG_TCP);
+        break;
+    case HG_UDP_LISTEN:
+        audit_sockets(audit, HG_UDP);
+        break;
+    case HG_SHADOW:
+        audit_shadow(audit);
+        break;
+    case HG_FORWARDING:
+        audit_forwarding(audit);
+        break;
+    case HG_RP_FILTER:
+        audit_rp_filter(audit);
+        break;
+    case HG_PTRACE:
+        audit_ptrace(audit);
+        break;
+    case HG_WORLD_WRITABLE:
+        audit_world_writable(audit);
+        break;
+    case HG_REDIRECTS:
+        audit_redirects(audit);
+        break;
+    case HG_KERNEL_LEAKS:
+    case HG_BPF_KEXEC:
+    case HG_FILE_LINKS:
+    case HG_ASLR_COOKIES:
+        audit_sysctls(audit, rule);
+        break;
+    case HG_SUDOERS:
+        audit_sudoers(audit);
+        break;
+    case HG_ACCOUNTS:
+        audit_file(audit, rule, "/etc/passwd", NULL, hg_passwd_parse);
+        break;
+    case HG_CRON:
+        audit_cron(audit);
+        break;
+    case HG_MOUNTS:
+        audit_mounts(audit);
+        break;
+    case HG_UMASK:
+        audit_file(audit, rule, LOGIN_DEFS, LOGIN_DEFS_VENDOR, hg_login_defs_parse);
+        break;
+    case HG_SSHD_FILE: /* in audit_ssh() */
+    case HG_SSH_ROOT:
+    case HG_SSH_PASSWORDS:
+    case HG_SSH_EMPTY:
+    case HG_SSH_FORWARDING:
+    case HG_RULES:
+        break;
+    }
+}
+
 void hg_audit(struct hg_root *root, const struct hg_options *options, struct hg_report *report)
 {
     struct audit audit = {.root = root, .options = options, .results = report->results};
+    bool ssh = false;
 
-    audit_sockets(&audit, HG_TCP);
-    audit_sockets(&audit, HG_UDP);
-    audit_shadow(&audit);
-    audit_ssh(&audit);
-    audit_forwarding(&audit);
-    audit_rp_filter(&audit);
-    audit_sysctls(&audit, HG_KERNEL_LEAKS);
-    audit_ptrace(&audit);
-    audit_world_writable(&audit);
-    audit_redirects(&audit);
-    audit_sysctls(&audit, HG_BPF_KEXEC);
-    audit_sysctls(&audit, HG_FILE_LINKS);
-    audit_sudoers(&audit);
-    audit_file(&audit, HG_ACCOUNTS, "/etc/passwd", NULL, hg_passwd_parse);
-    audit_cron(&audit);
-    audit_mounts(&audit);
-    audit_sysctls(&audit, HG_ASLR_COOKIES);
-    audit_file(&audit, HG_UMASK, LOGIN_DEFS, LOGIN_DEFS_VENDOR, hg_login_defs_parse);
+    report->has_only = options->has_only;
     for (size_t i = 0; i < HG_RULES; i++) {
-        if (options->ignored[i]) {
-            hg_ignore(&report->results[i]);
+        if (options->has_only && !options->only[i]) {
+            continue;
+        }
+        if (!is_ssh_rule(i)) {
+            audit_rule(&audit, (enum hg_rule_index)i);
+        } else if (!ssh) {
+            audit_ssh(&audit);
+            ssh = true;
+        }
+    }
+    for (size_t i = 0; i < HG_RULES; i++) {
+        if (options->has_only && !options->only[i]) {
+            hg_drop(&report->results[i], HG_NOT_RUN); /* audit_ssh() fills all of its own */
+        } else if (options->ignored[i]) {
+            hg_drop(&report->results[i], HG_IGNORED);
         }
     }
 }

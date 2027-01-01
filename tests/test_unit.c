@@ -520,7 +520,7 @@ static void test_score(void)
     hg_findings_free(&results[0].evidence);
     hg_settle(&results[0], true);
     CHECK_NUMBER(results[0].status, HG_ERROR);
-    hg_ignore(&results[0]);
+    hg_drop(&results[0], HG_IGNORED);
     CHECK_NUMBER(results[0].status, HG_IGNORED);
     CHECK(hg_complete(&report));
     hg_settle(&results[0], false);

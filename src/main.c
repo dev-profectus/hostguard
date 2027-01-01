@@ -21,6 +21,7 @@ static const char USAGE[] =
     "  --fail-on <severity>    none, low, medium, high or critical (default: high)\n"
     "  --allow-listen <port>   Port that may listen on every interface, as tcp/22 or udp/53;\n"
     "                          can be repeated\n"
+    "  --only <rule>[,<rule>]  Run only these rules, as HG005 or HG005,HG007; can be repeated\n"
     "  --ignore <rule>         Accept the risk of a rule, as HG008; can be repeated\n"
     "  --baseline <file>       Accept the findings of an earlier report in JSON: only new ones\n"
     "                          count for --fail-on and the score\n"
@@ -89,6 +90,28 @@ static bool parse_port(const char *text, struct hg_port *port)
     return number > 0;
 }
 
+/* A list as "HG005,HG007". An empty name is not one, so an empty list never means every rule. */
+static int set_only(struct hg_options *options, const char *list)
+{
+    for (;;) {
+        size_t len = strcspn(list, ",");
+        char *id = hg_copy(list, len);
+        size_t index = 0;
+        int code = hg_rule_find(id, &index) ? 0 : usage_error("unknown rule", id);
+
+        free(id);
+        if (code != 0) {
+            return code;
+        }
+        options->has_only = true;
+        options->only[index] = true;
+        if (list[len] == '\0') {
+            return 0;
+        }
+        list += len + 1;
+    }
+}
+
 /* Returns 0 or an exit code. */
 static int set_option(struct arguments *arguments, const char *name, const char *value)
 {
@@ -126,6 +149,9 @@ static int set_option(struct arguments *arguments, const char *name, const char 
         arguments->allowed[arguments->options.allowed_len++] = port;
         return 0;
     }
+    if (strcmp(name, "--only") == 0) {
+        return set_only(&arguments->options, value);
+    }
     if (strcmp(name, "--ignore") == 0) {
         size_t index = 0;
 
@@ -141,7 +167,7 @@ static int set_option(struct arguments *arguments, const char *name, const char 
 static bool takes_value(const char *name)
 {
     static const char *const NAMES[] = {"--root", "--format", "--fail-on", "--allow-listen",
-                                        "--ignore", "--baseline"};
+                                        "--only", "--ignore", "--baseline"};
 
     for (size_t i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]); i++) {
         if (strcmp(name, NAMES[i]) == 0) {

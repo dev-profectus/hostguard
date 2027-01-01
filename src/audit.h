@@ -19,6 +19,8 @@ struct hg_options {
     bool live;
     const struct hg_port *allowed;
     size_t allowed_len;
+    bool has_only; /* run the rules in `only`, and not all of them */
+    bool only[HG_RULES];
     bool ignored[HG_RULES];
 };
 

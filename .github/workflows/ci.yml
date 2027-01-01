@@ -86,6 +86,15 @@ jobs:
           grep '^| HG' report.markdown | diff expected -
           cat report.markdown >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Each rule says the same on its own
+        run: |
+          for rule in $(./build/hostguard --list-rules | cut -f 1 | grep -v -e HG001 -e HG002); do
+            sudo ./build/hostguard --format json --fail-on none --only "$rule" > one.json || test $? = 3
+            jq -e --slurpfile all report.json --arg rule "$rule" '
+              [.rules[] | select(.status != "not_run")] == [$all[0].rules[] | select(.id == $rule)]
+              and .summary.not_run == (.rules | length) - 1' one.json > /dev/null
+          done
+
   # Used as in any other workflow, with the action.yml of this commit.
   action:
     name: GitHub Action

@@ -67,7 +67,7 @@ const struct hg_rule hg_rules[HG_RULES] = {
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};
 static const unsigned WEIGHTS[] = {3, 8, 15, 25};
 static const char *const STATUSES[HG_STATUSES] = {"pass", "fail", "ignored", "skipped", "error",
-                                                 "baseline"};
+                                                 "baseline", "not_run"};
 
 const char *hg_severity_name(enum hg_severity severity)
 {
@@ -120,12 +120,12 @@ void hg_settle(struct hg_result *result, bool applies)
     }
 }
 
-void hg_ignore(struct hg_result *result)
+void hg_drop(struct hg_result *result, enum hg_status status)
 {
     hg_findings_free(&result->evidence);
     hg_findings_free(&result->known);
     hg_findings_free(&result->errors);
-    result->status = HG_IGNORED;
+    result->status = status;
 }
 
 size_t hg_count(const struct hg_report *report, enum hg_status status)

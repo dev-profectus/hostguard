@@ -44,10 +44,11 @@ static void text_list(struct hg_buf *out, const char *mark, const struct hg_find
     }
 }
 
-/* With no baseline, the reports say nothing about it. */
-static size_t statuses(const struct hg_report *report)
+/* Without the option that brings a status, the reports say nothing about it. */
+static bool has_status(const struct hg_report *report, size_t status)
 {
-    return report->has_baseline ? HG_STATUSES : HG_BASELINE;
+    return (status != HG_BASELINE || report->has_baseline) &&
+           (status != HG_NOT_RUN || report->has_only);
 }
 
 static void padded(struct hg_buf *out, const char *text, size_t width)
@@ -61,12 +62,16 @@ static void padded(struct hg_buf *out, const char *text, size_t width)
 static void text_score(struct hg_buf *out, const struct hg_report *report)
 {
     static const char *const COUNTED[HG_STATUSES] = {" passed", " failed", " ignored", " skipped",
-                                                     " with errors", " in the baseline"};
+                                                     " with errors", " in the baseline",
+                                                     " not run"};
 
     hg_buf_str(out, "Score: ");
     hg_buf_uint(out, hg_score(report));
     hg_buf_str(out, "/100");
-    for (size_t i = 0; i < statuses(report); i++) {
+    for (size_t i = 0; i < HG_STATUSES; i++) {
+        if (!has_status(report, i)) {
+            continue;
+        }
         hg_buf_str(out, i == 0 ? " | " : ", ");
         hg_buf_uint(out, hg_count(report, (enum hg_status)i));
         hg_buf_str(out, COUNTED[i]);
@@ -77,7 +82,9 @@ static void text_score(struct hg_buf *out, const struct hg_report *report)
 /* Why the audit is not complete. */
 static const char *text_incomplete(const struct hg_report *report)
 {
-    return hg_count(report, HG_IGNORED) + hg_count(report, HG_SKIPPED) < HG_RULES
+    return hg_count(report, HG_IGNORED) + hg_count(report, HG_SKIPPED) +
+                       hg_count(report, HG_NOT_RUN) <
+                   HG_RULES
                ? "Incomplete: something could not be read, so the score is not final. Was it run "
                  "as root?\n"
                : "Incomplete: no rule applied. Is this the root of a system?\n";
@@ -86,7 +93,7 @@ static const char *text_incomplete(const struct hg_report *report)
 void hg_report_text(const struct hg_report *report, struct hg_buf *out)
 {
     static const char *const LABELS[HG_STATUSES] = {"PASS", "FAIL", "IGNORED", "SKIPPED", "ERROR",
-                                              "BASELINE"};
+                                              "BASELINE", "NOT RUN"};
 
     hg_buf_str(out, "hostguard " HG_VERSION " - ");
     text_escaped(out, report->root, "");
@@ -94,6 +101,9 @@ void hg_report_text(const struct hg_report *report, struct hg_buf *out)
     for (size_t i = 0; i < HG_RULES; i++) {
         const struct hg_result *result = &report->results[i];
 
+        if (result->status == HG_NOT_RUN) { /* the score says how many */
+            continue;
+        }
         padded(out, LABELS[result->status], 9);
         padded(out, hg_rules[i].id, 7);
         padded(out, hg_severity_name(hg_rules[i].severity), 10);
@@ -155,6 +165,9 @@ void hg_report_markdown(const struct hg_report *report, struct hg_buf *out)
         const char *const cells[] = {hg_rules[i].id, hg_severity_name(hg_rules[i].severity),
                                      hg_status_name(report->results[i].status), hg_rules[i].title};
 
+        if (report->results[i].status == HG_NOT_RUN) {
+            continue;
+        }
         for (size_t j = 0; j < sizeof(cells) / sizeof(cells[0]); j++) {
             hg_buf_str(out, j == 0 ? "| " : " | ");
             hg_buf_str(out, cells[j]);
@@ -249,7 +262,10 @@ static void json_field(struct hg_buf *out, const char *before, const char *value
 static void json_summary(struct hg_buf *out, const struct hg_report *report)
 {
     hg_buf_str(out, "\"summary\": {");
-    for (size_t i = 0; i < statuses(report); i++) {
+    for (size_t i = 0; i < HG_STATUSES; i++) {
+        if (!has_status(report, i)) {
+            continue;
+        }
         json_field(out, i == 0 ? "" : ", ", hg_status_name((enum hg_status)i));
         hg_buf_str(out, ": ");
         hg_buf_uint(out, hg_count(report, (enum hg_status)i));

@@ -51,6 +51,7 @@ enum hg_status {
     HG_SKIPPED,  /* does not apply: what it audits is not on this system */
     HG_ERROR,    /* it applies, but something could not be read */
     HG_BASELINE, /* everything that it found is in the baseline */
+    HG_NOT_RUN,  /* not one of the rules that the user chose */
     HG_STATUSES
 };
 
@@ -64,6 +65,7 @@ struct hg_result {
 struct hg_report {
     const char *root;
     bool has_baseline;
+    bool has_only; /* some rules were chosen, and the others are HG_NOT_RUN */
     struct hg_result results[HG_RULES];
 };
 
@@ -75,7 +77,8 @@ const char *hg_status_name(enum hg_status status);
 
 /* Sets the status from the evidence and the errors. `applies` is false if there was nothing. */
 void hg_settle(struct hg_result *result, bool applies);
-void hg_ignore(struct hg_result *result);
+/* Forgets what was found: for HG_IGNORED and HG_NOT_RUN. */
+void hg_drop(struct hg_result *result, enum hg_status status);
 
 size_t hg_count(const struct hg_report *report, enum hg_status status);
 /* 100 minus the weight of each rule that failed, once per rule, and never below 0. */

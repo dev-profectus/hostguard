@@ -1,0 +1,60 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "hostguard",
+          "version": "@VERSION@",
+          "informationUri": "https://github.com/dev-profectus/hostguard",
+          "rules": [
+            {"id": "HG001", "shortDescription": {"text": "TCP sockets on every interface"}, "fullDescription": {"text": "TCP sockets on every interface"}, "help": {"text": "Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG002", "shortDescription": {"text": "UDP sockets on every interface"}, "fullDescription": {"text": "UDP sockets on every interface"}, "help": {"text": "Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen."}, "defaultConfiguration": {"level": "note"}, "properties": {"tags": ["security"], "security-severity": "3.0"}},
+            {"id": "HG003", "shortDescription": {"text": "Permissions of /etc/shadow"}, "fullDescription": {"text": "Permissions of /etc/shadow"}, "help": {"text": "chown root:shadow /etc/shadow && chmod 0640 /etc/shadow (root:root and 0600 where there is no shadow group)."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "9.5"}},
+            {"id": "HG004", "shortDescription": {"text": "Permissions of the SSH server configuration"}, "fullDescription": {"text": "Permissions of the SSH server configuration"}, "help": {"text": "chown root:root and chmod go-w each file listed."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "8.0"}},
+            {"id": "HG005", "shortDescription": {"text": "SSH root login"}, "fullDescription": {"text": "SSH root login"}, "help": {"text": "Set PermitRootLogin to no or prohibit-password."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "8.0"}},
+            {"id": "HG006", "shortDescription": {"text": "SSH password login"}, "fullDescription": {"text": "SSH password login"}, "help": {"text": "Set PasswordAuthentication and KbdInteractiveAuthentication to no, and log in with keys."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG007", "shortDescription": {"text": "SSH empty passwords"}, "fullDescription": {"text": "SSH empty passwords"}, "help": {"text": "Set PermitEmptyPasswords to no."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "9.5"}},
+            {"id": "HG008", "shortDescription": {"text": "Packet forwarding between interfaces"}, "fullDescription": {"text": "Packet forwarding between interfaces"}, "help": {"text": "Set each value listed to 0. Routers and container hosts need it: use --ignore HG008."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG009", "shortDescription": {"text": "Source address validation (rp_filter)"}, "fullDescription": {"text": "Source address validation (rp_filter)"}, "help": {"text": "Set net.ipv4.conf.all.rp_filter to 1, or to 2 with asymmetric routes."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG010", "shortDescription": {"text": "Kernel addresses and log hidden from users"}, "fullDescription": {"text": "Kernel addresses and log hidden from users"}, "help": {"text": "Set kernel.kptr_restrict and kernel.dmesg_restrict to 1."}, "defaultConfiguration": {"level": "note"}, "properties": {"tags": ["security"], "security-severity": "3.0"}},
+            {"id": "HG011", "shortDescription": {"text": "Restricted ptrace (Yama)"}, "fullDescription": {"text": "Restricted ptrace (Yama)"}, "help": {"text": "Enable the Yama security module and set kernel.yama.ptrace_scope to 1."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG012", "shortDescription": {"text": "World-writable critical paths"}, "fullDescription": {"text": "World-writable critical paths"}, "help": {"text": "chmod o-w each path listed."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "8.0"}},
+            {"id": "HG013", "shortDescription": {"text": "ICMP redirects and source routing"}, "fullDescription": {"text": "ICMP redirects and source routing"}, "help": {"text": "Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and net.ipv6.conf.all, and in each interface listed: IPv6 does not look at net.ipv6.conf.all.accept_redirects."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG014", "shortDescription": {"text": "Unprivileged BPF and kexec disabled"}, "fullDescription": {"text": "Unprivileged BPF and kexec disabled"}, "help": {"text": "Set kernel.unprivileged_bpf_disabled and kernel.kexec_load_disabled to 1. Neither can go back to 0 without a reboot, and kdump has to load its kernel before."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG015", "shortDescription": {"text": "Protected links and SUID core dumps"}, "fullDescription": {"text": "Protected links and SUID core dumps"}, "help": {"text": "Set fs.protected_hardlinks and fs.protected_symlinks to 1, and fs.suid_dumpable to 0. systemd-coredump sets the last one to 2."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "8.0"}},
+            {"id": "HG016", "shortDescription": {"text": "SSH forwarding and login attempts"}, "fullDescription": {"text": "SSH forwarding and login attempts"}, "help": {"text": "Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes, and MaxAuthTries to 4 or less."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG017", "shortDescription": {"text": "Sudo without a password and sudoers permissions"}, "fullDescription": {"text": "Sudo without a password and sudoers permissions"}, "help": {"text": "Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the commands that need it. chown root:root and chmod go-w each path listed."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "9.5"}},
+            {"id": "HG018", "shortDescription": {"text": "Other accounts with UID 0 and passwords in /etc/passwd"}, "fullDescription": {"text": "Other accounts with UID 0 and passwords in /etc/passwd"}, "help": {"text": "Give another UID to each account with UID 0, or remove it. Move the passwords to /etc/shadow with pwconv, and lock the accounts without one."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "9.5"}},
+            {"id": "HG019", "shortDescription": {"text": "Permissions of the cron jobs"}, "fullDescription": {"text": "Permissions of the cron jobs"}, "help": {"text": "chown root:root and chmod go-w each path listed: cron runs them as root."}, "defaultConfiguration": {"level": "error"}, "properties": {"tags": ["security"], "security-severity": "8.0"}},
+            {"id": "HG020", "shortDescription": {"text": "Mount options of /tmp and /dev/shm"}, "fullDescription": {"text": "Mount options of /tmp and /dev/shm"}, "help": {"text": "Add noexec, nosuid and nodev to the options of each one, in /etc/fstab or in tmp.mount of systemd. Some installers run programs from /tmp, and need another TMPDIR."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG021", "shortDescription": {"text": "Random addresses (ASLR) and TCP SYN cookies"}, "fullDescription": {"text": "Random addresses (ASLR) and TCP SYN cookies"}, "help": {"text": "Set kernel.randomize_va_space to 2 and net.ipv4.tcp_syncookies to 1."}, "defaultConfiguration": {"level": "warning"}, "properties": {"tags": ["security"], "security-severity": "5.5"}},
+            {"id": "HG022", "shortDescription": {"text": "Default umask in /etc/login.defs"}, "fullDescription": {"text": "Default umask in /etc/login.defs"}, "help": {"text": "Set UMASK to 027 or 077, with the 0. Files that already exist keep their mode."}, "defaultConfiguration": {"level": "note"}, "properties": {"tags": ["security"], "security-severity": "3.0"}}
+          ]
+        }
+      },
+      "originalUriBaseIds": {"ROOT": {"description": {"text": "The root of the audited system"}}},
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "toolExecutionNotifications": []
+        }
+      ],
+      "properties": {
+        "score": 77,
+        "complete": true,
+        "root": "weak",
+        "summary": {"pass": 0, "fail": 2, "ignored": 0, "skipped": 0, "error": 0, "baseline": 1, "not_run": 19},
+        "rules": {"HG001": "not_run", "HG002": "not_run", "HG003": "not_run", "HG004": "not_run", "HG005": "baseline", "HG006": "not_run", "HG007": "not_run", "HG008": "not_run", "HG009": "fail", "HG010": "not_run", "HG011": "not_run", "HG012": "not_run", "HG013": "not_run", "HG014": "not_run", "HG015": "fail", "HG016": "not_run", "HG017": "not_run", "HG018": "not_run", "HG019": "not_run", "HG020": "not_run", "HG021": "not_run", "HG022": "not_run"}
+      },
+      "results": [
+        {"ruleId": "HG005", "ruleIndex": 4, "level": "error", "message": {"text": "/etc/ssh/sshd_config:1: PermitRootLogin yes"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "etc/ssh/sshd_config", "uriBaseId": "ROOT"}, "region": {"startLine": 1}}}], "partialFingerprints": {"primaryLocationLineHash": "fd3e84a69d7e1932:1"}, "suppressions": [{"kind": "external", "justification": "In the baseline"}]},
+        {"ruleId": "HG009", "ruleIndex": 8, "level": "warning", "message": {"text": "net.ipv4.conf.eth0.rp_filter = 0"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "proc/sys/net/ipv4/conf/eth0/rp_filter", "uriBaseId": "ROOT"}}}], "partialFingerprints": {"primaryLocationLineHash": "00b432f8afb08ef4:1"}, "suppressions": []},
+        {"ruleId": "HG009", "ruleIndex": 8, "level": "warning", "message": {"text": "net.ipv4.conf.wlan0.rp_filter = 0"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "proc/sys/net/ipv4/conf/wlan0/rp_filter", "uriBaseId": "ROOT"}}}], "partialFingerprints": {"primaryLocationLineHash": "1753f423da40554a:1"}, "suppressions": []},
+        {"ruleId": "HG015", "ruleIndex": 14, "level": "error", "message": {"text": "fs.protected_symlinks = 0"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "proc/sys/fs/protected_symlinks", "uriBaseId": "ROOT"}}}], "partialFingerprints": {"primaryLocationLineHash": "57e042a2bba1cb16:1"}, "suppressions": []},
+        {"ruleId": "HG015", "ruleIndex": 14, "level": "error", "message": {"text": "fs.suid_dumpable = 2"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "proc/sys/fs/suid_dumpable", "uriBaseId": "ROOT"}}}], "partialFingerprints": {"primaryLocationLineHash": "18dea25450ce794e:1"}, "suppressions": []},
+        {"ruleId": "HG015", "ruleIndex": 14, "level": "error", "message": {"text": "fs.protected_hardlinks = 0"}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "proc/sys/fs/protected_hardlinks", "uriBaseId": "ROOT"}}}], "partialFingerprints": {"primaryLocationLineHash": "1d736056123f1152:1"}, "suppressions": [{"kind": "external", "justification": "In the baseline"}]}]
+    }
+  ]
+}

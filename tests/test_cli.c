@@ -127,6 +127,14 @@ static void test_usage(void)
     RUN("--fail-on HIGH", 2, "", "hostguard: unknown severity: \"HIGH\"\n");
     RUN("--ignore HG099", 2, "", "hostguard: unknown rule: \"HG099\"\n");
     RUN("--ignore HG00", 2, "", "hostguard: unknown rule: \"HG00\"\n");
+    RUN("--only HG099", 2, "", "hostguard: unknown rule: \"HG099\"\n");
+    RUN("--only hg005", 2, "", "hostguard: unknown rule: \"hg005\"\n");
+    RUN("--only HG005,HG099", 2, "", "hostguard: unknown rule: \"HG099\"\n");
+    RUN("--only", 2, "", "hostguard: missing value: \"--only\"\n");
+    RUN("--only=", 2, "", "hostguard: unknown rule: \"\"\n");
+    RUN("--only ,", 2, "", "hostguard: unknown rule: \"\"\n");
+    RUN("--only HG005,", 2, "", "hostguard: unknown rule: \"\"\n");
+    RUN("--only HG005,,HG007", 2, "", "hostguard: unknown rule: \"\"\n");
     RUN("--allow-listen 22", 2, "", "hostguard: not a port like tcp/22: \"22\"\n");
     RUN("--allow-listen tcp/", 2, "", "hostguard: not a port like tcp/22: \"tcp/\"\n");
     RUN("--allow-listen tcp/0", 2, "", "hostguard: not a port like tcp/22: \"tcp/0\"\n");
@@ -189,6 +197,14 @@ static void test_exit_codes(void)
     RUN("--root hostile --fail-on none", 3, TEXT "hostile\n", "");
     RUN(BY_OWNER "--root hostile --ignore HG005 --ignore HG018", 3, TEXT "hostile\n", "");
     RUN("--root void", 3, TEXT "void\n", "");
+    /* Only what was chosen counts, and for an incomplete audit too. */
+    RUN("--root weak --only HG001", 0, TEXT "weak\n", "");
+    RUN("--root weak --only=HG001,HG005", 1, TEXT "weak\n", "");
+    RUN("--root weak --only HG005 --only HG001,HG001", 1, TEXT "weak\n", "");
+    RUN("--root hostile --only HG012", 0, TEXT "hostile\n", "");
+    RUN("--root hostile --only HG006,HG012", 3, TEXT "hostile\n", "");
+    RUN("--root weak --only HG001,HG005 --ignore HG005", 0, TEXT "weak\n", "");
+    RUN("--root weak --only HG005 --ignore HG005", 3, TEXT "weak\n", "");
     /* Every port allowed but one, and then all of them. */
     copy_sockets();
     RUN(SOCKETS, 1, TEXT "sockets\n", "");
@@ -263,6 +279,13 @@ static void test_baseline_option(void)
     RUN("--root weak --baseline saved.json --ignore HG015", 0, TEXT "weak\n", "");
     fs_file("weak/proc/sys/fs/suid_dumpable", "2\n");
 
+    /* The report of some rules accepts nothing of the others. */
+    save_baseline("--root weak --only HG005 --format json --fail-on none");
+    RUN("--root weak --only HG005 --fail-on low --baseline saved.json", 0, TEXT "weak\n", "");
+    RUN("--root weak --only HG005,HG009 --fail-on low --baseline saved.json", 1, TEXT "weak\n",
+        "");
+    save_baseline("--root weak --format json --fail-on none");
+
     /* An error is not in it, as what could not be read may be anything. */
     fs_file("weak/proc/sys/kernel/kptr_restrict", "x\n");
     RUN("--root weak --baseline saved.json", 3, TEXT "weak\n", "");
@@ -331,6 +354,8 @@ void test_cli(const char *binary)
     }
     for (size_t i = 0; i < sizeof(FORMATS) / sizeof(FORMATS[0]); i++) {
         check_golden("baseline", "weak", " --baseline baseline.json", FORMATS[i]);
+        check_golden("only", "weak", " --baseline baseline.json --only HG005,HG015 --only HG009",
+                     FORMATS[i]);
     }
     test_baseline_option();
     test_live_system();
