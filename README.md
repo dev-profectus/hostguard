@@ -1,6 +1,6 @@
 # hostguard
 
-> Read-only hardening audit for Linux hosts, written in C11 with no dependencies: 18 rules (`HG001–HG018`) on listening sockets, accounts, sudo, the SSH server, kernel settings and world-writable paths, with a 0–100 score and text, JSON, SARIF or Markdown output.
+> Read-only hardening audit for Linux hosts, written in C11 with no dependencies: 22 rules (`HG001–HG022`) on listening sockets, accounts, sudo, cron, the SSH server, kernel settings, mount options and world-writable paths, with a 0–100 score, a baseline for what is already known, and text, JSON, SARIF or Markdown output.
 
 [![CI & Security](https://github.com/dev-profectus/hostguard/actions/workflows/ci.yml/badge.svg)](https://github.com/dev-profectus/hostguard/actions/workflows/ci.yml)
 [![C11](https://img.shields.io/badge/C11-POSIX%20%2F%20Linux-A8B9CC?style=flat-square&logo=c&logoColor=white)](Makefile)
@@ -27,7 +27,7 @@ FAIL     HG001  medium    TCP sockets on every interface
 PASS     HG002  low       UDP sockets on every interface
 PASS     HG003  critical  Permissions of /etc/shadow
 ...
-Score: 92/100 | 17 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 92/100 | 21 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors
 ```
 
 Run it as root. Without root some files cannot be read; the rules that need them end in `ERROR`, never in `PASS`.
@@ -41,6 +41,9 @@ sudo ./build/hostguard --format json --fail-on none > report.json
 
 # A mounted disk or an unpacked image, instead of the running system
 sudo ./build/hostguard --root /mnt/disk
+
+# Fail only on what is not in an earlier report
+sudo ./build/hostguard --baseline report.json
 ```
 
 In a workflow, see [GitHub Action](#github-action).
@@ -52,13 +55,14 @@ In a workflow, see [GitHub Action](#github-action).
 | `--fail-on <severity>` | `high` | `none`, `low`, `medium`, `high` or `critical` |
 | `--allow-listen <port>` | | Port that may listen on every interface (`tcp/22`, `udp/53`); can be repeated |
 | `--ignore <rule>` | | Accept the risk of a rule; can be repeated, and the report shows it as `IGNORED` |
+| `--baseline <file>` | | Accept the findings of an earlier report in JSON. See [Baseline](#baseline) |
 | `--list-rules`, `--version`, `--help` | | Show it and exit |
 
 | Exit code | Meaning |
 | :--- | :--- |
 | `0` | Nothing at the `--fail-on` severity or above |
 | `1` | Something at that severity or above. It wins over `3` |
-| `2` | Wrong usage, or a `--root` that cannot be opened |
+| `2` | Wrong usage, a `--root` that cannot be opened, or a `--baseline` that cannot be read or is not a report |
 | `3` | The audit is incomplete: something could not be read or understood, or no rule applied |
 
 ---
@@ -85,6 +89,10 @@ In a workflow, see [GitHub Action](#github-action).
 | **`HG016`** | `MEDIUM` | `X11Forwarding yes`, `AllowTcpForwarding yes`, or `MaxAuthTries` above 4. `DisableForwarding yes` turns off the first two |
 | **`HG017`** | `CRITICAL` | `NOPASSWD: ALL` or `Defaults !authenticate` in `sudoers`, or that file, one it includes or a directory on the way to one of them is not owned by root or is writable by its group or by every user |
 | **`HG018`** | `CRITICAL` | An account other than `root` has UID 0, or the password field of an account in `/etc/passwd` is not `x` |
+| **`HG019`** | `HIGH` | `/etc/crontab`, `/etc/cron.{d,hourly,daily,weekly,monthly}`, a file in them, or a directory on the way to one of them is not owned by root, or is writable by its group or by every user |
+| **`HG020`** | `MEDIUM` | `/tmp` or `/dev/shm` is a mount point without `noexec`, `nosuid` or `nodev` |
+| **`HG021`** | `MEDIUM` | `randomize_va_space` is below `2`, or `tcp_syncookies` is `0` |
+| **`HG022`** | `LOW` | `UMASK` in `/etc/login.defs` lets through something that `027` takes away, as `022` does, or is not set |
 
 **Score:** 100 minus 25, 15, 8 or 3 for each rule that fails (critical, high, medium, low), and never below 0. A rule counts once, however many findings it has.
 
@@ -102,6 +110,38 @@ In a workflow, see [GitHub Action](#github-action).
 - **HG016 also fails when nothing is set**, as HG006 does: OpenSSH allows TCP forwarding and 6 attempts. `local` and `remote`, for one direction only, pass.
 - **HG017 is about `ALL`.** An alias that has it counts, and `NOPASSWD` for some commands passes, even if one of them can start a shell. Many cloud images come with `NOPASSWD: ALL` for their first user, and fail.
 - **HG018 also reports `*` and `!`**, that only lock the account, as the CIS benchmarks do. The report has the name and the line, never the field.
+- **HG019 looks at every name** in those directories, also at the ones that cron leaves out, as `.placeholder`. A job that is a link is judged by its target.
+- **HG020 is skipped when neither is a mount point.** As a directory of another file system, `/tmp` cannot have options of its own, and this rule does not ask for a mount. It fails on most hosts with systemd, that mounts `/dev/shm` without `noexec`.
+- **HG022 fails on most hosts that nobody has hardened**, as the default of Debian and Ubuntu is `022`. `27`, without the `0`, also fails: PAM reads it as octal, and useradd as decimal.
+
+---
+
+## Baseline
+
+On a host that already has findings, a baseline accepts the ones that it has today and still fails on the next one:
+
+```bash
+sudo ./build/hostguard --format json --fail-on none > baseline.json
+sudo ./build/hostguard --baseline baseline.json --fail-on low
+```
+
+```text
+BASELINE HG005  high      SSH root login
+           = /etc/ssh/sshd_config:12: PermitRootLogin yes
+FAIL     HG015  high      Protected links and SUID core dumps
+           - fs.suid_dumpable = 2
+           = fs.protected_hardlinks = 0
+           > Set fs.protected_hardlinks and fs.protected_symlinks to 1, and fs.suid_dumpable to 0. systemd-coredump sets the last one to 2.
+...
+Score: 85/100 | 20 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors, 1 in the baseline
+```
+
+- **Nothing is hidden.** Every format still shows what is in the baseline, marked as such. It only stops counting for `--fail-on` and for the score.
+- **A finding is the same with the same rule and the same text.** Only the number of its line can change, and each finding of the baseline counts once: a second line with the same problem is new. A file with another mode or owner is also new. HG017 does not say which user a line is for, so a line that takes the place of another one is not new.
+- **Errors are never accepted.** What could not be read then is not read now either, so the audit is incomplete and ends with code `3`.
+- **The file has to be a report of hostguard in JSON**, of 16 MiB at most. Anything else ends with code `2`, also with `--fail-on none`. A report made with `--baseline` is a valid one too, with everything that it shows.
+- **Some findings cannot be in one:** the ones after the first 1000 of a rule, that are not in the report, and the ones with a name that is not valid UTF-8, where two names can look the same.
+- **Whoever can change the file can hide a finding.** Review it like code, and do not write it in the same command that reads it.
 
 ---
 
@@ -127,6 +167,9 @@ In a workflow, see [GitHub Action](#github-action).
 - Programs open UDP ports for a moment, so HG002 can change between two runs.
 - There is no time limit: a tree on a network or FUSE file system can block it. Use `timeout` for one that you do not trust.
 - HG017 reads the `sudoers` files, and not the rules of LDAP or SSSD, nor `/etc/sudoers-rs`. An `@include` with `%h` is reported as an error.
+- HG019 does not look at the jobs of each user in `/var/spool/cron`, nor at the programs that a job runs.
+- HG020 reads how the file systems are mounted now, not `/etc/fstab`.
+- HG022 reads `/etc/login.defs`. A shell, PAM or a service can set another umask.
 - HG018 cannot see an empty password inside `/etc/shadow`, that is never opened, nor the accounts that are not in `/etc/passwd`.
 - `Include` with a wildcard in a directory (`/etc/*/x.conf`) and the options in the command line of `sshd` are not followed. The first is reported as an error; the second is not.
 
@@ -142,7 +185,7 @@ In a workflow, see [GitHub Action](#github-action).
   "root": "/",
   "score": 92,
   "complete": true,
-  "summary": {"pass": 17, "fail": 1, "ignored": 0, "skipped": 0, "error": 0},
+  "summary": {"pass": 21, "fail": 1, "ignored": 0, "skipped": 0, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -165,7 +208,8 @@ In a workflow, see [GitHub Action](#github-action).
 - `rules` always has every rule, in order. New versions can add rules without a new `schema_version`.
 - `status` is `pass`, `fail`, `ignored`, `skipped` (it does not apply, as with no SSH server) or `error` (it applies, but something could not be read).
 - `complete` is `false` when any rule has errors, also one that failed. Check it before you trust the score.
-- `evidence` and `errors` hold 20 items at most; the `_total` fields count all of them.
+- `evidence` and `errors` hold 1000 items at most; the `_total` fields count all of them.
+- With `--baseline`, each rule also has `baseline` and `baseline_total`, with what was accepted, and `evidence` only has what is new. A rule where nothing is new has the status `baseline`, that `summary` counts.
 - The output is always valid UTF-8. A byte that is not becomes `U+FFFD`, and a character that cannot be seen is a `\u` escape.
 
 ---
@@ -198,14 +242,24 @@ git ls-remote https://github.com/dev-profectus/hostguard 'refs/tags/v0.2.0^{}'
 | `format` | `text` | Format of the report in the log. With `markdown`, it is also in the summary of the job |
 | `ignore` | | Rules, separated by spaces, commas or new lines |
 | `allow-listen` | | Ports such as `tcp/22`, separated in the same way |
+| `baseline` | | Earlier report in JSON. The step fails only on what is not in it |
 | `report-file` | | File for a copy of the report |
 | `sarif-file` | | File for a SARIF report, from a second audit with the same options |
 | `sudo` | `true` | Use `sudo` if it needs no password |
 
+To accept what an image has today, run the action once with `format: json`, `fail-on: none` and a `report-file`, and commit that file:
+
+```yaml
+  - uses: dev-profectus/hostguard@<commit>
+    with:
+      root: image
+      baseline: .hostguard-baseline.json
+```
+
 The output `exit-code` has the exit code of hostguard. It needs Linux, `make` and a C compiler, as the Ubuntu runners of GitHub have.
 
 - **The runner of GitHub fails** with the default inputs: its user has `NOPASSWD: ALL` (HG017).
-- **Unpack the image as root**, as in `sudo tar -x --numeric-owner`. Without the real owners, HG003, HG004 and HG017 fail.
+- **Unpack the image as root**, as in `sudo tar -x --numeric-owner`. Without the real owners, HG003, HG004, HG017 and HG019 fail.
 - **An input is never part of a script.** Each one goes to hostguard as a value, and a wrong one ends with code `2`.
 - **The report cannot send commands to the runner.** The name of a file could be one, such as `##[add-mask]a`: the action turns them off while it shows the report. If you run the binary yourself over files that you do not trust, write the report to a file instead of the log.
 
@@ -230,6 +284,8 @@ steps:
 ```
 
 Without the action, `hostguard --format sarif --fail-on none > hostguard.sarif` writes the same file.
+
+With `--baseline`, what is in it has a suppression (`suppressions`), and what is new comes first. Not every viewer hides a result with one.
 
 An alert closes when its finding is not in the next report. A report that is not complete says so in `executionSuccessful` and in one notification for each error, and `properties` has the score and the status of each rule.
 

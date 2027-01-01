@@ -1,6 +1,17 @@
 # Changelog
 
 ## [Unreleased]
+A host that passed with `0.2.0` can now fail with the same options: `HG019` is high, and `HG020` to `HG022` count with `--fail-on medium` or `low`. `HG020` fails where systemd mounts `/dev/shm`, as it does not use `noexec`, and `HG022` with the default umask of most distributions. Use `--baseline` or `--ignore` for what you accept.
+
+### Added
+- `--baseline`: the findings of an earlier report in JSON stay in the new one, marked, but only what is new counts for `--fail-on` and the score. The GitHub Action has it as the input `baseline`.
+- Cron jobs that someone other than root can change (`HG019`).
+- `/tmp` and `/dev/shm` mounted without `noexec`, `nosuid` or `nodev` (`HG020`).
+- Partial address space randomization and SYN cookies that are off (`HG021`).
+- A default `UMASK` more open than `027`, or not set (`HG022`).
+
+### Changed
+- The JSON has up to 1000 findings and errors of each rule, as the SARIF. It had 20.
 
 ## [0.2.0] - 2027-01-01
 A host that passed with `0.1.0` can now fail, also with the default `--fail-on high`: `HG015` fails where systemd-coredump is in use, and `HG017` with the `NOPASSWD: ALL` of many cloud images. Without root, `HG017` ends in an error, because only root can read `sudoers`. Use `--ignore` for what you accept.
