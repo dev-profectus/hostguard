@@ -29,6 +29,7 @@ enum hg_rule_index {
     HG_SUDOERS,
     HG_ACCOUNTS,
     HG_CRON,
+    HG_MOUNTS,
     HG_RULES
 };
 

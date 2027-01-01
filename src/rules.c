@@ -54,6 +54,10 @@ const struct hg_rule hg_rules[HG_RULES] = {
                      "passwords to /etc/shadow with pwconv, and lock the accounts without one."},
     [HG_CRON] = {"HG019", HG_HIGH, "Permissions of the cron jobs",
                  "chown root:root and chmod go-w each path listed: cron runs them as root."},
+    [HG_MOUNTS] = {"HG020", HG_MEDIUM, "Mount options of /tmp and /dev/shm",
+                   "Add noexec, nosuid and nodev to the options of each one, in /etc/fstab or in "
+                   "tmp.mount of systemd. Some installers run programs from /tmp, and need "
+                   "another TMPDIR."},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

@@ -767,6 +767,44 @@ static void test_cron(void)
     fs_remove("hardened/etc/cron.daily/sub");
 }
 
+#define MOUNTS "proc/mounts"
+#define ROOT_MOUNT "/dev/vda1 / ext4 rw,relatime 0 0\n"
+#define SAFE_TMP "tmpfs /tmp tmpfs rw,nosuid,nodev,noexec 0 0\n"
+#define WEAK_TMP "tmpfs /tmp tmpfs rw 0 0\n"
+
+static void test_mounts(void)
+{
+    TREE("weak", "F", HG_MOUNTS,
+         "/dev/shm: mounted without noexec|/tmp: mounted without noexec, nosuid, nodev");
+    PLACES("weak", HG_MOUNTS, "/dev/shm|/tmp");
+    /* A directory of the root file system has no options of its own. */
+    CHANGE(MOUNTS, ROOT_MOUNT, "P 20S", HG_MOUNTS, "");
+    CHANGE(MOUNTS, ROOT_MOUNT SAFE_TMP, "P", HG_MOUNTS, "");
+    CHANGE(MOUNTS, NULL, "P 20S", HG_MOUNTS, "");
+    CHANGE(MOUNTS, "tmpfs /dev/shm tmpfs rw,nosuid,noexec 0 0\n", "P 20F", HG_MOUNTS,
+           "/dev/shm: mounted without nodev");
+    /* The one on top is the last one. */
+    CHANGE(MOUNTS, SAFE_TMP WEAK_TMP, "P 20F", HG_MOUNTS,
+           "/tmp: mounted without noexec, nosuid, nodev");
+    CHANGE(MOUNTS, WEAK_TMP SAFE_TMP, "P", HG_MOUNTS, "");
+    /* What is not understood could be one of the two. */
+    CHANGE(MOUNTS, SAFE_TMP "x\n", "P 20E", HG_MOUNTS,
+           "!/proc/mounts:2: not in the format of the kernel");
+    CHANGE(MOUNTS, "x\n" WEAK_TMP, "P 20F", HG_MOUNTS,
+           "/tmp: mounted without noexec, nosuid, nodev!"
+           "/proc/mounts:1: not in the format of the kernel");
+
+    /* On a running system it is a link. */
+    CHECK(rename("hardened/" MOUNTS, "hardened/proc/real") == 0);
+    fs_link("real", "hardened/" MOUNTS);
+    TREE("hardened", "P", HG_MOUNTS, "");
+    fs_remove("hardened/" MOUNTS);
+    fs_dir("hardened/" MOUNTS);
+    TREE("hardened", "P 20E", HG_MOUNTS, "!/proc/mounts: not a regular file");
+    fs_remove("hardened/" MOUNTS);
+    CHECK(rename("hardened/proc/real", "hardened/" MOUNTS) == 0);
+}
+
 /* The files belong to root, but not every directory that leads to them. */
 static void test_ways(void)
 {
@@ -988,7 +1026,7 @@ static void test_whole_trees(void)
     fs_dir("void");
     TREE("void", "S", HG_RULES, "");
     options.live = true;
-    TREE("void", "S 1E 2E 8E 9E 10E 11E 13E 14E 15E", HG_TCP_LISTEN,
+    TREE("void", "S 1E 2E 8E 9E 10E 11E 13E 14E 15E 20E", HG_TCP_LISTEN,
          "!/proc/net/tcp: not found; is /proc mounted?");
     options.live = false;
 
@@ -1063,6 +1101,7 @@ void test_audit(void)
     test_swapped_file();
     test_accounts();
     test_cron();
+    test_mounts();
     test_permission_rules();
     test_critical_paths();
     test_ways();

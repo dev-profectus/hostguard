@@ -94,6 +94,8 @@ FAIL     HG018  critical  Other accounts with UID 0 and passwords in /etc/passwd
            ! /etc/passwd:4: not in the format of passwd(5)
            > Give another UID to each account with UID 0, or remove it. Move the passwords to /etc/shadow with pwconv, and lock the accounts without one.
 SKIPPED  HG019  high      Permissions of the cron jobs
+ERROR    HG020  medium    Mount options of /tmp and /dev/shm
+           ! /proc/mounts:2: not in the format of the kernel
 
-Score: 0/100 | 1 passed, 7 failed, 0 ignored, 1 skipped, 10 with errors
+Score: 0/100 | 1 passed, 7 failed, 0 ignored, 1 skipped, 11 with errors
 Incomplete: something could not be read, so the score is not final. Was it run as root?

@@ -5,7 +5,7 @@
   "root": "hostile",
   "score": 0,
   "complete": false,
-  "summary": {"pass": 1, "fail": 7, "ignored": 0, "skipped": 1, "error": 10},
+  "summary": {"pass": 1, "fail": 7, "ignored": 0, "skipped": 1, "error": 11},
   "rules": [
     {
       "id": "HG001",
@@ -306,6 +306,19 @@
       "evidence_total": 0,
       "errors": [],
       "errors_total": 0
+    },
+    {
+      "id": "HG020",
+      "severity": "medium",
+      "status": "error",
+      "title": "Mount options of /tmp and /dev/shm",
+      "fix": "Add noexec, nosuid and nodev to the options of each one, in /etc/fstab or in tmp.mount of systemd. Some installers run programs from /tmp, and need another TMPDIR.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/proc/mounts:2: not in the format of the kernel"
+      ],
+      "errors_total": 1
     }
   ]
 }

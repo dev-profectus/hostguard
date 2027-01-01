@@ -29,5 +29,6 @@ FAIL     HG016  medium    SSH forwarding and login attempts
 SKIPPED  HG017  critical  Sudo without a password and sudoers permissions
 SKIPPED  HG018  critical  Other accounts with UID 0 and passwords in /etc/passwd
 SKIPPED  HG019  high      Permissions of the cron jobs
+SKIPPED  HG020  medium    Mount options of /tmp and /dev/shm
 
-Score: 44/100 | 2 passed, 4 failed, 0 ignored, 13 skipped, 0 with errors
+Score: 44/100 | 2 passed, 4 failed, 0 ignored, 14 skipped, 0 with errors

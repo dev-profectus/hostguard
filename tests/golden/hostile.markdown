@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `hostile`
 
-Score: 0/100 | 1 passed, 7 failed, 0 ignored, 1 skipped, 10 with errors
+Score: 0/100 | 1 passed, 7 failed, 0 ignored, 1 skipped, 11 with errors
 
 Incomplete: something could not be read, so the score is not final. Was it run as root?
 
@@ -25,6 +25,7 @@ Incomplete: something could not be read, so the score is not final. Was it run a
 | HG017 | critical | fail | Sudo without a password and sudoers permissions |
 | HG018 | critical | fail | Other accounts with UID 0 and passwords in /etc/passwd |
 | HG019 | high | skipped | Permissions of the cron jobs |
+| HG020 | medium | error | Mount options of /tmp and /dev/shm |
 
 ### HG001: TCP sockets on every interface
 
@@ -158,3 +159,7 @@ Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the com
 - Error: `/etc/passwd:4: not in the format of passwd(5)`
 
 Give another UID to each account with UID 0, or remove it. Move the passwords to /etc/shadow with pwconv, and lock the accounts without one.
+
+### HG020: Mount options of /tmp and /dev/shm
+
+- Error: `/proc/mounts:2: not in the format of the kernel`

@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "mounts.h"
 #include "passwd.h"
 #include "sshconf.h"
 #include "sudoers.h"
@@ -589,6 +590,67 @@ static void audit_cron(const struct audit *audit)
     hg_settle(result, applies);
 }
 
+/* --- HG020 --- */
+
+static void judge_mount(struct hg_result *result, const char *path, const struct hg_mount *mount)
+{
+    const struct {
+        bool on;
+        const char *name;
+    } OPTIONS[] = {
+        {mount->noexec, "noexec"},
+        {mount->nosuid, "nosuid"},
+        {mount->nodev, "nodev"},
+    };
+    struct hg_buf missing = {0};
+
+    for (size_t i = 0; i < sizeof(OPTIONS) / sizeof(OPTIONS[0]); i++) {
+        if (!OPTIONS[i].on) {
+            hg_buf_str(&missing, missing.len == 0 ? "mounted without " : ", ");
+            hg_buf_str(&missing, OPTIONS[i].name);
+        }
+    }
+    if (missing.len > 0) {
+        hg_find_at(&result->evidence, (struct hg_place){path, 0}, missing.data);
+    }
+    hg_buf_free(&missing);
+}
+
+/* As part of another file system they cannot have options of their own: that is not judged. */
+static void audit_mounts(const struct audit *audit)
+{
+    static const char *const POINTS[] = {"/tmp", "/dev/shm"};
+    const char *path = "/proc/mounts";
+    struct hg_result *result = &audit->results[HG_MOUNTS];
+    struct hg_buf text = {0};
+    struct hg_meta meta;
+    bool applies = false;
+    enum hg_io io = hg_root_read(audit->root, path, MAX_TABLE, &text, &meta);
+
+    if (io == HG_IO_MISSING) {
+        settle_proc(audit, result, false, path);
+        return;
+    }
+    if (io == HG_IO_ERROR) {
+        add_error(result, path, audit->root->why);
+    }
+    for (size_t i = 0; io == HG_IO_OK && i < sizeof(POINTS) / sizeof(POINTS[0]); i++) {
+        struct hg_mount mount;
+        size_t line = hg_mount_find(text.data, text.len, POINTS[i], &mount);
+
+        if (line != 0) {
+            hg_find_at(&result->errors, (struct hg_place){path, line},
+                       "not in the format of the kernel");
+        }
+        if (mount.found) {
+            applies = true;
+            judge_mount(result, POINTS[i], &mount);
+        }
+    }
+    hg_buf_free(&text);
+    hg_settle(result, applies);
+}
+
 /* --- HG018 --- */
 
 static void audit_accounts(const struct audit *audit)
@@ -1006,6 +1068,7 @@ void hg_audit(struct hg_root *root, const struct hg_options *options, struct hg_
     audit_sudoers(&audit);
     audit_accounts(&audit);
     audit_cron(&audit);
+    audit_mounts(&audit);
     for (size_t i = 0; i < HG_RULES; i++) {
         if (options->ignored[i]) {
             hg_ignore(&report->results[i]);

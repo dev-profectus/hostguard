@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "mounts.h"
 #include "netlisten.h"
 #include "passwd.h"
 #include "perms.h"
@@ -735,13 +736,69 @@ static void test_ssh_limits(void)
     hg_buf_free(&text);
 }
 
+/* --- Mounts --- */
+
+/* The options of /tmp that it has, or "-" if it is not there, and then the line of an error. */
+static void check_mount(const char *text, size_t len, const char *expected, int line)
+{
+    struct hg_mount mount;
+    struct hg_buf got = {0};
+    char *exact = hg_resize(NULL, len == 0 ? 1 : len, 1); /* nothing after the last byte */
+    size_t bad;
+
+    memcpy(exact, text, len);
+    bad = hg_mount_find(exact, len, "/tmp", &mount);
+    hg_buf_str(&got, mount.found ? "" : "-");
+    hg_buf_str(&got, mount.noexec ? "x" : "");
+    hg_buf_str(&got, mount.nosuid ? "s" : "");
+    hg_buf_str(&got, mount.nodev ? "d" : "");
+    if (bad != 0) {
+        hg_buf_str(&got, "!");
+        hg_buf_uint(&got, bad);
+    }
+    test_text(got.data, expected, __FILE__, line);
+    hg_buf_free(&got);
+    free(exact);
+}
+
+#define MOUNT(text, expected) check_mount(text, sizeof(text) - 1, expected, __LINE__)
+#define TMP(options) "tmpfs /tmp tmpfs " options " 0 0\n"
+
+static void test_mounts(void)
+{
+    MOUNT("", "-");
+    MOUNT(TMP("rw"), "");
+    MOUNT(TMP("ro,nosuid,nodev,noexec,relatime,size=4k"), "xsd");
+    MOUNT(TMP("noexec"), "x");
+    MOUNT(TMP("rw,nosuid"), "s");
+    MOUNT(TMP("nodev,rw"), "d");
+    MOUNT(TMP("rw,Noexec,noexecs,xnosuid,no,,nodev=1,dev"), "");
+    MOUNT(TMP("rw,noexec") TMP("rw,nosuid"), "s");
+    /* Other mount points, and a name with a blank. */
+    MOUNT("a /tmp/x tmpfs noexec 0 0\na /tm tmpfs noexec 0 0\na /a/tmp tmpfs noexec 0 0\n"
+          "/tmp /a\\040/tmp tmpfs noexec 0 0\n", "-");
+    MOUNT(" /tmp tmpfs noexec 0 0\n", "x"); /* without a source */
+
+    MOUNT("tmpfs /tmp tmpfs noexec\n", "-!1");
+    MOUNT("tmpfs /tmp tmpfs noexec 0 0 0\n", "-!1");
+    MOUNT("tmpfs /tmp  noexec 0 0\n", "-!1");
+    MOUNT("tmpfs  tmpfs noexec 0 0\n", "-!1");
+    MOUNT("tmpfs tmp tmpfs noexec 0 0\n", "-!1");
+    MOUNT("tmpfs /tmp\0 tmpfs noexec 0 0\n", "-");
+    MOUNT(TMP("noexec") "\n" TMP("nodev") "x\n", "d!2");
+    MOUNT(TMP("noexec") "tmpfs /tmp tmpfs rw 0 0", "x!2"); /* cut */
+}
+
 /* An empty file is a buffer that was never allocated. */
 static void test_empty_files(void)
 {
     struct hg_sockets sockets = {0};
     struct hg_ssh ssh = {.include = include_memory};
+    struct hg_mount mount;
     uint32_t gid = 0;
 
+    CHECK_NUMBER(hg_mount_find(NULL, 0, "/tmp", &mount), 0);
+    CHECK(!mount.found);
     CHECK_NUMBER(hg_net_parse(NULL, 0, HG_TCP, false, &sockets), 1);
     CHECK_NUMBER(sockets.len, 0);
     hg_ssh_parse(&ssh, "c", NULL, 0, 0, HG_SSH_GLOBAL);
@@ -792,6 +849,7 @@ void test_unit(void)
     test_permissions();
     test_replaceable();
     test_passwd();
+    test_mounts();
     test_score();
     test_full_lists();
     test_escaping();

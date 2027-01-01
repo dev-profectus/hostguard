@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `weak`
 
-Score: 0/100 | 0 passed, 19 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 0/100 | 0 passed, 20 failed, 0 ignored, 0 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -23,6 +23,7 @@ Score: 0/100 | 0 passed, 19 failed, 0 ignored, 0 skipped, 0 with errors
 | HG017 | critical | fail | Sudo without a password and sudoers permissions |
 | HG018 | critical | fail | Other accounts with UID 0 and passwords in /etc/passwd |
 | HG019 | high | fail | Permissions of the cron jobs |
+| HG020 | medium | fail | Mount options of /tmp and /dev/shm |
 
 ### HG001: TCP sockets on every interface
 
@@ -170,3 +171,10 @@ Give another UID to each account with UID 0, or remove it. Move the passwords to
 - `/etc/cron.d/job: writable by its group (mode 0666, uid 0, gid 0)`
 
 chown root:root and chmod go-w each path listed: cron runs them as root.
+
+### HG020: Mount options of /tmp and /dev/shm
+
+- `/dev/shm: mounted without noexec`
+- `/tmp: mounted without noexec, nosuid, nodev`
+
+Add noexec, nosuid and nodev to the options of each one, in /etc/fstab or in tmp.mount of systemd. Some installers run programs from /tmp, and need another TMPDIR.

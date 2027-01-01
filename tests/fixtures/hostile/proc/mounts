@@ -1,0 +1,4 @@
+/dev/vda1 / ext4 rw,relatime 0 0
+tmpfs /tmp
+
+tmpfs /dev/shm\040x tmpfs rw 0 0

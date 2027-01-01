@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "baseline.h"
+#include "mounts.h"
 #include "netlisten.h"
 #include "passwd.h"
 #include "perms.h"
@@ -154,6 +155,8 @@ void test_mutations(void)
         "{\"id\": \"HG001\", \"evidence\": [\"a\\u00e9\\ud83d\\udd12\", \"\xC3\xA9\"], "
         "\"x\": null},\n"
         "{\"id\": \"HG002\", \"evidence\": [], \"baseline\": [\"b\\n\"]}]}\n";
+    static const char MOUNTS[] =
+        "a /tmp tmpfs rw,noexec,nosuid 0 0\n / b rw 0 0\na /tmp c nodev 0 0\n";
     static const char GROUP[] = "root:x:0:\nadm:x:4:a,b\nshadow:x:42:\n";
     size_t bad = 0;
 
@@ -168,6 +171,7 @@ void test_mutations(void)
         struct hg_sudo sudo = {.errors = &errors, .include = include_no_sudoers, .ctx = &calls};
         struct hg_buf json = {0};
         struct hg_baseline baseline = {0};
+        struct hg_mount mount;
         size_t line;
         uint32_t gid = 0;
         char *name;
@@ -213,6 +217,12 @@ void test_mutations(void)
             bad += line == 0 || line > len + 1 ? 1U : 0U;
         }
         hg_baseline_free(&baseline);
+        free(text);
+
+        text = mutate(MOUNTS, &len);
+        line = hg_mount_find(text, len, "/tmp", &mount);
+        bad += line > len ? 1U : 0U;
+        bad += !mount.found && (mount.noexec || mount.nosuid || mount.nodev) ? 1U : 0U;
         free(text);
 
         text = mutate(GROUP, &len);
