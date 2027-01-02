@@ -6,7 +6,7 @@
   "profile": "server",
   "score": 0,
   "complete": false,
-  "summary": {"pass": 2, "fail": 8, "ignored": 0, "skipped": 1, "error": 21},
+  "summary": {"pass": 2, "fail": 8, "ignored": 0, "skipped": 2, "error": 21},
   "rules": [
     {
       "id": "HG001",
@@ -497,6 +497,17 @@
         "/proc/sys/net/ipv6/conf/eth0/disable_ipv6: not a number"
       ],
       "errors_total": 4
+    },
+    {
+      "id": "HG033",
+      "severity": "high",
+      "status": "skipped",
+      "title": "Permissions of the private SSH host keys",
+      "fix": "chown root:root and chmod 600 each file listed. If other users could read one, delete it with its .pub file, run ssh-keygen -A and restart sshd, as a key that was seen is no longer secret.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
     }
   ]
 }

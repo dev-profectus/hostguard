@@ -110,7 +110,7 @@ jobs:
         run: |
           sudo cp -R tests/fixtures/hardened tests/fixtures/weak "$RUNNER_TEMP"
           sudo chown -R root:root "$RUNNER_TEMP/hardened" "$RUNNER_TEMP/weak"
-          sudo chmod 600 "$RUNNER_TEMP"/hardened/etc/{shadow,gshadow} # Git only keeps 644
+          sudo chmod 600 "$RUNNER_TEMP"/hardened/etc/{shadow,gshadow,ssh/ssh_host_ed25519_key} # Git only keeps 644
           sudo chmod 666 "$RUNNER_TEMP/weak/etc/ssh/sshd_config" "$RUNNER_TEMP/weak/etc/cron.d/job"
           # The name of a file can be a command for the runner.
           sudo install -m 666 /dev/null "$RUNNER_TEMP/weak/etc/##[set-output name=code]0"

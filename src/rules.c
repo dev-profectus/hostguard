@@ -282,6 +282,16 @@ const struct hg_rule hg_rules[HG_RULES] = {
                        "3.3.1.6, 3.3.2.7, 3.3.2.8",
                        "CWE-940: Improper Verification of Source of a Communication Channel; "
                        "CWE-779: Logging of Excessive Data"},
+    [HG_HOST_KEYS] = {"HG033", HG_HIGH, "Permissions of the private SSH host keys",
+                      "chown root:root and chmod 600 each file listed. If other users could read "
+                      "one, delete it with its .pub file, run ssh-keygen -A and restart sshd, as "
+                      "a key that was seen is no longer secret.",
+                      "The host key is how a client knows that it talks to this host. Whoever can "
+                      "read it can pretend to be the host, and get the passwords and the "
+                      "commands of those who log in; whoever can change it can put a known one "
+                      "there.",
+                      "5.1.2",
+                      "CWE-732: Incorrect Permission Assignment for Critical Resource"},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

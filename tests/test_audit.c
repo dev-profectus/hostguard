@@ -30,7 +30,7 @@ static void audit_tree(const char *tree, struct hg_report *report)
 static void check_letters(const struct hg_report *report, const char *expected, int line)
 {
     static const enum hg_rule_index OWNERS[] = {HG_SHADOW, HG_SSHD_FILE, HG_SUDOERS, HG_CRON,
-                                               HG_ACCOUNT_FILES, HG_UNITS};
+                                               HG_ACCOUNT_FILES, HG_UNITS, HG_HOST_KEYS};
     char got[HG_RULES + 1] = {0};
     char wanted[HG_RULES + 1] = {0};
     const char *cursor = expected + 1;
@@ -596,7 +596,7 @@ static void test_sudoers_files(void)
              "/etc/sudoers.d/: writable by its group (mode 0775, uid 0, gid 0)");
         fs_mode("hardened/etc/sudoers.d", 0755);
         fs_mode("hardened/etc", 0775);
-        TREE("hardened", "P 4F 17F 19F 23F 26F", HG_SUDOERS,
+        TREE("hardened", "P 4F 17F 19F 23F 26F 33F", HG_SUDOERS,
              "/etc/: writable by its group (mode 0775, uid 0, gid 0)");
         fs_mode("hardened/etc", 0755);
     }
@@ -802,6 +802,65 @@ static void test_account_files(void)
     CHECK(chown(GSHADOW, 0, 42) == 0);
 }
 
+#define KEY "hardened/etc/ssh/ssh_host_ed25519_key"
+
+static void test_host_keys(void)
+{
+    if (geteuid() != 0) {
+        return;
+    }
+    TREE("weak", "F", HG_HOST_KEYS,
+         "/etc/ssh/ssh_host_rsa_key: open to every user (mode 0644, uid 0, gid 0)");
+    fs_mode(KEY, 0640); /* sshd does not use it like this */
+    TREE("hardened", "P 33F", HG_HOST_KEYS,
+         "/etc/ssh/ssh_host_ed25519_key: readable by a group other than ssh_keys (mode 0640, "
+         "uid 0, gid 0)");
+    CHECK(chown(KEY, 0, 101) == 0);
+    CHANGE("etc/group", "shadow:x:42:\nssh_keys:x:101:\n", "P", HG_HOST_KEYS, "");
+    CHANGE("etc/group", "shadow:x:42:\nssh_keys:x:102:\n", "P 33F", HG_HOST_KEYS,
+           "/etc/ssh/ssh_host_ed25519_key: readable by a group other than ssh_keys (mode 0640, "
+           "uid 0, gid 101)");
+    CHECK(chown(KEY, 1000, 0) == 0);
+    fs_mode(KEY, 0600);
+    TREE("hardened", "P 33F", HG_HOST_KEYS,
+         "/etc/ssh/ssh_host_ed25519_key: not owned by root (mode 0600, uid 1000, gid 0)");
+    CHECK(chown(KEY, 0, 0) == 0);
+
+    /* Without one, or with names that sshd-keygen does not use. */
+    CHECK(rename(KEY, "key") == 0);
+    fs_file("hardened/etc/ssh/ssh_host_key_old", "");
+    fs_file("hardened/etc/ssh/my_ssh_host_rsa_key", "");
+    TREE("hardened", "P 33S", HG_HOST_KEYS, "");
+    fs_remove("hardened/etc/ssh/ssh_host_key_old");
+    fs_remove("hardened/etc/ssh/my_ssh_host_rsa_key");
+
+    /* A link counts by its target and by the way to it, and has to lead to a file. */
+    fs_link("none", KEY);
+    TREE("hardened", "P 33E", HG_HOST_KEYS,
+         "!/etc/ssh/ssh_host_ed25519_key: dangling symbolic link");
+    fs_remove(KEY);
+    fs_fifo(KEY);
+    TREE("hardened", "P 33E", HG_HOST_KEYS, "!/etc/ssh/ssh_host_ed25519_key: not a regular file");
+    fs_remove(KEY);
+    fs_dir("hardened/opt");
+    CHECK(rename("key", "hardened/opt/key") == 0);
+    fs_link("/opt/key", KEY);
+    TREE("hardened", "P", HG_HOST_KEYS, "");
+    CHECK(chown("hardened/opt", 1000, 0) == 0);
+    TREE("hardened", "P 33F", HG_HOST_KEYS,
+         "/etc/ssh/ssh_host_ed25519_key: goes through a directory not owned by root (mode 0755, "
+         "uid 1000, gid 0)");
+    fs_remove(KEY);
+    CHECK(rename("hardened/opt/key", KEY) == 0);
+    fs_remove("hardened/opt");
+
+    /* The name can be anything that fits. */
+    fs_file("hardened/etc/ssh/ssh_host_\n\x1b[2J_key", "");
+    TREE("hardened", "P 33F", HG_HOST_KEYS,
+         "/etc/ssh/ssh_host_\n\x1b[2J_key: open to every user (mode 0644, uid 0, gid 0)");
+    fs_remove("hardened/etc/ssh/ssh_host_\n\x1b[2J_key");
+}
+
 #define ROOT_MODE " (mode 0755, uid 1000, gid 0)"
 #define NOT_OWNED "goes through a directory not owned by root" ROOT_MODE
 
@@ -905,7 +964,7 @@ static void test_cron(void)
     CHECK(chown("hardened/opt", 1000, 0) == 0);
     TREE("hardened", "P 19F", HG_CRON, "/etc/cron.daily/link: " NOT_OWNED);
     fs_mode("hardened/etc", 0775); /* two of them, and a baseline can have only one */
-    TREE("hardened", "P 4F 17F 19F 23F 26F", HG_CRON,
+    TREE("hardened", "P 4F 17F 19F 23F 26F 33F", HG_CRON,
          "/etc/cron.daily/link: " NOT_OWNED "|/etc/crontab: goes through a directory that others "
          "can write to (mode 0775, uid 0, gid 0)");
     fs_mode("hardened/etc", 0755);
@@ -1080,9 +1139,9 @@ static void test_ways(void)
         return;
     }
     CHECK(chown("hardened/etc", 1000, 0) == 0);
-    TREE("hardened", "P 4F 17F 19F 23F 26F", HG_SSHD_FILE, "/etc/ssh/: " NOT_OWNED);
-    TREE("hardened", "P 4F 17F 19F 23F 26F", HG_SUDOERS, "/etc/: not owned by root" ROOT_MODE);
-    TREE("hardened", "P 4F 17F 19F 23F 26F", HG_CRON, "/etc/crontab: " NOT_OWNED);
+    TREE("hardened", "P 4F 17F 19F 23F 26F 33F", HG_SSHD_FILE, "/etc/ssh/: " NOT_OWNED);
+    TREE("hardened", "P 4F 17F 19F 23F 26F 33F", HG_SUDOERS, "/etc/: not owned by root" ROOT_MODE);
+    TREE("hardened", "P 4F 17F 19F 23F 26F 33F", HG_CRON, "/etc/crontab: " NOT_OWNED);
     CHECK(chown("hardened/etc", 0, 0) == 0);
 
     fs_dir("hardened/home");
@@ -1123,7 +1182,7 @@ static void test_ways(void)
     /* And also the one where someone could add a sshd_config that is used before it. */
     CHECK(chown("hardened/usr/etc/ssh", 0, 0) == 0);
     CHECK(chown("hardened/etc/ssh", 1000, 0) == 0);
-    TREE("hardened", "P 4F", HG_SSHD_FILE, "/etc/ssh/: not owned by root" ROOT_MODE);
+    TREE("hardened", "P 4F 33F", HG_SSHD_FILE, "/etc/ssh/: not owned by root" ROOT_MODE);
     CHECK(chown("hardened/etc/ssh", 0, 0) == 0);
 
     /* A directory included without any file yet. */
@@ -1182,7 +1241,7 @@ static void test_permission_rules(void)
              "write to (mode 0775, uid 0, gid 0)");
         fs_mode("ssh-include/etc/crypto", 0755);
         CHECK(chown("hardened/etc/ssh", 1234, 0) == 0);
-        TREE("hardened", "P 4F", HG_SSHD_FILE,
+        TREE("hardened", "P 4F 33F", HG_SSHD_FILE,
              "/etc/ssh/: not owned by root (mode 0755, uid 1234, gid 0)");
         CHECK(chown("hardened/etc/ssh", 0, 0) == 0);
         CHECK(chown("hardened/etc/ssh/sshd_config", 1234, 0) == 0);
@@ -1213,7 +1272,7 @@ static void test_permission_rules(void)
     TREE("hardened", "P 12F", HG_WORLD_WRITABLE, "/usr/bin (mode 1777)");
     fs_mode("hardened/usr/bin", 0755);
     fs_mode("hardened", 0777);
-    TREE("hardened", "P 4F 12F 17F 19F 23F 26F", HG_WORLD_WRITABLE, "/ (mode 0777)");
+    TREE("hardened", "P 4F 12F 17F 19F 23F 26F 33F", HG_WORLD_WRITABLE, "/ (mode 0777)");
     fs_mode("hardened", 0755);
 
     /* A link has mode 0777 and means nothing; /bin is /usr/bin, and is not listed twice. */
@@ -1280,7 +1339,7 @@ static void test_whole_trees(void)
     TREE("weak", "F", HG_RP_FILTER,
          "net.ipv4.conf.eth0.rp_filter = 0|net.ipv4.conf.wlan0.rp_filter = 0");
     TREE("weak", "F", HG_TCP_LISTEN, "tcp 0.0.0.0:22|tcp 0.0.0.0:8080|tcp [::]:22|tcp [::]:3000");
-    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P 31F", HG_SSH_PASSWORDS,
+    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P 31F 33S", HG_SSH_PASSWORDS,
          "!/etc/ssh/self.conf: too many nested Include levels|"
          "/etc/ssh/self.conf:1: too many included files|"
          "/etc/ssh/sshd_config:2: Include of a path that is not supported|"
@@ -1358,7 +1417,7 @@ static void test_profiles(void)
     TREE("weak", "F" OF_HOST, HG_FORWARDING, "");
     TREE("hardened", "P" OF_HOST, HG_OLD_FILE_SYSTEMS, "");
     /* What is skipped is not read, so it has no errors. */
-    TREE("hostile", "E 1F 2F 3F 5F 12P 17F 18F 19S 23P 31F" OF_HOST, HG_KERNEL_LEAKS, "");
+    TREE("hostile", "E 1F 2F 3F 5F 12P 17F 18F 19S 23P 31F 33S" OF_HOST, HG_KERNEL_LEAKS, "");
     options.live = true;
     TREE("void", "S 1E 2E 20E", HG_BPF_KEXEC, "");
     options.live = false;
@@ -1499,7 +1558,7 @@ static void test_units(void)
     struct hg_buf big = {0};
 
     TREE("ssh-include", INCLUDED, HG_UNITS, "");
-    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P 31F", UNIT_RULE,
+    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P 31F 33S", UNIT_RULE,
          "!/etc/systemd/system/app.service:1: not the name of a section|"
          "/etc/systemd/system/app.service:4: unbalanced quotes in a command|"
          "/etc/systemd/system/app.service:5: an escape in the path of a program is not "
@@ -1682,7 +1741,7 @@ static void test_old_file_systems(void)
     TREE("weak", "F", HG_OLD_FILE_SYSTEMS,
          NOT_OFF("cramfs") "|" NOT_OFF("freevxfs") "|" NOT_OFF("hfs") "|" NOT_OFF("hfsplus") "|"
          NOT_OFF("jffs2") "|" NOT_OFF("udf"));
-    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P 31F", HG_OLD_FILE_SYSTEMS,
+    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P 31F 33S", HG_OLD_FILE_SYSTEMS,
          "!/etc/modprobe.d/a.conf: contains NUL bytes");
 
     /* What is missing in one file can be in another, but only in a .conf or an .alias. */
@@ -1737,7 +1796,7 @@ static void test_old_services(void)
          "/etc/hosts.equiv: lets users of other hosts in without a password|"
          "/etc/inetd.conf:1: telnet is enabled|/etc/inetd.conf:2: rsh is enabled|"
          "/etc/xinetd.d/files:2: tftp is enabled");
-    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P 31F", HG_OLD_SERVICES,
+    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P 31F 33S", HG_OLD_SERVICES,
          "!/etc/inetd.conf: contains NUL bytes|"
          "/etc/xinetd.d/a:3: not an attribute of xinetd|"
          "/etc/xinetd.d/a:4: not an attribute of xinetd|"
@@ -1797,7 +1856,7 @@ static void test_pam_files(void)
          "/etc/pam.d/common-auth:1" NO_LOCK "|"
          "/etc/pam.d/login:1: pam_faillock with deny=0|"
          "/etc/security/faillock.conf:1: deny = 20");
-    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P 31F", HG_PAM_LOCK,
+    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P 31F 33S", HG_PAM_LOCK,
          "!/etc/pam.d/sshd: includes ../../../../etc/none, that does not exist|"
          "/etc/pam.d/sshd:2: deny is not a number up to 65535|"
          "/etc/pam.d/sshd:2: the control of this lock is not supported|"
@@ -1910,6 +1969,7 @@ static void prepare(void)
     fs_mode("hardened/etc/shadow", 0640);
     fs_mode("hardened/etc/gshadow", 0640);
     fs_mode("hostile/etc/shadow", 0644);
+    fs_mode("hardened/etc/ssh/ssh_host_ed25519_key", 0600);
     fs_mode("weak/etc/shadow", 0666);
     fs_mode("weak/etc/ssh/sshd_config", 0666);
     fs_mode("weak/etc/group", 0664);
@@ -1948,6 +2008,7 @@ void test_audit(void)
     test_swapped_file();
     test_accounts();
     test_account_files();
+    test_host_keys();
     test_cron();
     test_slow_links();
     test_many_ways();

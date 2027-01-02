@@ -88,6 +88,25 @@ void hg_shadow_problems(const char *path, const struct hg_meta *meta, uint32_t s
     }
 }
 
+void hg_host_key_problems(const char *path, const struct hg_meta *meta, uint32_t keys_gid,
+                          struct hg_findings *out)
+{
+    if (meta->uid != 0) {
+        add_problem(out, path, meta, "not owned by root");
+    }
+    /* Only the worst one, as the mode is in the text. */
+    if ((meta->mode & 0007U) != 0) {
+        add_problem(out, path, meta, "open to every user");
+    } else if ((meta->mode & 0020U) != 0) {
+        add_problem(out, path, meta, "writable by its group");
+    } else if ((meta->mode & 0040U) != 0 && (keys_gid == 0 || meta->gid != keys_gid)) {
+        /* Also for the group of root: sshd then refuses the key. */
+        add_problem(out, path, meta, "readable by a group other than ssh_keys");
+    } else if ((meta->mode & 0110U) != 0) {
+        add_problem(out, path, meta, "executable");
+    }
+}
+
 void hg_config_problems(const char *path, const struct hg_meta *meta, struct hg_findings *out)
 {
     if (meta->uid != 0) {

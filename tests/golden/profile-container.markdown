@@ -2,7 +2,7 @@
 
 Profile: container
 
-Score: 0/100 | 0 passed, 20 failed, 0 ignored, 12 skipped, 0 with errors
+Score: 0/100 | 0 passed, 21 failed, 0 ignored, 12 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -38,6 +38,7 @@ Score: 0/100 | 0 passed, 20 failed, 0 ignored, 12 skipped, 0 with errors
 | HG030 | high | fail | Services without encryption and /etc/hosts.equiv |
 | HG031 | high | fail | System accounts with a login shell |
 | HG032 | medium | skipped | Bogus ICMP errors and IPv6 router advertisements |
+| HG033 | high | fail | Permissions of the private SSH host keys |
 
 - HG008, container: the kernel is the one of the host, so audit the host for this
 - HG009, container: the kernel is the one of the host, so audit the host for this
@@ -205,3 +206,9 @@ Remove /etc/hosts.equiv and the packages of the services listed, or disable them
 - `/etc/passwd:6: backup has the login shell /bin/bash`
 
 Give each account listed /usr/sbin/nologin as its shell, with usermod -s, or a UID from 1000 on if a person uses it.
+
+### HG033: Permissions of the private SSH host keys
+
+- `/etc/ssh/ssh_host_rsa_key: open to every user (mode 0644, uid 0, gid 0)`
+
+chown root:root and chmod 600 each file listed. If other users could read one, delete it with its .pub file, run ssh-keygen -A and restart sshd, as a key that was seen is no longer secret.

@@ -335,15 +335,19 @@ static void test_ssh_times(void)
 
 /* --- Owners and modes --- */
 
-static void check_mode(uint32_t uid, uint32_t gid, uint32_t mode, bool shadow, const char *expected,
-                       int line)
+enum file { SECRET, SETTINGS, PRIVATE_KEY };
+
+static void check_mode(uint32_t uid, uint32_t gid, uint32_t mode, enum file file,
+                       const char *expected, int line)
 {
     struct hg_meta meta = {.uid = uid, .gid = gid, .mode = mode};
     struct hg_findings problems = {0};
     char *got;
 
-    if (shadow) {
+    if (file == SECRET) {
         hg_shadow_problems("f", &meta, 42, &problems);
+    } else if (file == PRIVATE_KEY) {
+        hg_host_key_problems("f", &meta, 42, &problems);
     } else {
         hg_config_problems("f", &meta, &problems);
     }
@@ -353,8 +357,10 @@ static void check_mode(uint32_t uid, uint32_t gid, uint32_t mode, bool shadow, c
     hg_findings_free(&problems);
 }
 
-#define SHADOW(uid, gid, mode, expected) check_mode(uid, gid, mode, true, expected, __LINE__)
-#define CONFIG(uid, gid, mode, expected) check_mode(uid, gid, mode, false, expected, __LINE__)
+#define SHADOW(uid, gid, mode, expected) check_mode(uid, gid, mode, SECRET, expected, __LINE__)
+#define CONFIG(uid, gid, mode, expected) check_mode(uid, gid, mode, SETTINGS, expected, __LINE__)
+#define HOST_KEY(uid, gid, mode, expected)                                                        \
+    check_mode(uid, gid, mode, PRIVATE_KEY, expected, __LINE__)
 
 static void check_group(const char *text, long expected, int line)
 {
@@ -398,6 +404,27 @@ static void test_permissions(void)
     SHADOW(0, 0, 0601, "f: open to every user (mode 0601, uid 0, gid 0)");
     SHADOW(1000, 0, 0600, "f: not owned by root (mode 0600, uid 1000, gid 0)");
     SHADOW(4294967295U, 0, 0600, "f: not owned by root (mode 0600, uid 4294967295, gid 0)");
+    HOST_KEY(0, 0, 0600, "");
+    HOST_KEY(0, 0, 0400, "");
+    HOST_KEY(0, 42, 0640, "");
+    HOST_KEY(0, 42, 0600, "");
+    HOST_KEY(0, 7, 0600, "");
+    HOST_KEY(0, 0, 0640,
+             "f: readable by a group other than ssh_keys (mode 0640, uid 0, gid 0)");
+    HOST_KEY(0, 42, 0660, "f: writable by its group (mode 0660, uid 0, gid 42)");
+    HOST_KEY(0, 42, 0620, "f: writable by its group (mode 0620, uid 0, gid 42)");
+    HOST_KEY(0, 42, 0644, "f: open to every user (mode 0644, uid 0, gid 42)");
+    HOST_KEY(0, 42, 0602, "f: open to every user (mode 0602, uid 0, gid 42)");
+    HOST_KEY(0, 42, 0601, "f: open to every user (mode 0601, uid 0, gid 42)");
+    HOST_KEY(0, 42, 0700, "f: executable (mode 0700, uid 0, gid 42)");
+    HOST_KEY(0, 42, 0650, "f: executable (mode 0650, uid 0, gid 42)");
+    HOST_KEY(42, 42, 0777, "f: not owned by root (mode 0777, uid 42, gid 42)|"
+                           "f: open to every user (mode 0777, uid 42, gid 42)");
+    /* A system without that group. */
+    hg_host_key_problems("f", &(struct hg_meta){.mode = 0640}, 0, &problems);
+    CHECK_NUMBER(problems.len, 1);
+    hg_findings_free(&problems);
+
     hg_shadow_problems("f", &meta, 0, &problems); /* a system without that group */
     CHECK_NUMBER(problems.len, 1);
     hg_findings_free(&problems);

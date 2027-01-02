@@ -119,5 +119,8 @@ FAIL     HG031  high      System accounts with a login shell
            > Give each account listed /usr/sbin/nologin as its shell, with usermod -s, or a UID from 1000 on if a person uses it.
 SKIPPED  HG032  medium    Bogus ICMP errors and IPv6 router advertisements
            ~ container: the kernel is the one of the host, so audit the host for this
+FAIL     HG033  high      Permissions of the private SSH host keys
+           - /etc/ssh/ssh_host_rsa_key: open to every user (mode 0644, uid 0, gid 0)
+           > chown root:root and chmod 600 each file listed. If other users could read one, delete it with its .pub file, run ssh-keygen -A and restart sshd, as a key that was seen is no longer secret.
 
-Score: 0/100 | 0 passed, 20 failed, 0 ignored, 12 skipped, 0 with errors
+Score: 0/100 | 0 passed, 21 failed, 0 ignored, 12 skipped, 0 with errors

@@ -2,7 +2,7 @@
 
 Profile: server
 
-Score: 0/100 | 0 passed, 32 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 0/100 | 0 passed, 33 failed, 0 ignored, 0 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -38,6 +38,7 @@ Score: 0/100 | 0 passed, 32 failed, 0 ignored, 0 skipped, 0 with errors
 | HG030 | high | fail | Services without encryption and /etc/hosts.equiv |
 | HG031 | high | fail | System accounts with a login shell |
 | HG032 | medium | fail | Bogus ICMP errors and IPv6 router advertisements |
+| HG033 | high | fail | Permissions of the private SSH host keys |
 
 ### HG001: TCP sockets on every interface
 
@@ -285,3 +286,9 @@ Give each account listed /usr/sbin/nologin as its shell, with usermod -s, or a U
 - `net.ipv6.conf.eth0.accept_ra = 1`
 
 Set net.ipv4.icmp_ignore_bogus_error_responses = 1, and net.ipv6.conf.all.accept_ra = 0 and the same for default and each interface listed, as the kernel only looks at the one of the interface. First give a static address and route to a host that gets them from router advertisements.
+
+### HG033: Permissions of the private SSH host keys
+
+- `/etc/ssh/ssh_host_rsa_key: open to every user (mode 0644, uid 0, gid 0)`
+
+chown root:root and chmod 600 each file listed. If other users could read one, delete it with its .pub file, run ssh-keygen -A and restart sshd, as a key that was seen is no longer secret.

@@ -2,7 +2,7 @@
 
 Profile: server
 
-Score: 0/100 | 2 passed, 8 failed, 0 ignored, 1 skipped, 21 with errors
+Score: 0/100 | 2 passed, 8 failed, 0 ignored, 2 skipped, 21 with errors
 
 Incomplete: something could not be read, so the score is not final. Was it run as root?
 
@@ -40,6 +40,7 @@ Incomplete: something could not be read, so the score is not final. Was it run a
 | HG030 | high | error | Services without encryption and /etc/hosts.equiv |
 | HG031 | high | fail | System accounts with a login shell |
 | HG032 | medium | error | Bogus ICMP errors and IPv6 router advertisements |
+| HG033 | high | skipped | Permissions of the private SSH host keys |
 
 ### HG001: TCP sockets on every interface
 

@@ -143,6 +143,7 @@ ERROR    HG032  medium    Bogus ICMP errors and IPv6 router advertisements
            ! /proc/sys/net/ipv6/conf/all/forwarding: not a number
            ! /proc/sys/net/ipv6/conf/default/accept_ra: not a number
            ! /proc/sys/net/ipv6/conf/eth0/disable_ipv6: not a number
+SKIPPED  HG033  high      Permissions of the private SSH host keys
 
-Score: 0/100 | 2 passed, 8 failed, 0 ignored, 1 skipped, 21 with errors
+Score: 0/100 | 2 passed, 8 failed, 0 ignored, 2 skipped, 21 with errors
 Incomplete: something could not be read, so the score is not final. Was it run as root?

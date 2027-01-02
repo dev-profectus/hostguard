@@ -130,8 +130,8 @@ static void audit_sockets(const struct audit *audit, enum hg_proto proto)
 
 /* --- HG003 --- */
 
-/* Who may read the passwords, besides root. 0 if there is no such group. */
-static uint32_t read_shadow_gid(const struct audit *audit, struct hg_result *result)
+/* 0 if there is no group with this name. */
+static uint32_t read_gid(const struct audit *audit, const char *name, struct hg_result *result)
 {
     const char *path = "/etc/group";
     struct hg_buf text = {0};
@@ -141,7 +141,7 @@ static uint32_t read_shadow_gid(const struct audit *audit, struct hg_result *res
     if (hg_root_read(audit->root, path, MAX_CONFIG, &text, &meta) == HG_IO_ERROR) {
         add_error(result, path, audit->root->why);
     } else {
-        hg_group_id(text.data, text.len, "shadow", &gid);
+        hg_group_id(text.data, text.len, name, &gid);
     }
     hg_buf_free(&text);
     return gid;
@@ -159,7 +159,7 @@ static void audit_shadow(const struct audit *audit)
     } else if (io == HG_IO_OK && meta.type != HG_FILE) {
         add_error(result, path, "not a regular file");
     } else if (io == HG_IO_OK) {
-        hg_shadow_problems(path, &meta, read_shadow_gid(audit, result), &result->evidence);
+        hg_shadow_problems(path, &meta, read_gid(audit, "shadow", result), &result->evidence);
     }
     hg_settle(result, io != HG_IO_MISSING);
 }
@@ -695,13 +695,62 @@ static void audit_account_files(const struct audit *audit)
         } else if (io == HG_IO_OK) {
             check_way(&config, FILES[i].path, &root->weak);
             if (FILES[i].secret) {
-                hg_shadow_problems(FILES[i].path, &meta, read_shadow_gid(audit, result),
+                hg_shadow_problems(FILES[i].path, &meta, read_gid(audit, "shadow", result),
                                    &result->evidence);
             } else {
                 hg_config_problems(FILES[i].path, &meta, &result->evidence);
             }
         }
     }
+    free(config.weak.items);
+    hg_settle(result, applies);
+}
+
+/* --- HG033 --- */
+
+/* Only where ssh-keygen -A puts them: a HostKey line can name any other file. */
+static void audit_host_keys(const struct audit *audit)
+{
+    struct hg_root *root = audit->root;
+    struct hg_result *result = &audit->results[HG_HOST_KEYS];
+    struct config config = {
+        .audit = audit,
+        .owners = &result->evidence,
+        .errors = &result->errors,
+    };
+    struct hg_list names = {0};
+    uint32_t keys_gid = 0;
+    bool applies = false;
+
+    if (hg_root_names(root, SSH_DIR, MAX_NAMES, &names) == HG_IO_ERROR) {
+        add_error(result, SSH_DIR, root->why);
+    }
+    for (size_t i = 0; i < names.len; i++) {
+        struct hg_buf path = {0};
+        struct hg_meta meta;
+        enum hg_io io;
+
+        if (fnmatch("ssh_host_*_key", names.items[i], 0) != 0) {
+            continue;
+        }
+        if (!applies) {
+            keys_gid = read_gid(audit, "ssh_keys", result);
+            applies = true;
+        }
+        hg_buf_str(&path, SSH_DIR);
+        hg_buf_str(&path, names.items[i]);
+        io = hg_root_stat(root, path.data, &meta);
+        if (io == HG_IO_ERROR) {
+            add_error(result, path.data, root->why);
+        } else if (io == HG_IO_OK && meta.type != HG_FILE) {
+            add_error(result, path.data, "not a regular file");
+        } else if (io == HG_IO_OK) {
+            hg_host_key_problems(path.data, &meta, keys_gid, &result->evidence);
+            check_way(&config, path.data, &root->weak);
+        }
+        hg_buf_free(&path);
+    }
+    hg_list_free(&names);
     free(config.weak.items);
     hg_settle(result, applies);
 }
@@ -1725,6 +1774,9 @@ static void audit_rule(const struct audit *audit, enum hg_rule_index rule)
         break;
     case HG_ACCOUNT_FILES:
         audit_account_files(audit);
+        break;
+    case HG_HOST_KEYS:
+        audit_host_keys(audit);
         break;
     case HG_UNITS:
         audit_units(audit);

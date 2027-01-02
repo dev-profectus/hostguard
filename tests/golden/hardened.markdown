@@ -2,7 +2,7 @@
 
 Profile: server
 
-Score: 100/100 | 32 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 100/100 | 33 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -38,3 +38,4 @@ Score: 100/100 | 32 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
 | HG030 | high | pass | Services without encryption and /etc/hosts.equiv |
 | HG031 | high | pass | System accounts with a login shell |
 | HG032 | medium | pass | Bogus ICMP errors and IPv6 router advertisements |
+| HG033 | high | pass | Permissions of the private SSH host keys |
