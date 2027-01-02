@@ -5,7 +5,7 @@
   "root": "hostile",
   "score": 0,
   "complete": false,
-  "summary": {"pass": 2, "fail": 7, "ignored": 0, "skipped": 1, "error": 16},
+  "summary": {"pass": 2, "fail": 7, "ignored": 0, "skipped": 1, "error": 17},
   "rules": [
     {
       "id": "HG001",
@@ -406,6 +406,22 @@
         "/etc/systemd/system/app.service:5: an escape in the path of a program is not supported"
       ],
       "errors_total": 3
+    },
+    {
+      "id": "HG027",
+      "severity": "high",
+      "status": "error",
+      "title": "Account lock after too many failed passwords",
+      "fix": "Add pam_faillock to the auth lines of each service, with preauth before the module that checks the password and authfail after it, and set deny in /etc/security/faillock.conf to a value from 1 to 5. On Debian and Ubuntu, a profile of pam-auth-update does it for all the services.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/etc/pam.d/sshd: includes ../../../../etc/none, that does not exist",
+        "/etc/pam.d/sshd:2: deny is not a number up to 65535",
+        "/etc/pam.d/sshd:2: the control of this lock is not supported",
+        "/etc/pam.d/sshd:5: the file ends in the middle of a line"
+      ],
+      "errors_total": 4
     }
   ]
 }

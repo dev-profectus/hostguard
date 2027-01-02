@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `weak`
 
-Score: 0/100 | 0 passed, 26 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 0/100 | 0 passed, 27 failed, 0 ignored, 0 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -30,6 +30,7 @@ Score: 0/100 | 0 passed, 26 failed, 0 ignored, 0 skipped, 0 with errors
 | HG024 | medium | fail | Answers to broadcast pings and resets in TIME-WAIT |
 | HG025 | medium | fail | SSH time limits for logins and lost clients |
 | HG026 | high | fail | Service units that others can change or that run from /tmp |
+| HG027 | high | fail | Account lock after too many failed passwords |
 
 ### HG001: TCP sockets on every interface
 
@@ -227,3 +228,11 @@ Set LoginGraceTime to 60 or less, but not to 0, that means no limit, and ClientA
 - `/etc/systemd/system/app.service:8: ExecStart runs /dev/shm/x y`
 
 Move the program to a directory of root, as /usr/local/sbin, and change the unit. chown root:root and chmod go-w each path listed.
+
+### HG027: Account lock after too many failed passwords
+
+- `/etc/pam.d/common-auth:1: pam_unix without a lock after too many failed passwords`
+- `/etc/pam.d/login:1: pam_faillock with deny=0`
+- `/etc/security/faillock.conf:1: deny = 20`
+
+Add pam_faillock to the auth lines of each service, with preauth before the module that checks the password and authfail after it, and set deny in /etc/security/faillock.conf to a value from 1 to 5. On Debian and Ubuntu, a profile of pam-auth-update does it for all the services.

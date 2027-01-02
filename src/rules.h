@@ -36,6 +36,7 @@ enum hg_rule_index {
     HG_BROADCASTS,
     HG_SSH_TIMES,
     HG_UNITS,
+    HG_PAM_LOCK,
     HG_RULES
 };
 

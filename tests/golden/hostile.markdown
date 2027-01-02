@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `hostile`
 
-Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 16 with errors
+Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 17 with errors
 
 Incomplete: something could not be read, so the score is not final. Was it run as root?
 
@@ -32,6 +32,7 @@ Incomplete: something could not be read, so the score is not final. Was it run a
 | HG024 | medium | error | Answers to broadcast pings and resets in TIME-WAIT |
 | HG025 | medium | error | SSH time limits for logins and lost clients |
 | HG026 | high | error | Service units that others can change or that run from /tmp |
+| HG027 | high | error | Account lock after too many failed passwords |
 
 ### HG001: TCP sockets on every interface
 
@@ -200,3 +201,10 @@ Give another UID to each account with UID 0, or remove it. Move the passwords to
 - Error: `/etc/systemd/system/app.service:1: not the name of a section`
 - Error: `/etc/systemd/system/app.service:4: unbalanced quotes in a command`
 - Error: `/etc/systemd/system/app.service:5: an escape in the path of a program is not supported`
+
+### HG027: Account lock after too many failed passwords
+
+- Error: `/etc/pam.d/sshd: includes ../../../../etc/none, that does not exist`
+- Error: `/etc/pam.d/sshd:2: deny is not a number up to 65535`
+- Error: `/etc/pam.d/sshd:2: the control of this lock is not supported`
+- Error: `/etc/pam.d/sshd:5: the file ends in the middle of a line`

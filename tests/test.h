@@ -22,6 +22,7 @@ char *test_places(const struct hg_findings *list);
 
 void test_unit(void);
 void test_sudoers(void);
+void test_parsers(void);
 void test_baseline(void);
 void test_mutations(void);
 void test_rootfs(void);

@@ -1,0 +1,5 @@
+auth	required	pam_unix.so
+auth	[default=[2J]	pam_faillock.so preauth deny=-1
+@include sshd
+@include ../../../../etc/none
+auth	required \

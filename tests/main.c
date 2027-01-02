@@ -74,6 +74,7 @@ int main(int argc, char **argv)
 {
     test_unit();
     test_sudoers();
+    test_parsers();
     test_baseline();
     test_mutations();
 #ifndef HG_PURE_TESTS /* the modules that need no operating system, for a quick local run */

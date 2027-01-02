@@ -6,6 +6,7 @@
 
 #include "logindefs.h"
 #include "mounts.h"
+#include "pam.h"
 #include "passwd.h"
 #include "sshconf.h"
 #include "sudoers.h"
@@ -28,6 +29,9 @@
 #define SSHD_VENDOR_CONFIG "/usr/etc/ssh/sshd_config"
 #define LOGIN_DEFS "/etc/login.defs"
 #define LOGIN_DEFS_VENDOR "/usr/etc/login.defs"
+#define PAM_DIR "/etc/pam.d/"
+#define FAILLOCK_CONF "/etc/security/faillock.conf"
+#define FAILLOCK_VENDOR_CONF "/usr/etc/security/faillock.conf"
 #define SUDOERS "/etc/sudoers"
 #define SUDOERS_VENDOR "/usr/etc/sudoers"
 
@@ -799,6 +803,164 @@ static void audit_units(const struct audit *audit)
     hg_settle(result, applies);
 }
 
+/* --- HG027 --- */
+
+/* read_config() for a rule that does not judge who can change the file. */
+static enum hg_io read_plain(struct config *config, const char *path, struct hg_buf *text)
+{
+    const struct hg_place at = {path, 0};
+    struct hg_meta meta;
+    enum hg_io io;
+
+    config->files++;
+    if (config_limit(config, at)) {
+        return HG_IO_ERROR;
+    }
+    io = hg_root_read(config->audit->root, path, MAX_CONFIG, text, &meta);
+    if (io == HG_IO_ERROR) {
+        hg_config_error(config->errors, at, config->audit->root->why);
+    } else if (io == HG_IO_OK) {
+        config->bytes += text->len;
+        io = config_limit(config, at) ? HG_IO_ERROR : HG_IO_OK;
+    }
+    return io;
+}
+
+/* False if there is nothing at `path`. */
+static bool read_pam_file(struct config *config, struct hg_pam *pam, const char *name,
+                          const char *path)
+{
+    struct hg_buf text = {0};
+    enum hg_io io = read_plain(config, path, &text);
+
+    if (io == HG_IO_OK) {
+        hg_pam_parse(pam, name, path, text.data, text.len);
+    } else if (io == HG_IO_ERROR) {
+        hg_pam_unreadable(pam, name, path);
+    }
+    hg_buf_free(&text);
+    return io != HG_IO_MISSING;
+}
+
+/* In the order of libpam. What distributions bring is used when /etc has no file with its name. */
+static const char *const PAM_DIRS[] = {PAM_DIR, "/usr/lib/pam.d/", "/usr/etc/pam.d/"};
+
+#define PAM_DIRS_LEN (sizeof(PAM_DIRS) / sizeof(PAM_DIRS[0]))
+
+/* A name that `from` includes. One that does not exist breaks the service. */
+static void read_pam_include(struct config *config, struct hg_pam *pam, const char *name,
+                             const char *from)
+{
+    struct hg_buf text = {0};
+    bool absolute = name[0] == '/';
+    bool found = false;
+
+    for (size_t i = 0; i < (absolute ? 1 : PAM_DIRS_LEN) && !found && !config->stopped; i++) {
+        struct hg_buf path = {0};
+
+        hg_buf_str(&path, absolute ? "" : PAM_DIRS[i]);
+        hg_buf_str(&path, name);
+        found = read_pam_file(config, pam, name, path.data);
+        hg_buf_free(&path);
+    }
+    if (!found) {
+        hg_buf_str(&text, "includes ");
+        hg_buf_str(&text, name);
+        hg_buf_str(&text, ", that does not exist");
+        hg_config_error(config->errors, (struct hg_place){from, 0}, text.data);
+        hg_pam_unreadable(pam, name, from);
+        hg_buf_free(&text);
+    }
+}
+
+/* Every file of the directories, and then what they include from other places. */
+static bool read_pam(struct config *config, struct hg_pam *pam)
+{
+    bool exists = false;
+
+    for (size_t i = 0; i < PAM_DIRS_LEN; i++) {
+        struct hg_list names = {0};
+
+        exists = read_config_names(config, PAM_DIRS[i], &names) != HG_IO_MISSING || exists;
+        for (size_t j = 0; j < names.len && !config->stopped; j++) {
+            struct hg_buf path = {0};
+            struct hg_meta meta;
+
+            hg_buf_str(&path, PAM_DIRS[i]);
+            hg_buf_str(&path, names.items[j]);
+            /* A name with a dot is a copy, as sshd.dpkg-old, unless something includes it. */
+            if (strpbrk(names.items[j], ".~") == NULL && !hg_pam_has(pam, names.items[j]) &&
+                (hg_root_stat(config->audit->root, path.data, &meta) != HG_IO_OK ||
+                 meta.type != HG_DIR)) {
+                read_pam_file(config, pam, names.items[j], path.data);
+            }
+            hg_buf_free(&path);
+        }
+        hg_list_free(&names);
+    }
+    for (size_t i = 0; i < pam->len; i++) { /* it grows here */
+        for (size_t j = 0; j < pam->files[i].includes.len && !config->stopped; j++) {
+            const char *name = pam->files[i].includes.items[j];
+
+            if (!hg_pam_has(pam, name)) {
+                read_pam_include(config, pam, name, pam->files[i].path);
+            }
+        }
+    }
+    return exists;
+}
+
+/* The `deny` of the locks that do not have it in their line. Without the file, it is 3. */
+static bool read_pam_limits(struct config *config, struct hg_pam *pam, struct hg_result *result)
+{
+    bool found = false;
+
+    if (!pam->locks) { /* what the file says would count for the first lock */
+        hg_list_add(&pam->limits, "", 0);
+    }
+    for (size_t i = 0; i < pam->limits.len; i++) {
+        const char *path = pam->limits.items[i];
+        bool usual = path[0] == '\0';
+        struct hg_buf text = {0};
+        enum hg_io io;
+
+        path = usual ? FAILLOCK_CONF : path;
+        io = read_plain(config, path, &text);
+        if (io == HG_IO_MISSING && usual) {
+            path = FAILLOCK_VENDOR_CONF;
+            io = read_plain(config, path, &text);
+        }
+        if (io == HG_IO_OK) {
+            hg_faillock_parse(path, text.data, text.len, &result->evidence, &result->errors);
+        } else if (io == HG_IO_MISSING && !usual) {
+            add_error(result, path, "not found, and a pam_faillock uses it");
+        }
+        found = found || io != HG_IO_MISSING;
+        hg_buf_free(&text);
+    }
+    return found;
+}
+
+static void audit_pam(const struct audit *audit)
+{
+    const char *old = "/etc/pam.conf";
+    struct hg_result *result = &audit->results[HG_PAM_LOCK];
+    struct config config = {.audit = audit, .errors = &result->errors};
+    struct hg_pam pam = {.evidence = &result->evidence, .errors = &result->errors};
+    struct hg_meta meta;
+    bool applies = read_pam(&config, &pam);
+
+    if (!applies && hg_root_stat(audit->root, old, &meta) != HG_IO_MISSING) {
+        add_error(result, old, "without /etc/pam.d, this file is not supported");
+    }
+    if (!config.stopped) {
+        hg_pam_finish(&pam);
+    }
+    applies = read_pam_limits(&config, &pam, result) || applies;
+    hg_pam_free(&pam);
+    hg_settle(result, applies);
+}
+
 /* --- HG020 --- */
 
 static void judge_mount(struct hg_result *result, const char *path, const struct hg_mount *mount)
@@ -1340,6 +1502,9 @@ static void audit_rule(const struct audit *audit, enum hg_rule_index rule)
         break;
     case HG_UNITS:
         audit_units(audit);
+        break;
+    case HG_PAM_LOCK:
+        audit_pam(audit);
         break;
     case HG_MOUNTS:
         audit_mounts(audit);

@@ -6,6 +6,7 @@
 #include "logindefs.h"
 #include "mounts.h"
 #include "netlisten.h"
+#include "pam.h"
 #include "passwd.h"
 #include "perms.h"
 #include "report.h"
@@ -164,6 +165,11 @@ void test_mutations(void)
     static const char UNIT[] =
         "[Unit]\n# a \\\n\xEF\xBB\xBF[Service]\nExecStop=\nExecStart=-@/tmp/a \"b c\" \\\n"
         "  ; comment\n  'd' ; \"/dev/../%T/e\" \\x41 ;\r\nExecStart=!/usr/bin/f\n";
+    static const char PAM[] =
+        "# a\n-auth [success=1 default=ignore] pam_faillock.so preauth deny=3 conf=/a\n"
+        "auth\trequired \\\n pam_unix.so # b\nauth include b\n@include c\n"
+        "auth [default=die] pam_tally2.so deny=5\nsession [a=\\]] b\n";
+    static const char FAILLOCK[] = "# a\ndeny = 3\ndeny=10 # b\n deny 5\nunlock_time = 600\n";
     size_t bad = 0;
 
     for (unsigned round = 0; round < ROUNDS; round++) {
@@ -178,6 +184,7 @@ void test_mutations(void)
         struct hg_buf json = {0};
         struct hg_baseline baseline = {0};
         struct hg_mount mount;
+        struct hg_pam pam = {.evidence = &evidence, .errors = &errors};
         size_t line;
         uint32_t gid = 0;
         char *name;
@@ -243,6 +250,24 @@ void test_mutations(void)
         hg_unit_parse("unit", text, len, &evidence, &errors);
         bad += misplaced(&errors, "unit") + misplaced(&evidence, "unit");
         bad += evidence.len > len / 5 ? 1U : 0U;
+        hg_findings_free(&errors);
+        hg_findings_free(&evidence);
+        free(text);
+
+        text = mutate(PAM, &len);
+        hg_pam_parse(&pam, "pam", "pam", text, len);
+        bad += pam.files[0].includes.len + pam.files[0].len > len / 4 ? 1U : 0U;
+        hg_pam_finish(&pam);
+        hg_pam_free(&pam);
+        bad += misplaced(&errors, "pam") + misplaced(&evidence, "pam");
+        hg_findings_free(&errors);
+        hg_findings_free(&evidence);
+        free(text);
+
+        text = mutate(FAILLOCK, &len);
+        hg_faillock_parse("faillock", text, len, &evidence, &errors);
+        bad += misplaced(&errors, "faillock") + misplaced(&evidence, "faillock");
+        bad += evidence.len > 1 ? 1U : 0U;
         hg_findings_free(&errors);
         hg_findings_free(&evidence);
         free(text);

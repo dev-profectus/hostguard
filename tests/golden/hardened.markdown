@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `hardened`
 
-Score: 100/100 | 26 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 100/100 | 27 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -30,3 +30,4 @@ Score: 100/100 | 26 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
 | HG024 | medium | pass | Answers to broadcast pings and resets in TIME-WAIT |
 | HG025 | medium | pass | SSH time limits for logins and lost clients |
 | HG026 | high | pass | Service units that others can change or that run from /tmp |
+| HG027 | high | pass | Account lock after too many failed passwords |

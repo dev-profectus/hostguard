@@ -119,5 +119,10 @@ FAIL     HG026  high      Service units that others can change or that run from 
            - /etc/systemd/system/app.service:7: ExecStart runs /tmp/app/run
            - /etc/systemd/system/app.service:8: ExecStart runs /dev/shm/x y
            > Move the program to a directory of root, as /usr/local/sbin, and change the unit. chown root:root and chmod go-w each path listed.
+FAIL     HG027  high      Account lock after too many failed passwords
+           - /etc/pam.d/common-auth:1: pam_unix without a lock after too many failed passwords
+           - /etc/pam.d/login:1: pam_faillock with deny=0
+           - /etc/security/faillock.conf:1: deny = 20
+           > Add pam_faillock to the auth lines of each service, with preauth before the module that checks the password and authfail after it, and set deny in /etc/security/faillock.conf to a value from 1 to 5. On Debian and Ubuntu, a profile of pam-auth-update does it for all the services.
 
-Score: 0/100 | 0 passed, 26 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 0/100 | 0 passed, 27 failed, 0 ignored, 0 skipped, 0 with errors

@@ -216,6 +216,17 @@ const struct hg_rule hg_rules[HG_RULES] = {
                   NULL,
                   "CWE-732: Incorrect Permission Assignment for Critical Resource; CWE-379: "
                   "Creation of Temporary File in Directory with Insecure Permissions"},
+    [HG_PAM_LOCK] = {"HG027", HG_HIGH, "Account lock after too many failed passwords",
+                     "Add pam_faillock to the auth lines of each service, with preauth before the "
+                     "module that checks the password and authfail after it, and set deny in "
+                     "/etc/security/faillock.conf to a value from 1 to 5. On Debian and Ubuntu, "
+                     "a profile of pam-auth-update does it for all the services.",
+                     "Without a lock, somebody who can reach a login can try passwords for as "
+                     "long as they want, and a weak one falls in the end. MaxAuthTries of sshd "
+                     "only ends the connection, and the next one starts again from zero. With a "
+                     "lock, a few failures close the account for some minutes.",
+                     "5.3.2.2, 5.3.3.1.1",
+                     "CWE-307: Improper Restriction of Excessive Authentication Attempts"},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

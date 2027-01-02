@@ -1,0 +1,293 @@
+#include <stdlib.h>
+#include <string.h>
+
+#include "pam.h"
+#include "test.h"
+
+/* `evidence` and then, after `!`, the errors. Frees both. */
+static void check_found(struct hg_findings *evidence, struct hg_findings *errors,
+                        const char *expected, int line)
+{
+    struct hg_buf got = {0};
+    char *found;
+    char *wrong;
+
+    hg_findings_sort(evidence);
+    hg_findings_sort(errors);
+    found = test_texts(evidence);
+    wrong = test_texts(errors);
+    hg_buf_str(&got, found);
+    hg_buf_str(&got, wrong[0] == '\0' ? "" : "!");
+    hg_buf_str(&got, wrong);
+    test_text(got.data, expected, __FILE__, line);
+    hg_buf_free(&got);
+    free(found);
+    free(wrong);
+    hg_findings_free(evidence);
+    hg_findings_free(errors);
+}
+
+/* Two services and a part, that can be NULL. `limits` has the files with the missing `deny`. */
+static void check_pam(const char *sshd, const char *su, const char *part, const char *limits,
+                      const char *expected, int line)
+{
+    struct hg_findings evidence = {0};
+    struct hg_findings errors = {0};
+    struct hg_pam pam = {.evidence = &evidence, .errors = &errors};
+    char *got;
+
+    hg_pam_parse(&pam, "sshd", "sshd", sshd, strlen(sshd));
+    if (su != NULL) {
+        hg_pam_parse(&pam, "su", "su", su, strlen(su));
+    }
+    if (part != NULL) {
+        hg_pam_parse(&pam, "part", "part", part, strlen(part));
+    }
+    hg_pam_finish(&pam);
+    got = test_join(&pam.limits);
+    test_text(got, limits, __FILE__, line);
+    free(got);
+    hg_pam_free(&pam);
+    check_found(&evidence, &errors, expected, line);
+}
+
+#define PAM(sshd, su, part, limits, expected)                                                     \
+    check_pam(sshd, su, part, limits, expected, __LINE__)
+#define ONE(text, expected) check_pam(text, NULL, NULL, "", expected, __LINE__)
+
+#define UNIX "auth required pam_unix.so\n"
+#define PRE "auth required pam_faillock.so preauth deny=3\n"
+#define FAILED "auth [default=die] pam_faillock.so authfail deny=3\n"
+#define NO_LOCK(where) where ": pam_unix without a lock after too many failed passwords"
+#define NOT_PAM(where) where ": not a line of PAM"
+
+static void test_pam_locks(void)
+{
+    ONE(UNIX, NO_LOCK("sshd:1"));
+    ONE(PRE UNIX FAILED, "");
+    /* Both parts are needed: one that counts and one that refuses. */
+    ONE(PRE UNIX, NO_LOCK("sshd:2"));
+    ONE(UNIX FAILED, NO_LOCK("sshd:1"));
+    ONE(UNIX FAILED "auth required pam_faillock.so authsucc deny=3\n", "");
+    ONE(UNIX FAILED "auth required pam_faillock.so deny=3\n", ""); /* preauth is the default */
+    ONE(UNIX FAILED "auth required pam_faillock.so authfail preauth deny=3\n", "");
+    /* Out of the auth lines it does not lock. */
+    ONE(UNIX FAILED "account required pam_faillock.so preauth deny=3\n", NO_LOCK("sshd:1"));
+    /* Without a password there is nothing to guess. */
+    ONE("auth sufficient pam_rootok.so\nauth required pam_deny.so\n", "");
+    ONE("", "");
+    ONE("password required pam_unix.so\naccount required pam_unix.so\n", "");
+
+    /* What the service does when the lock refuses. */
+    ONE("auth optional pam_faillock.so preauth deny=3\n" UNIX FAILED, NO_LOCK("sshd:2"));
+    ONE("auth sufficient pam_faillock.so preauth deny=3\n" UNIX FAILED, NO_LOCK("sshd:2"));
+    ONE("auth requisite pam_faillock.so preauth deny=3\n" UNIX FAILED, "");
+    ONE("auth [success=ok default=bad] pam_faillock.so preauth deny=3\n" UNIX FAILED, "");
+    ONE("auth [success=ok] pam_faillock.so preauth deny=3\n" UNIX FAILED, "");
+    ONE("auth [ success = ok default = ignore ] pam_faillock.so preauth deny=3\n" UNIX FAILED,
+        NO_LOCK("sshd:2"));
+    ONE("auth [default=ignore auth_err=die] pam_faillock.so preauth deny=3\n" UNIX FAILED, "");
+    ONE("auth [auth_err=ignore default=die] pam_faillock.so preauth deny=3\n" UNIX FAILED,
+        NO_LOCK("sshd:2"));
+    ONE("auth [auth_err=die auth_err=ignore] pam_faillock.so preauth deny=3\n" UNIX FAILED,
+        NO_LOCK("sshd:2"));
+    ONE("auth [default=ignore default=die] pam_faillock.so preauth deny=3\n" UNIX FAILED,
+        NO_LOCK("sshd:2"));
+    ONE("auth [default=1] pam_faillock.so preauth deny=3\n" UNIX FAILED,
+        "!sshd:1: the control of this lock is not supported");
+    ONE("auth [default] pam_faillock.so preauth deny=3\n" UNIX FAILED,
+        "!sshd:1: the control of this lock is not supported");
+    ONE("auth [default ignore=] pam_faillock.so preauth deny=3\n" UNIX FAILED,
+        "!sshd:1: the control of this lock is not supported");
+    ONE("auth must pam_faillock.so preauth deny=3\n" UNIX FAILED,
+        "!sshd:1: the control of this lock is not supported");
+
+    ONE("auth required pam_tally2.so deny=5\n" UNIX, "");
+    ONE("auth optional pam_tally2.so deny=5\n" UNIX, NO_LOCK("sshd:2"));
+    ONE("auth required pam_tally2.so\n" UNIX, "sshd:1: pam_tally2 without deny, that never locks");
+    ONE("auth required pam_tally2.so deny=0\n" UNIX, "sshd:1: pam_tally2 with deny=0");
+    ONE("auth required pam_tally2.so deny=3 deny=6\n" UNIX, "sshd:1: pam_tally2 with deny=6");
+    ONE("auth required pam_tally2.so deny=x\n" UNIX,
+        "!sshd:1: deny is not a number up to 65535");
+}
+
+static void test_pam_lines(void)
+{
+    static const char *const MODULES[] = {
+        "pam_unix", "pam_sss.so", "/lib/security/pam_ldap.so", "$ISA/pam_krb5.so",
+        "pam_winbind.so", "pam_unix2.so", "pam_tcb.so", "pam_pwdfile.so", "pam_userdb.so",
+        "pam_systemd_home.so"};
+    struct hg_buf text = {0};
+
+    for (size_t i = 0; i < sizeof(MODULES) / sizeof(MODULES[0]); i++) {
+        struct hg_findings evidence = {0};
+        struct hg_findings errors = {0};
+        struct hg_pam pam = {.evidence = &evidence, .errors = &errors};
+
+        hg_buf_str(&text, "-AUTH\tSufficient\t");
+        hg_buf_str(&text, MODULES[i]);
+        hg_pam_parse(&pam, "a", "a", text.data, text.len);
+        hg_pam_finish(&pam);
+        CHECK_NUMBER(evidence.len, 1);
+        CHECK_NUMBER(errors.len, 0);
+        hg_pam_free(&pam);
+        hg_findings_free(&evidence);
+        hg_buf_free(&text);
+    }
+    ONE("auth required pam_unix.so.bak\nauth required pam_unixx.so\nauth required a/\n", "");
+
+    ONE("# " UNIX "\n \t\n  # a\n" UNIX, NO_LOCK("sshd:5"));
+    ONE("auth required pam_unix.so # " PRE, NO_LOCK("sshd:1"));
+    /* Joined lines, also over a comment and an empty one. */
+    ONE("auth \\\n  required\\ \t\n# a\n\n pam_unix.so\n" UNIX,
+        NO_LOCK("sshd:1") "|" NO_LOCK("sshd:6"));
+    ONE("auth required pam_unix.so # a \\\nx y z\n", "!" NOT_PAM("sshd:2"));
+    ONE(UNIX "auth required \\", "!sshd:2: the file ends in the middle of a line");
+    /* Brackets hold any word together. */
+    ONE("[auth] [required] [pam_unix.so]\n", NO_LOCK("sshd:1"));
+    ONE("auth [success=1 a=\\]]pam_unix.so\n", NO_LOCK("sshd:1"));
+    ONE("auth [success=1 default=bad pam_unix.so\n", "!" NOT_PAM("sshd:1"));
+    ONE(UNIX FAILED "auth required pam_faillock.so [deny=0] [preauth]\n",
+        "sshd:3: pam_faillock with deny=0");
+
+    /* What breaks the service, and never a pass. */
+    ONE("auth\n" UNIX, "!" NOT_PAM("sshd:1"));
+    ONE("auth required\n" UNIX, "!" NOT_PAM("sshd:1"));
+    ONE("auth required pam_unix.so\r\nx\r\n", "!" NOT_PAM("sshd:2"));
+    ONE("authx required pam_permit.so\n" UNIX, "!" NOT_PAM("sshd:1"));
+    ONE("aut required pam_permit.so\n" UNIX, "!" NOT_PAM("sshd:1"));
+    ONE("@include\n", "!sshd:1: an include without a name");
+    ONE("auth include []\n", "!sshd:1: an include without a name");
+
+    hg_buf_str(&text, UNIX "auth required pam_permit.so ");
+    while (text.len < sizeof(UNIX) - 1 + 1021) {
+        hg_buf_str(&text, "a");
+    }
+    ONE(text.data, NO_LOCK("sshd:1"));
+    hg_buf_str(&text, "a");
+    ONE(text.data, "!sshd:2: line too long");
+    hg_buf_str(&text, "\\\n\n" UNIX);
+    ONE(text.data, "!sshd:2: line too long"); /* the next one is a line of its own */
+    hg_buf_free(&text);
+}
+
+static void test_pam_deny(void)
+{
+    ONE(PRE UNIX "auth [default=die] pam_faillock.so authfail deny=0\n",
+        "sshd:3: pam_faillock with deny=0");
+    ONE(PRE UNIX "auth [default=die] pam_faillock.so authfail deny=5\n", "");
+    ONE(PRE UNIX "auth [default=die] pam_faillock.so authfail deny=6\n",
+        "sshd:3: pam_faillock with deny=6");
+    ONE(PRE UNIX "auth [default=die] pam_faillock.so authfail deny=0 deny=1\n", "");
+    ONE(PRE UNIX "auth [default=die] pam_faillock.so authfail deny=65536\n",
+        "!sshd:3: deny is not a number up to 65535");
+    ONE(PRE UNIX "auth [default=die] pam_faillock.so authfail deny=\n",
+        "!sshd:3: deny is not a number up to 65535");
+    ONE(PRE UNIX "auth [default=die] pam_faillock.so authfail deny=-1\n",
+        "!sshd:3: deny is not a number up to 65535");
+
+    /* Where the others have it. The last `conf` counts. */
+    PAM("auth required pam_faillock.so preauth\n" UNIX
+        "auth required pam_faillock.so authfail conf=/b conf=/a\n"
+        "auth required pam_faillock.so authfail conf=/a\n", NULL, NULL, "|/a", "");
+    PAM("auth required pam_faillock.so conf=/b deny=4\n" UNIX FAILED, NULL, NULL, "", "");
+}
+
+static void test_pam_includes(void)
+{
+    /* A part with the lock, and a lock around the part. */
+    PAM("@include part\n", NULL, PRE UNIX FAILED, "", "");
+    PAM(PRE "auth include part\n" FAILED, NULL, UNIX, "", "");
+    PAM(PRE "auth substack part\n" FAILED, NULL, UNIX, "", "");
+    /* Each service by itself, and the line of the password once. */
+    PAM("@include part\n", "auth include part\n", UNIX, "", NO_LOCK("part:1"));
+    PAM(PRE "@include part\n" FAILED, "@include part\n", UNIX, "", NO_LOCK("part:1"));
+    PAM("@include part\n" FAILED, "@include part\n" PRE, UNIX, "", NO_LOCK("part:1"));
+    /* Only the include of these lines counts. */
+    PAM("session include part\n" UNIX, NULL, PRE FAILED, "", NO_LOCK("sshd:2"));
+    /* A service stays one when another includes it. */
+    PAM(UNIX, PRE "@include sshd\n" FAILED, NULL, "", NO_LOCK("sshd:1"));
+    /* A part that nobody uses, and two that go around. */
+    PAM("", NULL, UNIX, "", NO_LOCK("part:1"));
+    PAM("", "", "@include part\n" UNIX, "", NO_LOCK("part:2"));
+    /* One that is not there, or is broken, may have the lock. */
+    PAM("@include none\n" UNIX, NULL, NULL, "", "");
+    PAM("@include part\n" UNIX, UNIX, "x\n", "", NO_LOCK("su:1") "!" NOT_PAM("part:1"));
+}
+
+static void test_pam_services(void)
+{
+    struct hg_findings evidence = {0};
+    struct hg_findings errors = {0};
+    struct hg_pam pam = {.evidence = &evidence, .errors = &errors};
+
+    hg_pam_finish(&pam); /* without any file */
+    /* These never ask for a password, and what only they include is judged by itself. */
+    hg_pam_parse(&pam, "cron", "cron", UNIX "@include part\n", strlen(UNIX "@include part\n"));
+    hg_pam_parse(&pam, "runuser", "runuser", UNIX, strlen(UNIX));
+    hg_pam_parse(&pam, "part", "part", UNIX, strlen(UNIX));
+    hg_pam_parse(&pam, "nul", "nul", "a\0b", 3);
+    hg_pam_parse(&pam, "empty", "empty", NULL, 0);
+    hg_pam_unreadable(&pam, "lost", "lost");
+    CHECK(hg_pam_has(&pam, "lost") && !hg_pam_has(&pam, "los"));
+    hg_pam_finish(&pam);
+    hg_pam_free(&pam);
+    check_found(&evidence, &errors, NO_LOCK("part:1") "!nul: contains NUL bytes", __LINE__);
+}
+
+static void check_faillock(const char *text, const char *expected, int line)
+{
+    struct hg_findings evidence = {0};
+    struct hg_findings errors = {0};
+
+    hg_faillock_parse("f", text, strlen(text), &evidence, &errors);
+    check_found(&evidence, &errors, expected, line);
+}
+
+#define FAILLOCK(text, expected) check_faillock(text, expected, __LINE__)
+
+static void test_faillock(void)
+{
+    struct hg_findings evidence = {0};
+    struct hg_findings errors = {0};
+    struct hg_buf text = {0};
+
+    FAILLOCK("", "");
+    FAILLOCK("# deny = 0\nsilent\n", "");
+    FAILLOCK("deny = 5\n", "");
+    FAILLOCK("deny = 6\n", "f:1: deny = 6");
+    FAILLOCK("\n deny=0 # a\n", "f:2: deny = 0");
+    FAILLOCK("deny 0", "f:1: deny = 0");
+    FAILLOCK("deny\t=\t7\r\n", "f:1: deny = 7");
+    /* The last one counts. */
+    FAILLOCK("deny = 0\ndeny = 3\n", "");
+    FAILLOCK("deny = 3\ndeny = 0\nunlock_time = 1\n", "f:2: deny = 0");
+    FAILLOCK("denyy = 0\nden = 0\n#deny = 0\nDENY = 0\ndeny# = 0\n",
+             "!f:5: deny is not a number up to 65535");
+    FAILLOCK("deny == 3\n", "!f:1: deny is not a number up to 65535");
+    FAILLOCK("deny = 3x\n", "!f:1: deny is not a number up to 65535");
+    FAILLOCK("deny = 65536\n", "!f:1: deny is not a number up to 65535");
+    FAILLOCK("deny\n", "!f:1: deny is not a number up to 65535");
+
+    hg_faillock_parse("f", "deny=0\0", 7, &evidence, &errors);
+    check_found(&evidence, &errors, "!f: contains NUL bytes", __LINE__);
+    hg_faillock_parse("f", NULL, 0, &evidence, &errors);
+    check_found(&evidence, &errors, "", __LINE__);
+    while (text.len < 1022) {
+        hg_buf_str(&text, "#");
+    }
+    FAILLOCK(text.data, "");
+    hg_buf_str(&text, "#");
+    FAILLOCK(text.data, "!f:1: line too long");
+    hg_buf_free(&text);
+}
+
+void test_parsers(void)
+{
+    test_pam_locks();
+    test_pam_lines();
+    test_pam_deny();
+    test_pam_includes();
+    test_pam_services();
+    test_faillock();
+}

@@ -1550,6 +1550,110 @@ static void test_units(void)
     fs_remove("hardened/opt");
 }
 
+#define PAM "etc/pam.d/"
+#define LOCK "auth required pam_faillock.so "
+#define NO_LOCK ": pam_unix without a lock after too many failed passwords"
+
+static void test_pam_files(void)
+{
+    const char *good = LOCK "preauth\nauth required pam_unix.so\n" LOCK "authfail\n";
+
+    TREE("weak", "F", HG_PAM_LOCK,
+         "/etc/pam.d/common-auth:1" NO_LOCK "|"
+         "/etc/pam.d/login:1: pam_faillock with deny=0|"
+         "/etc/security/faillock.conf:1: deny = 20");
+    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P", HG_PAM_LOCK,
+         "!/etc/pam.d/sshd: includes ../../../../etc/none, that does not exist|"
+         "/etc/pam.d/sshd:2: deny is not a number up to 65535|"
+         "/etc/pam.d/sshd:2: the control of this lock is not supported|"
+         "/etc/pam.d/sshd:5: the file ends in the middle of a line");
+    CHANGE(PAM "common-auth", "auth required pam_unix.so\n", "P 27F", HG_PAM_LOCK,
+           "/etc/pam.d/common-auth:1" NO_LOCK);
+    CHANGE(PAM "common-auth", NULL, "P 27E", HG_PAM_LOCK,
+           "!/etc/pam.d/sshd: includes common-auth, that does not exist");
+    CHANGE("etc/security/faillock.conf", "deny = 0\n", "P 27F", HG_PAM_LOCK,
+           "/etc/security/faillock.conf:1: deny = 0");
+    CHANGE("etc/security/faillock.conf", NULL, "P", HG_PAM_LOCK, ""); /* then it is 3 */
+
+    /* Another file with the limit, and one that has it in each line. */
+    CHANGE(PAM "sshd", "auth include common-auth\n" LOCK "conf=/etc/lock.conf\n", "P 27E",
+           HG_PAM_LOCK, "!/etc/lock.conf: not found, and a pam_faillock uses it");
+    fs_file("hardened/etc/lock.conf", "deny = 9\n");
+    CHANGE(PAM "sshd", "auth include common-auth\n" LOCK "conf=/etc/lock.conf\n", "P 27F",
+           HG_PAM_LOCK, "/etc/lock.conf:1: deny = 9");
+    fs_remove("hardened/etc/lock.conf");
+    fs_file("hardened/etc/security/faillock.conf", "deny = 9\n");
+    CHANGE(PAM "common-auth",
+           LOCK "deny=3\nauth required pam_unix.so\n" LOCK "authfail deny=3\n", "P", HG_PAM_LOCK,
+           "");
+    /* Without any lock, the limit says what the next one would do. */
+    CHANGE(PAM "common-auth", "auth required pam_permit.so\n", "P 27F", HG_PAM_LOCK,
+           "/etc/security/faillock.conf:1: deny = 9");
+    fs_file("hardened/etc/security/faillock.conf", "# Every service.\ndeny = 5\n"
+                                                   "unlock_time = 900\n");
+
+    /* Copies, and what is not a file. */
+    fs_file("hardened/" PAM "sshd.dpkg-old", "auth required pam_unix.so\n");
+    fs_file("hardened/" PAM "sshd~", "auth required pam_unix.so\n");
+    fs_dir("hardened/" PAM "old");
+    TREE("hardened", "P", HG_PAM_LOCK, "");
+    CHANGE(PAM "sshd", "auth include sshd.dpkg-old\n", "P 27F", HG_PAM_LOCK,
+           "/etc/pam.d/sshd.dpkg-old:1" NO_LOCK);
+    CHANGE(PAM "sshd", "auth include /etc/pam.d/sshd~\n", "P 27F", HG_PAM_LOCK,
+           "/etc/pam.d/sshd~:1" NO_LOCK);
+    fs_remove("hardened/" PAM "old");
+    fs_remove("hardened/" PAM "sshd~");
+    fs_remove("hardened/" PAM "sshd.dpkg-old");
+    fs_link("none", "hardened/" PAM "login");
+    TREE("hardened", "P 27E", HG_PAM_LOCK, "!/etc/pam.d/login: dangling symbolic link");
+    fs_remove("hardened/" PAM "login");
+
+    /* What the distribution brings, while /etc does not have another with its name. */
+    fs_dir("hardened/usr/lib");
+    fs_dir("hardened/usr/lib/pam.d");
+    fs_file("hardened/usr/lib/pam.d/login", "auth required pam_unix.so\n");
+    fs_file("hardened/usr/lib/pam.d/common-auth", "auth required pam_unix.so\n");
+    TREE("hardened", "P 27F", HG_PAM_LOCK, "/usr/lib/pam.d/login:1" NO_LOCK);
+    CHANGE(PAM "common-auth", NULL, "P 27F", HG_PAM_LOCK,
+           "/usr/lib/pam.d/common-auth:1" NO_LOCK "|/usr/lib/pam.d/login:1" NO_LOCK);
+    fs_file("hardened/" PAM "login", good);
+    TREE("hardened", "P", HG_PAM_LOCK, "");
+    fs_remove("hardened/" PAM "login");
+    fs_remove("hardened/usr/lib/pam.d/login");
+    fs_remove("hardened/usr/lib/pam.d/common-auth");
+    fs_remove("hardened/usr/lib/pam.d");
+    fs_remove("hardened/usr/lib");
+
+    /* Without any service, and with the file of old systems. */
+    CHECK(rename("hardened/etc/pam.d", "pam.d") == 0);
+    TREE("hardened", "P", HG_PAM_LOCK, "");
+    CHANGE("etc/security/faillock.conf", NULL, "P 27S", HG_PAM_LOCK, "");
+    fs_file("hardened/etc/pam.conf", "");
+    CHANGE("etc/security/faillock.conf", NULL, "P 27E", HG_PAM_LOCK,
+           "!/etc/pam.conf: without /etc/pam.d, this file is not supported");
+    fs_remove("hardened/etc/pam.conf");
+    CHECK(rename("pam.d", "hardened/etc/pam.d") == 0);
+
+    /* As many files as the limit, with the two of the tree and faillock.conf, and one more. */
+    for (size_t i = 0; i < 254; i++) {
+        char name[] = "hardened/" PAM "a000";
+
+        snprintf(name + sizeof(name) - 4, 4, "%03zu", i);
+        fs_file(name, good);
+        if (i == 252) {
+            TREE("hardened", "P", HG_PAM_LOCK, "");
+        }
+    }
+    TREE("hardened", "P 27E", HG_PAM_LOCK,
+         "!/etc/security/faillock.conf: too many included files");
+    for (size_t i = 0; i < 254; i++) {
+        char name[] = "hardened/" PAM "a000";
+
+        snprintf(name + sizeof(name) - 4, 4, "%03zu", i);
+        fs_remove(name);
+    }
+}
+
 /* What Git does not keep of the fixtures. */
 static void prepare(void)
 {
@@ -1599,6 +1703,7 @@ void test_audit(void)
     test_mounts();
     test_umask();
     test_units();
+    test_pam_files();
     test_permission_rules();
     test_critical_paths();
     test_ways();

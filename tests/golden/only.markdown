@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `weak`
 
-Score: 77/100 | 0 passed, 2 failed, 0 ignored, 0 skipped, 0 with errors, 1 in the baseline, 23 not run
+Score: 77/100 | 0 passed, 2 failed, 0 ignored, 0 skipped, 0 with errors, 1 in the baseline, 24 not run
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
