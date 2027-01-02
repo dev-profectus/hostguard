@@ -434,13 +434,14 @@ static void test_xinetd(void)
     XINETD("service telnet\n{\ndisable = yes yes\n}\n", "i:1: telnet is enabled");
     XINETD("service telnet\n{\ndisable =\ndisable =yes\n}\n", "");
 
-    /* What xinetd does not take is never a pass. */
-    XINETD("service telnet\n{\ndisable=yes\n}\n",
-           "i:1: telnet is enabled!i:3" ATTRIBUTE);
+    /* With a line that xinetd does not take, it does not start the service: no pass, no finding. */
+    XINETD("service telnet\n{\ndisable=yes\n}\nservice shell\n{\n}\n",
+           "i:5: rsh is enabled!i:3" ATTRIBUTE);
+    XINETD("service telnet\n{\ndisable = YES\ndisable = no\n}\n", "!i:3" ATTRIBUTE);
     XINETD("service a\n{\ndisable = YES\nb\nc ? d\ne *= f\n+ +\n}\n",
            "!i:3" ATTRIBUTE "|i:4" ATTRIBUTE "|i:5" ATTRIBUTE "|i:6" ATTRIBUTE "|i:7" ATTRIBUTE);
     XINETD("service telnet\ndisable = yes\n}\n",
-           "i:1: telnet is enabled!i:2: a section without its {");
+           "!i:2: a section without its {");
     XINETD("service telnet {\n}\n", "!i:1: a section that does not end|"
                                       "i:2: a section without its {");
     XINETD("service telnet\n{\n} a\n", "!i:1: a section that does not end|i:3" ATTRIBUTE);

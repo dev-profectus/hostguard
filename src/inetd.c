@@ -179,6 +179,7 @@ struct section {
     size_t legacy;  /* in LEGACY */
     bool has_state; /* there was a `disable` */
     bool disabled;
+    bool unclear; /* one of its lines is an error, and xinetd does not start it */
 };
 
 /* A line as `name = value value`. False if xinetd would not take the section. */
@@ -256,16 +257,18 @@ void hg_xinetd_parse(const char *file, const char *text, size_t len, struct hg_f
         }
         if (state == INSIDE) {
             if (is_only(whole, "}")) {
-                if (section.service && !section.disabled) {
+                if (section.service && !section.disabled && !section.unclear) {
                     add_enabled(evidence, section.at, section.legacy);
                 }
                 state = OUTSIDE;
             } else if (!read_attribute(&section, whole)) {
                 hg_config_error(errors, at, "not an attribute of xinetd");
+                section.unclear = true;
             }
         } else if (state == BEFORE) {
             if (!is_only(whole, "{")) {
                 hg_config_error(errors, at, "a section without its {");
+                section.unclear = true;
             }
             state = INSIDE;
         } else if (is_text(name, "service") || is_text(name, "defaults")) {
