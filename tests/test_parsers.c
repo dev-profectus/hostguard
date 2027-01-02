@@ -91,6 +91,12 @@ static void test_pam_locks(void)
     ONE("auth [default=ignore auth_err=die] pam_faillock.so preauth deny=3\n" UNIX FAILED, "");
     ONE("auth [auth_err=ignore default=die] pam_faillock.so preauth deny=3\n" UNIX FAILED,
         NO_LOCK("sshd:2"));
+    /* Another value with as many letters, and actions as long as the ones that count. */
+    ONE("auth [cred_err=ignore default=die] pam_faillock.so preauth deny=3\n" UNIX FAILED, "");
+    ONE("auth [default=100] pam_faillock.so preauth deny=3\n" UNIX FAILED,
+        "!sshd:1: the control of this lock is not supported");
+    ONE("auth [default=100000] pam_faillock.so preauth deny=3\n" UNIX FAILED,
+        "!sshd:1: the control of this lock is not supported");
     ONE("auth [auth_err=die auth_err=ignore] pam_faillock.so preauth deny=3\n" UNIX FAILED,
         NO_LOCK("sshd:2"));
     ONE("auth [default=ignore default=die] pam_faillock.so preauth deny=3\n" UNIX FAILED,
@@ -181,6 +187,8 @@ static void test_pam_deny(void)
     ONE(PRE UNIX "auth [default=die] pam_faillock.so authfail deny=6\n",
         "sshd:3: pam_faillock with deny=6");
     ONE(PRE UNIX "auth [default=die] pam_faillock.so authfail deny=0 deny=1\n", "");
+    ONE(PRE UNIX "auth [default=die] pam_faillock.so authfail deny=65535\n",
+        "sshd:3: pam_faillock with deny=65535");
     ONE(PRE UNIX "auth [default=die] pam_faillock.so authfail deny=65536\n",
         "!sshd:3: deny is not a number up to 65535");
     ONE(PRE UNIX "auth [default=die] pam_faillock.so authfail deny=\n",

@@ -756,6 +756,19 @@ static void test_profile(void)
             CHECK(note == NULL || (is_plain(note) && strpbrk(note, "`*[]<>|\\@#{}") == NULL));
         }
     }
+    /* A rule that the user left out has no note: the profile changed nothing in it. */
+    for (size_t i = 0; i < 3; i++) {
+        static const enum hg_status STATUS[] = {HG_SKIPPED, HG_IGNORED, HG_NOT_RUN};
+        struct hg_report report = {.root = "/", .profile = HG_CONTAINER};
+        struct hg_buf text = {0};
+
+        for (size_t j = 0; j < HG_RULES; j++) {
+            report.results[j].status = STATUS[i];
+        }
+        hg_report_json(&report, &text);
+        CHECK((strstr(text.data, "profile_note") != NULL) == (STATUS[i] == HG_SKIPPED));
+        hg_buf_free(&text);
+    }
     CHECK(skipped[HG_SERVER] == 0 && changed[HG_SERVER] == 0);
     CHECK(skipped[HG_CONTAINER] == 11 && changed[HG_CONTAINER] == 11);
     CHECK(skipped[HG_WORKSTATION] == 0 && changed[HG_WORKSTATION] == 2);

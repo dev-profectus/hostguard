@@ -1754,6 +1754,8 @@ static void test_pam_files(void)
     CHANGE(PAM "common-auth",
            LOCK "deny=3\nauth required pam_unix.so\n" LOCK "authfail deny=3\n", "P", HG_PAM_LOCK,
            "");
+    CHANGE(PAM "common-auth", "auth required pam_tally2.so deny=3\nauth required pam_unix.so\n",
+           "P", HG_PAM_LOCK, ""); /* this one never reads that file */
     /* Without any lock, the limit says what the next one would do. */
     CHANGE(PAM "common-auth", "auth required pam_permit.so\n", "P 27F", HG_PAM_LOCK,
            "/etc/security/faillock.conf:1: deny = 9");
@@ -1775,6 +1777,19 @@ static void test_pam_files(void)
     fs_link("none", "hardened/" PAM "login");
     TREE("hardened", "P 27E", HG_PAM_LOCK, "!/etc/pam.d/login: dangling symbolic link");
     fs_remove("hardened/" PAM "login");
+
+    /* What could not be read may have the lock, so it is an error and not a finding. */
+    CHANGE(PAM "sshd", "auth include none\nauth required pam_unix.so\n", "P 27E", HG_PAM_LOCK,
+           "!/etc/pam.d/sshd: includes none, that does not exist");
+    fs_fifo("hardened/" PAM "part");
+    CHANGE(PAM "sshd", "auth include part\nauth required pam_unix.so\n", "P 27E", HG_PAM_LOCK,
+           "!/etc/pam.d/part: not a regular file");
+    fs_remove("hardened/" PAM "part");
+    /* The lock of a service that includes another is not a lock for the other. */
+    fs_file("hardened/" PAM "a", LOCK "preauth\nauth include sshd\n" LOCK "authfail\n");
+    CHANGE(PAM "sshd", "auth required pam_unix.so\n", "P 27F", HG_PAM_LOCK,
+           "/etc/pam.d/sshd:1" NO_LOCK);
+    fs_remove("hardened/" PAM "a");
 
     /* What the distribution brings, while /etc does not have another with its name. */
     fs_dir("hardened/usr/lib");
