@@ -718,22 +718,33 @@ static void test_swapped_file(void)
 
 static void test_accounts(void)
 {
-    CHANGE(PASSWD, NULL, "P 18S", HG_ACCOUNTS, "");
+    CHANGE(PASSWD, NULL, "P 18S 31S", HG_ACCOUNTS, "");
     CHANGE(PASSWD, "", "P", HG_ACCOUNTS, "");
-    CHANGE(PASSWD, ROOT_LINE "a:x:0:0::/:/bin/sh\n", "P 18F", HG_ACCOUNTS,
+    CHANGE(PASSWD, ROOT_LINE "a:x:0:0::/:/bin/sh\n", "P 18F 31F", HG_ACCOUNTS,
            "/etc/passwd:2: a has UID 0");
-    CHANGE(PASSWD, ROOT_LINE "a:x:0:0::/:/bin/sh\n+\n", "P 18F", HG_ACCOUNTS,
+    CHANGE(PASSWD, ROOT_LINE "a:x:0:0::/:/bin/sh\n+\n", "P 18F 31F", HG_ACCOUNTS,
            "/etc/passwd:2: a has UID 0!/etc/passwd:3: NIS entries are not supported");
     CHANGE(PASSWD, "root::0:0::/root:/bin/sh\n", "P 18F", HG_ACCOUNTS,
            "/etc/passwd:1: root has no password");
-    CHANGE(PASSWD, ROOT_LINE "+@staff::::::\n", "P 18E", HG_ACCOUNTS,
+    CHANGE(PASSWD, ROOT_LINE "+@staff::::::\n", "P 18E 31E", HG_ACCOUNTS,
            "!/etc/passwd:2: NIS entries are not supported");
     fs_mode("hardened/etc/passwd", 0);
     if (geteuid() != 0) {
-        TREE("hardened", "P 18E", HG_ACCOUNTS, "!/etc/passwd: Permission denied");
+        TREE("hardened", "P 18E 31E", HG_ACCOUNTS, "!/etc/passwd: Permission denied");
+        TREE("hardened", "P 18E 31E", HG_SYSTEM_SHELLS, "!/etc/passwd: Permission denied");
     }
     fs_mode("hardened/etc/passwd", 0644);
     PLACES("weak", HG_ACCOUNTS, "/etc/passwd:2|/etc/passwd:3|/etc/passwd:4");
+
+    TREE("weak", "F", HG_SYSTEM_SHELLS,
+         "/etc/passwd:2: toor has the login shell /bin/sh|"
+         "/etc/passwd:6: backup has the login shell /bin/bash");
+    PLACES("weak", HG_SYSTEM_SHELLS, "/etc/passwd:2|/etc/passwd:6");
+    CHANGE(PASSWD, ROOT_LINE "a:x:999:999::/:/bin/sh\nb:x:1000:1000::/:/bin/sh\n", "P 31F",
+           HG_SYSTEM_SHELLS, "/etc/passwd:2: a has the login shell /bin/sh");
+    CHANGE(PASSWD, ROOT_LINE "a:x:1:1\n-b\n", "P 18E 31F", HG_SYSTEM_SHELLS,
+           "/etc/passwd:2: a has no shell, so it gets /bin/sh!"
+           "/etc/passwd:3: NIS entries are not supported");
 }
 
 static void test_account_files(void)
@@ -1269,7 +1280,7 @@ static void test_whole_trees(void)
     TREE("weak", "F", HG_RP_FILTER,
          "net.ipv4.conf.eth0.rp_filter = 0|net.ipv4.conf.wlan0.rp_filter = 0");
     TREE("weak", "F", HG_TCP_LISTEN, "tcp 0.0.0.0:22|tcp 0.0.0.0:8080|tcp [::]:22|tcp [::]:3000");
-    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P", HG_SSH_PASSWORDS,
+    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P 31F", HG_SSH_PASSWORDS,
          "!/etc/ssh/self.conf: too many nested Include levels|"
          "/etc/ssh/self.conf:1: too many included files|"
          "/etc/ssh/sshd_config:2: Include of a path that is not supported|"
@@ -1347,7 +1358,7 @@ static void test_profiles(void)
     TREE("weak", "F" OF_HOST, HG_FORWARDING, "");
     TREE("hardened", "P" OF_HOST, HG_OLD_FILE_SYSTEMS, "");
     /* What is skipped is not read, so it has no errors. */
-    TREE("hostile", "E 1F 2F 3F 5F 12P 17F 18F 19S 23P" OF_HOST, HG_KERNEL_LEAKS, "");
+    TREE("hostile", "E 1F 2F 3F 5F 12P 17F 18F 19S 23P 31F" OF_HOST, HG_KERNEL_LEAKS, "");
     options.live = true;
     TREE("void", "S 1E 2E 20E", HG_BPF_KEXEC, "");
     options.live = false;
@@ -1488,7 +1499,7 @@ static void test_units(void)
     struct hg_buf big = {0};
 
     TREE("ssh-include", INCLUDED, HG_UNITS, "");
-    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P", UNIT_RULE,
+    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P 31F", UNIT_RULE,
          "!/etc/systemd/system/app.service:1: not the name of a section|"
          "/etc/systemd/system/app.service:4: unbalanced quotes in a command|"
          "/etc/systemd/system/app.service:5: an escape in the path of a program is not "
@@ -1615,7 +1626,7 @@ static void test_old_file_systems(void)
     TREE("weak", "F", HG_OLD_FILE_SYSTEMS,
          NOT_OFF("cramfs") "|" NOT_OFF("freevxfs") "|" NOT_OFF("hfs") "|" NOT_OFF("hfsplus") "|"
          NOT_OFF("jffs2") "|" NOT_OFF("udf"));
-    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P", HG_OLD_FILE_SYSTEMS,
+    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P 31F", HG_OLD_FILE_SYSTEMS,
          "!/etc/modprobe.d/a.conf: contains NUL bytes");
 
     /* What is missing in one file can be in another, but only in a .conf or an .alias. */
@@ -1670,7 +1681,7 @@ static void test_old_services(void)
          "/etc/hosts.equiv: lets users of other hosts in without a password|"
          "/etc/inetd.conf:1: telnet is enabled|/etc/inetd.conf:2: rsh is enabled|"
          "/etc/xinetd.d/files:2: tftp is enabled");
-    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P", HG_OLD_SERVICES,
+    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P 31F", HG_OLD_SERVICES,
          "!/etc/inetd.conf: contains NUL bytes|"
          "/etc/xinetd.d/a:3: not an attribute of xinetd|"
          "/etc/xinetd.d/a:4: not an attribute of xinetd|"
@@ -1730,7 +1741,7 @@ static void test_pam_files(void)
          "/etc/pam.d/common-auth:1" NO_LOCK "|"
          "/etc/pam.d/login:1: pam_faillock with deny=0|"
          "/etc/security/faillock.conf:1: deny = 20");
-    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P", HG_PAM_LOCK,
+    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P 31F", HG_PAM_LOCK,
          "!/etc/pam.d/sshd: includes ../../../../etc/none, that does not exist|"
          "/etc/pam.d/sshd:2: deny is not a number up to 65535|"
          "/etc/pam.d/sshd:2: the control of this lock is not supported|"

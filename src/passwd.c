@@ -4,6 +4,10 @@
 #include <stdint.h>
 #include <string.h>
 
+/* UID_MIN of every distribution, and the UID of nobody. */
+#define FIRST_USER 1000U
+#define NOBODY 65534U
+
 struct field {
     const char *start;
     size_t len;
@@ -44,35 +48,52 @@ static bool read_id(struct field field, uint32_t *id)
 }
 
 static void add_account(struct hg_findings *evidence, struct hg_place at, struct field name,
-                        const char *problem)
+                        const char *problem, struct field value)
 {
     struct hg_buf text = {0};
 
     hg_buf_add(&text, name.start, name.len);
     hg_buf_str(&text, problem);
+    hg_buf_add(&text, value.start, value.len);
     hg_find_at(evidence, at, text.data);
     hg_buf_free(&text);
 }
 
-void hg_passwd_parse(const char *file, const char *text, size_t len, struct hg_findings *evidence,
-                     struct hg_findings *errors)
+static const struct field NONE = {"", 0};
+
+struct account {
+    struct field name;
+    struct field password;
+    uint32_t uid;
+    struct field shell; /* empty if it is missing: for the C library it is the same */
+};
+
+struct reader {
+    struct field rest;
+    struct hg_place at; /* of the last account */
+    struct hg_findings *errors;
+};
+
+static struct reader open_accounts(const char *file, const char *text, size_t len,
+                                   struct hg_findings *errors)
 {
-    struct field rest = {text, len};
-    struct hg_place at = {file, 0};
-    bool root = false;
+    struct reader reader = {{text, len}, {file, 0}, errors};
 
     if (len > 0 && memchr(text, '\0', len) != NULL) {
-        hg_config_error(errors, at, "contains NUL bytes");
-        return;
+        hg_config_error(errors, reader.at, "contains NUL bytes");
+        reader.rest = NONE;
     }
-    while (rest.len > 0) {
-        struct field line = cut(&rest, '\n');
-        struct field name;
-        struct field password;
-        uint32_t uid;
+    return reader;
+}
+
+/* False at the end. What is not an account is an error, and the next one is read. */
+static bool next_account(struct reader *reader, struct account *account)
+{
+    while (reader->rest.len > 0) {
+        struct field line = cut(&reader->rest, '\n');
         uint32_t gid;
 
-        at.line++;
+        reader->at.line++;
         while (line.len > 0 && strchr(" \t\r\v\f", line.start[0]) != NULL) {
             line.start++;
             line.len--;
@@ -81,25 +102,100 @@ void hg_passwd_parse(const char *file, const char *text, size_t len, struct hg_f
             continue;
         }
         if (line.start[0] == '+' || line.start[0] == '-') {
-            hg_config_error(errors, at, "NIS entries are not supported");
+            hg_config_error(reader->errors, reader->at, "NIS entries are not supported");
             continue;
         }
-        /* name:password:uid:gid, and more that does not matter here */
-        name = cut(&line, ':');
-        password = cut(&line, ':');
-        if (!read_id(cut(&line, ':'), &uid) || !read_id(cut(&line, ':'), &gid) || name.len == 0) {
-            hg_config_error(errors, at, "not in the format of passwd(5)");
+        /* name:password:uid:gid:comment:home:shell */
+        account->name = cut(&line, ':');
+        account->password = cut(&line, ':');
+        if (!read_id(cut(&line, ':'), &account->uid) || !read_id(cut(&line, ':'), &gid) ||
+            account->name.len == 0) {
+            hg_config_error(reader->errors, reader->at, "not in the format of passwd(5)");
             continue;
         }
-        if (uid == 0 && (root || !is_text(name, "root"))) {
-            add_account(evidence, at, name, root && is_text(name, "root") ? " has UID 0 again"
-                                                                         : " has UID 0");
+        cut(&line, ':');
+        cut(&line, ':');
+        account->shell = line;
+        return true;
+    }
+    return false;
+}
+
+void hg_passwd_parse(const char *file, const char *text, size_t len, struct hg_findings *evidence,
+                     struct hg_findings *errors)
+{
+    struct reader reader = open_accounts(file, text, len, errors);
+    struct account account;
+    bool root = false;
+
+    while (next_account(&reader, &account)) {
+        bool is_root = is_text(account.name, "root");
+
+        if (account.uid == 0 && (root || !is_root)) {
+            add_account(evidence, reader.at, account.name,
+                        root && is_root ? " has UID 0 again" : " has UID 0", NONE);
         }
-        root = root || is_text(name, "root");
-        if (password.len == 0) {
-            add_account(evidence, at, name, " has no password");
-        } else if (!is_text(password, "x")) {
-            add_account(evidence, at, name, " has a password field that is not x");
+        root = root || is_root;
+        if (account.password.len == 0) {
+            add_account(evidence, reader.at, account.name, " has no password", NONE);
+        } else if (!is_text(account.password, "x")) {
+            add_account(evidence, reader.at, account.name, " has a password field that is not x",
+                        NONE);
+        }
+    }
+}
+
+/* Cuts the directory from `path`. False if it is not one where the system has its programs. */
+static bool is_program(struct field *path)
+{
+    static const char *const DIRS[] = {"/usr/sbin/", "/sbin/", "/usr/bin/", "/bin/",
+                                       "/run/current-system/sw/bin/"}; /* the last is of NixOS */
+
+    for (size_t i = 0; i < sizeof(DIRS) / sizeof(DIRS[0]); i++) {
+        size_t len = strlen(DIRS[i]);
+
+        if (path->len > len && memcmp(path->start, DIRS[i], len) == 0) {
+            path->start += len;
+            path->len -= len;
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool is_login_shell(const struct account *account)
+{
+    static const char *const COMMANDS[] = {"sync", "shutdown", "halt"};
+    struct field program = account->shell;
+
+    if (!is_program(&program)) {
+        return true;
+    }
+    for (size_t i = 0; i < sizeof(COMMANDS) / sizeof(COMMANDS[0]); i++) {
+        if (is_text(account->name, COMMANDS[i]) && is_text(program, COMMANDS[i])) {
+            return false;
+        }
+    }
+    return !is_text(program, "nologin") && !is_text(program, "false");
+}
+
+void hg_passwd_shells(const char *file, const char *text, size_t len, struct hg_findings *evidence,
+                      struct hg_findings *errors)
+{
+    struct reader reader = open_accounts(file, text, len, errors);
+    struct account account;
+
+    while (next_account(&reader, &account)) {
+        if ((account.uid >= FIRST_USER && account.uid != NOBODY) ||
+            is_text(account.name, "root") || !is_login_shell(&account)) {
+            continue;
+        }
+        if (account.shell.len == 0) {
+            add_account(evidence, reader.at, account.name, " has no shell, so it gets /bin/sh",
+                        NONE);
+        } else {
+            add_account(evidence, reader.at, account.name, " has the login shell ",
+                        account.shell);
         }
     }
 }

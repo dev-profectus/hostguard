@@ -6,7 +6,7 @@
   "profile": "server",
   "score": 0,
   "complete": false,
-  "summary": {"pass": 2, "fail": 7, "ignored": 0, "skipped": 1, "error": 20},
+  "summary": {"pass": 2, "fail": 8, "ignored": 0, "skipped": 1, "error": 20},
   "rules": [
     {
       "id": "HG001",
@@ -465,6 +465,22 @@
         "/etc/xinetd.d/a:6: a section that does not end"
       ],
       "errors_total": 4
+    },
+    {
+      "id": "HG031",
+      "severity": "high",
+      "status": "fail",
+      "title": "System accounts with a login shell",
+      "fix": "Give each account listed /usr/sbin/nologin as its shell, with usermod -s, or a UID from 1000 on if a person uses it.",
+      "evidence": [
+        "/etc/passwd:2: `|<img src=x>@admin [a](b)#1\u001b[2J has the login shell /bin/sh"
+      ],
+      "evidence_total": 1,
+      "errors": [
+        "/etc/passwd:3: NIS entries are not supported",
+        "/etc/passwd:4: not in the format of passwd(5)"
+      ],
+      "errors_total": 2
     }
   ]
 }

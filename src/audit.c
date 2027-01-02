@@ -1026,7 +1026,7 @@ static void audit_mounts(const struct audit *audit)
     hg_settle(result, applies);
 }
 
-/* --- HG018 and HG022 --- */
+/* --- HG018, HG022 and HG031 --- */
 
 typedef void config_parser(const char *file, const char *text, size_t len,
                            struct hg_findings *evidence, struct hg_findings *errors);
@@ -1674,6 +1674,9 @@ static void audit_rule(const struct audit *audit, enum hg_rule_index rule)
         break;
     case HG_ACCOUNTS:
         audit_file(audit, rule, "/etc/passwd", NULL, hg_passwd_parse);
+        break;
+    case HG_SYSTEM_SHELLS:
+        audit_file(audit, rule, "/etc/passwd", NULL, hg_passwd_shells);
         break;
     case HG_CRON:
         audit_cron(audit);

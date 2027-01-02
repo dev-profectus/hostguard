@@ -6,7 +6,7 @@
   "profile": "server",
   "score": 100,
   "complete": true,
-  "summary": {"pass": 30, "fail": 0, "ignored": 0, "skipped": 0, "error": 0},
+  "summary": {"pass": 31, "fail": 0, "ignored": 0, "skipped": 0, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -333,6 +333,17 @@
       "status": "pass",
       "title": "Services without encryption and /etc/hosts.equiv",
       "fix": "Remove /etc/hosts.equiv and the packages of the services listed, or disable them in /etc/inetd.conf and with disable = yes in /etc/xinetd.d. Use SSH in their place.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG031",
+      "severity": "high",
+      "status": "pass",
+      "title": "System accounts with a login shell",
+      "fix": "Give each account listed /usr/sbin/nologin as its shell, with usermod -s, or a UID from 1000 on if a person uses it.",
       "evidence": [],
       "evidence_total": 0,
       "errors": [],

@@ -2,7 +2,7 @@
 
 Profile: workstation
 
-Score: 0/100 | 0 passed, 30 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 0/100 | 0 passed, 31 failed, 0 ignored, 0 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -36,6 +36,7 @@ Score: 0/100 | 0 passed, 30 failed, 0 ignored, 0 skipped, 0 with errors
 | HG028 | medium | fail | ICMP redirects sent to other hosts |
 | HG029 | medium | fail | Kernel modules for old file systems |
 | HG030 | high | fail | Services without encryption and /etc/hosts.equiv |
+| HG031 | high | fail | System accounts with a login shell |
 
 - HG008, workstation: IPv4 forwarding is accepted, as containers and virtual machines need it
 - HG015, workstation: fs.suid_dumpable = 2 is accepted, as systemd-coredump needs it
@@ -269,3 +270,10 @@ For each module listed, as cramfs, add the lines install cramfs /bin/false and b
 - `/etc/xinetd.d/files:2: tftp is enabled`
 
 Remove /etc/hosts.equiv and the packages of the services listed, or disable them in /etc/inetd.conf and with disable = yes in /etc/xinetd.d. Use SSH in their place.
+
+### HG031: System accounts with a login shell
+
+- `/etc/passwd:2: toor has the login shell /bin/sh`
+- `/etc/passwd:6: backup has the login shell /bin/bash`
+
+Give each account listed /usr/sbin/nologin as its shell, with usermod -s, or a UID from 1000 on if a person uses it.

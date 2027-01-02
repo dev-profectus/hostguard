@@ -208,11 +208,12 @@ static void test_exit_codes(void)
     RUN(BY_OWNER "--root weak --ignore HG005 --ignore HG007", 1, TEXT "weak\n", "");
     RUN(BY_OWNER "--root weak --ignore HG007 --ignore HG018", 1, TEXT "weak\n", "");
     RUN(BY_OWNER "--root weak --ignore HG005 --ignore HG007 --ignore HG012 --ignore HG015 "
-        "--ignore HG018 --ignore HG027 --ignore HG030", 0, TEXT "weak\n", "");
+        "--ignore HG018 --ignore HG027 --ignore HG030 --ignore HG031", 0, TEXT "weak\n", "");
     /* An incomplete audit is never a success, and a finding weighs more. */
     RUN("--root hostile", 1, TEXT "hostile\n", "");
     RUN("--root hostile --fail-on none", 3, TEXT "hostile\n", "");
-    RUN(BY_OWNER "--root hostile --ignore HG005 --ignore HG018", 3, TEXT "hostile\n", "");
+    RUN(BY_OWNER "--root hostile --ignore HG005 --ignore HG018 --ignore HG031", 3,
+        TEXT "hostile\n", "");
     RUN("--root void", 3, TEXT "void\n", "");
     /* Only what was chosen counts, and for an incomplete audit too. */
     RUN("--root weak --only HG001", 0, TEXT "weak\n", "");

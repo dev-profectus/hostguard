@@ -2,7 +2,7 @@
 
 Profile: server
 
-Score: 36/100 | 4 passed, 5 failed, 0 ignored, 21 skipped, 0 with errors
+Score: 36/100 | 4 passed, 5 failed, 0 ignored, 22 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -36,6 +36,7 @@ Score: 36/100 | 4 passed, 5 failed, 0 ignored, 21 skipped, 0 with errors
 | HG028 | medium | skipped | ICMP redirects sent to other hosts |
 | HG029 | medium | skipped | Kernel modules for old file systems |
 | HG030 | high | pass | Services without encryption and /etc/hosts.equiv |
+| HG031 | high | skipped | System accounts with a login shell |
 
 ### HG005: SSH root login
 

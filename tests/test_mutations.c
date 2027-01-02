@@ -154,7 +154,8 @@ void test_mutations(void)
         "Cmnd_Alias A = /bin/a b\\, c, !B : B = ^/c$ ^d$, ALL\n"
         "%a, #1 b, !10.0.0.0/8 = (c : d) CWD=/e NOEXEC: \\\n NOPASSWD: sha224:61 A, ALL\n"
         "@include \"/f g\"\n#includedir h\\ i\n";
-    static const char PASSWD[] = "root:x:0:0:root:/root:/bin/sh\n# a\n a::0:0\n+b::::::\nc:*:1:1\n";
+    static const char PASSWD[] = "root:x:0:0:root:/root:/bin/sh\n# a\n a::0:0\n+b::::::\nc:*:1:1\n"
+                                 "sync:x:4:5::/:/bin/sync\nd:x:9:9:::/sbin/nologin\n";
     static const char REPORT[] =
         "{\"schema_version\": 1, \"tool\": \"hostguard\", \"score\": -1.5e3, \"rules\": [\n"
         "{\"id\": \"HG001\", \"evidence\": [\"a\\u00e9\\ud83d\\udd12\", \"\xC3\xA9\"], "
@@ -230,6 +231,12 @@ void test_mutations(void)
         text = mutate(PASSWD, &len);
         hg_passwd_parse("passwd", text, len, &evidence, &errors);
         bad += misplaced(&errors, "passwd") + misplaced(&evidence, "passwd");
+        line = errors.len; /* the two rules read the same accounts */
+        hg_findings_free(&errors);
+        hg_findings_free(&evidence);
+        hg_passwd_shells("passwd", text, len, &evidence, &errors);
+        bad += misplaced(&errors, "passwd") + misplaced(&evidence, "passwd");
+        bad += errors.len == line ? 0U : 1U;
         hg_findings_free(&errors);
         hg_findings_free(&evidence);
         free(text);

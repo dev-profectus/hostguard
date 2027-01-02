@@ -260,6 +260,15 @@ const struct hg_rule hg_rules[HG_RULES] = {
                          "2.1.19, 2.1.20, 2.1.22",
                          "CWE-319: Cleartext Transmission of Sensitive Information; CWE-290: "
                          "Authentication Bypass by Spoofing"},
+    [HG_SYSTEM_SHELLS] = {"HG031", HG_HIGH, "System accounts with a login shell",
+                          "Give each account listed /usr/sbin/nologin as its shell, with usermod "
+                          "-s, or a UID from 1000 on if a person uses it.",
+                          "A system account exists to own files and processes, and nobody logs in "
+                          "with it. With a shell, whoever gets a password, a key or a cron job "
+                          "for it has a session that looks like part of the system.",
+                          "5.4.2.7",
+                          "CWE-1188: Initialization of a Resource with an Insecure Default; "
+                          "CWE-250: Execution with Unnecessary Privileges"},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

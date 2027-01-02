@@ -2,7 +2,7 @@
 
 Profile: server
 
-Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 20 with errors
+Score: 0/100 | 2 passed, 8 failed, 0 ignored, 1 skipped, 20 with errors
 
 Incomplete: something could not be read, so the score is not final. Was it run as root?
 
@@ -38,6 +38,7 @@ Incomplete: something could not be read, so the score is not final. Was it run a
 | HG028 | medium | error | ICMP redirects sent to other hosts |
 | HG029 | medium | error | Kernel modules for old file systems |
 | HG030 | high | error | Services without encryption and /etc/hosts.equiv |
+| HG031 | high | fail | System accounts with a login shell |
 
 ### HG001: TCP sockets on every interface
 
@@ -228,3 +229,11 @@ Give another UID to each account with UID 0, or remove it. Move the passwords to
 - Error: `/etc/xinetd.d/a:3: not an attribute of xinetd`
 - Error: `/etc/xinetd.d/a:4: not an attribute of xinetd`
 - Error: `/etc/xinetd.d/a:6: a section that does not end`
+
+### HG031: System accounts with a login shell
+
+- `/etc/passwd:2: \x60\x7c<img src=x>@admin [a](b)#1\x1b[2J has the login shell /bin/sh`
+- Error: `/etc/passwd:3: NIS entries are not supported`
+- Error: `/etc/passwd:4: not in the format of passwd(5)`
+
+Give each account listed /usr/sbin/nologin as its shell, with usermod -s, or a UID from 1000 on if a person uses it.

@@ -143,5 +143,9 @@ FAIL     HG030  high      Services without encryption and /etc/hosts.equiv
            - /etc/inetd.conf:2: rsh is enabled
            - /etc/xinetd.d/files:2: tftp is enabled
            > Remove /etc/hosts.equiv and the packages of the services listed, or disable them in /etc/inetd.conf and with disable = yes in /etc/xinetd.d. Use SSH in their place.
+FAIL     HG031  high      System accounts with a login shell
+           - /etc/passwd:2: toor has the login shell /bin/sh
+           - /etc/passwd:6: backup has the login shell /bin/bash
+           > Give each account listed /usr/sbin/nologin as its shell, with usermod -s, or a UID from 1000 on if a person uses it.
 
-Score: 0/100 | 0 passed, 30 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 0/100 | 0 passed, 31 failed, 0 ignored, 0 skipped, 0 with errors

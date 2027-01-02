@@ -426,14 +426,18 @@ static void test_permissions(void)
 
 /* --- Score and status --- */
 
-static void check_passwd(const char *text, size_t len, const char *expected, int line)
+typedef void passwd_parser(const char *file, const char *text, size_t len,
+                           struct hg_findings *evidence, struct hg_findings *errors);
+
+static void check_passwd(passwd_parser *parse, const char *text, size_t len, const char *expected,
+                         int line)
 {
     struct hg_findings evidence = {0};
     struct hg_findings errors = {0};
     struct hg_buf got = {0};
     char *list;
 
-    hg_passwd_parse("p", text, len, &evidence, &errors);
+    parse("p", text, len, &evidence, &errors);
     list = test_texts(&evidence);
     hg_buf_str(&got, list);
     free(list);
@@ -447,7 +451,10 @@ static void check_passwd(const char *text, size_t len, const char *expected, int
     hg_findings_free(&evidence);
 }
 
-#define PASSWD(text, expected) check_passwd(text, sizeof(text) - 1, expected, __LINE__)
+#define PASSWD(text, expected)                                                                    \
+    check_passwd(hg_passwd_parse, text, sizeof(text) - 1, expected, __LINE__)
+#define SHELLS(text, expected)                                                                    \
+    check_passwd(hg_passwd_shells, text, sizeof(text) - 1, expected, __LINE__)
 #define MALFORMED "not in the format of passwd(5)"
 #define NOT_X " has a password field that is not x"
 
@@ -484,6 +491,49 @@ static void test_passwd(void)
     PASSWD("+\n-a::::::\n",
            "!p:1: NIS entries are not supported|p:2: NIS entries are not supported");
     PASSWD("a:x:0:0\0\n", "!p: contains NUL bytes");
+}
+
+#define SHELL " has the login shell "
+#define NO_SHELL " has no shell, so it gets /bin/sh"
+
+static void test_shells(void)
+{
+    SHELLS("", "");
+    SHELLS("root:x:0:0:root:/root:/bin/bash\na:x:1000:1000::/home/a:/bin/bash\n", "");
+    SHELLS("a:x:999:999::/:/bin/sh\nb:x:1:1::/:/usr/bin/zsh\n",
+           "p:1: a" SHELL "/bin/sh|p:2: b" SHELL "/usr/bin/zsh");
+    SHELLS("toor:x:0:0::/root:/bin/sh\nRoot:x:0:0::/root:/bin/sh\n",
+           "p:1: toor" SHELL "/bin/sh|p:2: Root" SHELL "/bin/sh");
+    SHELLS("nobody:x:65534:65534::/:/bin/sh\na:x:65533:1::/:/bin/sh\nb:x:65535:1::/:/bin/sh\n",
+           "p:1: nobody" SHELL "/bin/sh");
+
+    SHELLS("a:x:1:1::/:/usr/sbin/nologin\nb:x:2:2::/:/sbin/nologin\nc:x:3:3::/:/bin/false\n"
+           "d:x:4:4::/:/usr/bin/false\ne:x:5:5::/:/usr/bin/nologin\n"
+           "f:x:6:6::/:/run/current-system/sw/bin/nologin\n", "");
+    /* Only the ones of the system: another one can be any program with that name. */
+    SHELLS("a:x:1:1::/:/tmp/nologin\nb:x:1:1::/:nologin\nc:x:1:1::/:/bin/nologin2\n"
+           "d:x:1:1::/:/bin/../tmp/false\ne:x:1:1::/:/bin/\nf:x:1:1::/:/bin//false\n",
+           "p:1: a" SHELL "/tmp/nologin|p:2: b" SHELL "nologin|p:3: c" SHELL "/bin/nologin2|"
+           "p:4: d" SHELL "/bin/../tmp/false|p:5: e" SHELL "/bin/|p:6: f" SHELL "/bin//false");
+    /* The shell is all that is left of the line, as for the C library. */
+    SHELLS("a:x:1:1::/:/sbin/nologin:\nb:x:1:1::/:/sbin/nologin\r\nc:x:1:1::/:/sbin/nologin \n"
+           "d:x:1:1:/sbin/nologin:/:/bin/sh\n",
+           "p:1: a" SHELL "/sbin/nologin:|p:2: b" SHELL "/sbin/nologin\r|"
+           "p:3: c" SHELL "/sbin/nologin |p:4: d" SHELL "/bin/sh");
+    SHELLS("a:x:1:1::/:\nb:x:1:1::/\nc:x:1:1:\nd:x:1:1",
+           "p:1: a" NO_SHELL "|p:2: b" NO_SHELL "|p:3: c" NO_SHELL "|p:4: d" NO_SHELL);
+
+    /* These three only run their own command: with a shell, they are an account like the rest. */
+    SHELLS("sync:x:4:65534::/bin:/bin/sync\nshutdown:x:6:0::/sbin:/sbin/shutdown\n"
+           "halt:x:7:0::/sbin:/usr/sbin/halt\n", "");
+    SHELLS("sync:x:4:65534::/bin:/bin/sh\nhalt:x:7:0::/sbin:/bin/sync\na:x:8:0::/:/bin/sync\n"
+           "sync:x:4:65534::/bin:/tmp/sync\n",
+           "p:1: sync" SHELL "/bin/sh|p:2: halt" SHELL "/bin/sync|p:3: a" SHELL "/bin/sync|"
+           "p:4: sync" SHELL "/tmp/sync");
+
+    SHELLS("a:x:1\n+b::::::/bin/sh\n#c:x:1:1::/:/bin/sh\n\n d:x:1:1::/:/bin/sh\n",
+           "p:5: d" SHELL "/bin/sh!p:1: " MALFORMED "|p:2: NIS entries are not supported");
+    SHELLS("a:x:1:1::/:/bin/sh\0\n", "!p: contains NUL bytes");
 }
 
 /* What does not fit is never lost in silence. */
@@ -1317,6 +1367,7 @@ void test_unit(void)
     test_permissions();
     test_replaceable();
     test_passwd();
+    test_shells();
     test_mounts();
     test_umask();
     test_units();
