@@ -42,6 +42,7 @@ enum hg_rule_index {
     HG_OLD_FILE_SYSTEMS,
     HG_OLD_SERVICES,
     HG_SYSTEM_SHELLS,
+    HG_ROUTER_ADS,
     HG_RULES
 };
 

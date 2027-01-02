@@ -820,7 +820,7 @@ static void test_profile(void)
         hg_buf_free(&text);
     }
     CHECK(skipped[HG_SERVER] == 0 && changed[HG_SERVER] == 0);
-    CHECK(skipped[HG_CONTAINER] == 11 && changed[HG_CONTAINER] == 11);
+    CHECK(skipped[HG_CONTAINER] == 12 && changed[HG_CONTAINER] == 12);
     CHECK(skipped[HG_WORKSTATION] == 0 && changed[HG_WORKSTATION] == 2);
 }
 

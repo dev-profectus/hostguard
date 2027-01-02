@@ -6,7 +6,7 @@
   "profile": "workstation",
   "score": 0,
   "complete": true,
-  "summary": {"pass": 0, "fail": 31, "ignored": 0, "skipped": 0, "error": 0},
+  "summary": {"pass": 0, "fail": 32, "ignored": 0, "skipped": 0, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -461,6 +461,21 @@
         "/etc/passwd:6: backup has the login shell /bin/bash"
       ],
       "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG032",
+      "severity": "medium",
+      "status": "fail",
+      "title": "Bogus ICMP errors and IPv6 router advertisements",
+      "fix": "Set net.ipv4.icmp_ignore_bogus_error_responses = 1, and net.ipv6.conf.all.accept_ra = 0 and the same for default and each interface listed, as the kernel only looks at the one of the interface. First give a static address and route to a host that gets them from router advertisements.",
+      "evidence": [
+        "net.ipv4.icmp_ignore_bogus_error_responses = 0",
+        "net.ipv6.conf.default.accept_ra = 1",
+        "net.ipv6.conf.eth0.accept_ra = 1"
+      ],
+      "evidence_total": 3,
       "errors": [],
       "errors_total": 0
     }

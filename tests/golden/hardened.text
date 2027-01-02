@@ -32,5 +32,6 @@ PASS     HG028  medium    ICMP redirects sent to other hosts
 PASS     HG029  medium    Kernel modules for old file systems
 PASS     HG030  high      Services without encryption and /etc/hosts.equiv
 PASS     HG031  high      System accounts with a login shell
+PASS     HG032  medium    Bogus ICMP errors and IPv6 router advertisements
 
-Score: 100/100 | 31 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 100/100 | 32 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors

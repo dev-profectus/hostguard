@@ -2,7 +2,7 @@
 
 Profile: server
 
-Score: 0/100 | 0 passed, 29 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
+Score: 0/100 | 0 passed, 30 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -37,6 +37,7 @@ Score: 0/100 | 0 passed, 29 failed, 0 ignored, 0 skipped, 0 with errors, 2 in th
 | HG029 | medium | fail | Kernel modules for old file systems |
 | HG030 | high | fail | Services without encryption and /etc/hosts.equiv |
 | HG031 | high | fail | System accounts with a login shell |
+| HG032 | medium | fail | Bogus ICMP errors and IPv6 router advertisements |
 
 ### HG001: TCP sockets on every interface
 
@@ -272,3 +273,11 @@ Remove /etc/hosts.equiv and the packages of the services listed, or disable them
 - `/etc/passwd:6: backup has the login shell /bin/bash`
 
 Give each account listed /usr/sbin/nologin as its shell, with usermod -s, or a UID from 1000 on if a person uses it.
+
+### HG032: Bogus ICMP errors and IPv6 router advertisements
+
+- `net.ipv4.icmp_ignore_bogus_error_responses = 0`
+- `net.ipv6.conf.default.accept_ra = 1`
+- `net.ipv6.conf.eth0.accept_ra = 1`
+
+Set net.ipv4.icmp_ignore_bogus_error_responses = 1, and net.ipv6.conf.all.accept_ra = 0 and the same for default and each interface listed, as the kernel only looks at the one of the interface. First give a static address and route to a host that gets them from router advertisements.

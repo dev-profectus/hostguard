@@ -138,6 +138,11 @@ FAIL     HG031  high      System accounts with a login shell
            ! /etc/passwd:3: NIS entries are not supported
            ! /etc/passwd:4: not in the format of passwd(5)
            > Give each account listed /usr/sbin/nologin as its shell, with usermod -s, or a UID from 1000 on if a person uses it.
+ERROR    HG032  medium    Bogus ICMP errors and IPv6 router advertisements
+           ! /proc/sys/net/ipv4/icmp_ignore_bogus_error_responses: not a number
+           ! /proc/sys/net/ipv6/conf/all/forwarding: not a number
+           ! /proc/sys/net/ipv6/conf/default/accept_ra: not a number
+           ! /proc/sys/net/ipv6/conf/eth0/disable_ipv6: not a number
 
-Score: 0/100 | 2 passed, 8 failed, 0 ignored, 1 skipped, 20 with errors
+Score: 0/100 | 2 passed, 8 failed, 0 ignored, 1 skipped, 21 with errors
 Incomplete: something could not be read, so the score is not final. Was it run as root?

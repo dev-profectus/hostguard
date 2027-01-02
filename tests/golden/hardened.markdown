@@ -2,7 +2,7 @@
 
 Profile: server
 
-Score: 100/100 | 31 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 100/100 | 32 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -37,3 +37,4 @@ Score: 100/100 | 31 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
 | HG029 | medium | pass | Kernel modules for old file systems |
 | HG030 | high | pass | Services without encryption and /etc/hosts.equiv |
 | HG031 | high | pass | System accounts with a login shell |
+| HG032 | medium | pass | Bogus ICMP errors and IPv6 router advertisements |

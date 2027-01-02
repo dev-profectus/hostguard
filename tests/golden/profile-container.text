@@ -117,5 +117,7 @@ FAIL     HG031  high      System accounts with a login shell
            - /etc/passwd:2: toor has the login shell /bin/sh
            - /etc/passwd:6: backup has the login shell /bin/bash
            > Give each account listed /usr/sbin/nologin as its shell, with usermod -s, or a UID from 1000 on if a person uses it.
+SKIPPED  HG032  medium    Bogus ICMP errors and IPv6 router advertisements
+           ~ container: the kernel is the one of the host, so audit the host for this
 
-Score: 0/100 | 0 passed, 20 failed, 0 ignored, 11 skipped, 0 with errors
+Score: 0/100 | 0 passed, 20 failed, 0 ignored, 12 skipped, 0 with errors

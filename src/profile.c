@@ -9,7 +9,8 @@ static const char *const NAMES[HG_PROFILES] = {"server", "container", "workstati
 /* A container shares the kernel of its host, and cannot change most of this. */
 static const enum hg_rule_index OF_THE_HOST[] = {
     HG_FORWARDING, HG_RP_FILTER, HG_KERNEL_LEAKS, HG_PTRACE, HG_REDIRECTS, HG_BPF_KEXEC,
-    HG_FILE_LINKS, HG_ASLR_COOKIES, HG_BROADCASTS, HG_SEND_REDIRECTS, HG_OLD_FILE_SYSTEMS};
+    HG_FILE_LINKS, HG_ASLR_COOKIES, HG_BROADCASTS, HG_SEND_REDIRECTS, HG_OLD_FILE_SYSTEMS,
+    HG_ROUTER_ADS};
 
 const char *hg_profile_name(enum hg_profile profile)
 {

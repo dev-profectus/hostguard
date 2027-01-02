@@ -6,7 +6,7 @@
   "profile": "server",
   "score": 0,
   "complete": false,
-  "summary": {"pass": 2, "fail": 8, "ignored": 0, "skipped": 1, "error": 20},
+  "summary": {"pass": 2, "fail": 8, "ignored": 0, "skipped": 1, "error": 21},
   "rules": [
     {
       "id": "HG001",
@@ -481,6 +481,22 @@
         "/etc/passwd:4: not in the format of passwd(5)"
       ],
       "errors_total": 2
+    },
+    {
+      "id": "HG032",
+      "severity": "medium",
+      "status": "error",
+      "title": "Bogus ICMP errors and IPv6 router advertisements",
+      "fix": "Set net.ipv4.icmp_ignore_bogus_error_responses = 1, and net.ipv6.conf.all.accept_ra = 0 and the same for default and each interface listed, as the kernel only looks at the one of the interface. First give a static address and route to a host that gets them from router advertisements.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/proc/sys/net/ipv4/icmp_ignore_bogus_error_responses: not a number",
+        "/proc/sys/net/ipv6/conf/all/forwarding: not a number",
+        "/proc/sys/net/ipv6/conf/default/accept_ra: not a number",
+        "/proc/sys/net/ipv6/conf/eth0/disable_ipv6: not a number"
+      ],
+      "errors_total": 4
     }
   ]
 }

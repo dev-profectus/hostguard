@@ -269,6 +269,19 @@ const struct hg_rule hg_rules[HG_RULES] = {
                           "5.4.2.7",
                           "CWE-1188: Initialization of a Resource with an Insecure Default; "
                           "CWE-250: Execution with Unnecessary Privileges"},
+    [HG_ROUTER_ADS] = {"HG032", HG_MEDIUM, "Bogus ICMP errors and IPv6 router advertisements",
+                       "Set net.ipv4.icmp_ignore_bogus_error_responses = 1, and "
+                       "net.ipv6.conf.all.accept_ra = 0 and the same for default and each "
+                       "interface listed, as the kernel only looks at the one of the interface. "
+                       "First give a static address and route to a host that gets them from "
+                       "router advertisements.",
+                       "Nothing proves who sent a router advertisement: any host of the same "
+                       "network can send one, to become the default router and read or change "
+                       "the IPv6 traffic. Without the other setting, a host that answers "
+                       "broadcasts with false errors can fill the log.",
+                       "3.3.1.6, 3.3.2.7, 3.3.2.8",
+                       "CWE-940: Improper Verification of Source of a Communication Channel; "
+                       "CWE-779: Logging of Excessive Data"},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

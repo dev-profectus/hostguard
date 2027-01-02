@@ -6,7 +6,7 @@
   "profile": "server",
   "score": 100,
   "complete": true,
-  "summary": {"pass": 31, "fail": 0, "ignored": 0, "skipped": 0, "error": 0},
+  "summary": {"pass": 32, "fail": 0, "ignored": 0, "skipped": 0, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -344,6 +344,17 @@
       "status": "pass",
       "title": "System accounts with a login shell",
       "fix": "Give each account listed /usr/sbin/nologin as its shell, with usermod -s, or a UID from 1000 on if a person uses it.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG032",
+      "severity": "medium",
+      "status": "pass",
+      "title": "Bogus ICMP errors and IPv6 router advertisements",
+      "fix": "Set net.ipv4.icmp_ignore_bogus_error_responses = 1, and net.ipv6.conf.all.accept_ra = 0 and the same for default and each interface listed, as the kernel only looks at the one of the interface. First give a static address and route to a host that gets them from router advertisements.",
       "evidence": [],
       "evidence_total": 0,
       "errors": [],

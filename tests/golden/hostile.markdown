@@ -2,7 +2,7 @@
 
 Profile: server
 
-Score: 0/100 | 2 passed, 8 failed, 0 ignored, 1 skipped, 20 with errors
+Score: 0/100 | 2 passed, 8 failed, 0 ignored, 1 skipped, 21 with errors
 
 Incomplete: something could not be read, so the score is not final. Was it run as root?
 
@@ -39,6 +39,7 @@ Incomplete: something could not be read, so the score is not final. Was it run a
 | HG029 | medium | error | Kernel modules for old file systems |
 | HG030 | high | error | Services without encryption and /etc/hosts.equiv |
 | HG031 | high | fail | System accounts with a login shell |
+| HG032 | medium | error | Bogus ICMP errors and IPv6 router advertisements |
 
 ### HG001: TCP sockets on every interface
 
@@ -237,3 +238,10 @@ Give another UID to each account with UID 0, or remove it. Move the passwords to
 - Error: `/etc/passwd:4: not in the format of passwd(5)`
 
 Give each account listed /usr/sbin/nologin as its shell, with usermod -s, or a UID from 1000 on if a person uses it.
+
+### HG032: Bogus ICMP errors and IPv6 router advertisements
+
+- Error: `/proc/sys/net/ipv4/icmp_ignore_bogus_error_responses: not a number`
+- Error: `/proc/sys/net/ipv6/conf/all/forwarding: not a number`
+- Error: `/proc/sys/net/ipv6/conf/default/accept_ra: not a number`
+- Error: `/proc/sys/net/ipv6/conf/eth0/disable_ipv6: not a number`

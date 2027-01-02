@@ -312,7 +312,7 @@ static void test_redirects(void)
            "!/proc/sys/net/ipv6/conf/eth0/forwarding: not a number");
     CHANGE(IPV6 "eth0/disable_ipv6", "1\n", "P", HG_REDIRECTS, "");
     CHANGE(IPV6 "eth0/disable_ipv6", NULL, "P 13F", HG_REDIRECTS, IPV6_REDIRECTS);
-    CHANGE(IPV6 "eth0/disable_ipv6", "x\n", "P 13E", HG_REDIRECTS,
+    CHANGE(IPV6 "eth0/disable_ipv6", "x\n", "P 13E 32E", HG_REDIRECTS,
            "!/proc/sys/net/ipv6/conf/eth0/disable_ipv6: not a number");
     fs_file("hardened/" IPV6 "eth0/accept_redirects", "0\n");
 
@@ -1294,7 +1294,7 @@ static void test_whole_trees(void)
     fs_dir("void");
     TREE("void", "S", HG_RULES, "");
     options.live = true;
-    TREE("void", "S 1E 2E 8E 9E 10E 11E 13E 14E 15E 20E 21E 24E 28E", HG_TCP_LISTEN,
+    TREE("void", "S 1E 2E 8E 9E 10E 11E 13E 14E 15E 20E 21E 24E 28E 32E", HG_TCP_LISTEN,
          "!/proc/net/tcp: not found; is /proc mounted?");
     options.live = false;
 
@@ -1350,7 +1350,7 @@ static void test_only(void)
 }
 
 /* What a container gets from its host. */
-#define OF_HOST " 8S 9S 10S 11S 13S 14S 15S 21S 24S 28S 29S"
+#define OF_HOST " 8S 9S 10S 11S 13S 14S 15S 21S 24S 28S 29S 32S"
 
 static void test_profiles(void)
 {
@@ -1618,6 +1618,62 @@ static void test_send_redirects(void)
 
 #define OLD_FS "etc/modprobe.d/old-fs.conf"
 #define NOT_OFF(name) "/etc/modprobe.d: " name " is not disabled"
+
+static void test_router_ads(void)
+{
+    static const char BOGUS[] = "proc/sys/net/ipv4/icmp_ignore_bogus_error_responses";
+
+    TREE("weak", "F", HG_ROUTER_ADS,
+         "net.ipv4.icmp_ignore_bogus_error_responses = 0|net.ipv6.conf.default.accept_ra = 1|"
+         "net.ipv6.conf.eth0.accept_ra = 1");
+    CHANGE(BOGUS, "0\n", "P 32F", HG_ROUTER_ADS,
+           "net.ipv4.icmp_ignore_bogus_error_responses = 0");
+    CHANGE(BOGUS, "x\n", "P 32E", HG_ROUTER_ADS,
+           "!/proc/sys/net/ipv4/icmp_ignore_bogus_error_responses: not a number");
+    CHANGE(BOGUS, NULL, "P", HG_ROUTER_ADS, "");
+
+    CHANGE(IPV6 "all/accept_ra", "1\n", "P 32F", HG_ROUTER_ADS, "net.ipv6.conf.all.accept_ra = 1");
+    CHANGE(IPV6 "all/accept_ra", "2\n", "P 32F", HG_ROUTER_ADS, "net.ipv6.conf.all.accept_ra = 2");
+    CHANGE(IPV6 "all/accept_ra", NULL, "P", HG_ROUTER_ADS, "");
+    CHANGE(IPV6 "default/accept_ra", "1\n", "P 32F", HG_ROUTER_ADS,
+           "net.ipv6.conf.default.accept_ra = 1");
+    /* With "all" at 0, an interface can still accept them. */
+    fs_file("hardened/" IPV6 "eth0/accept_ra", "1\n");
+    CHANGE(IPV6 "eth0/disable_ipv6", "0\n", "P 32F", HG_ROUTER_ADS,
+           "net.ipv6.conf.eth0.accept_ra = 1");
+    CHANGE(IPV6 "eth0/forwarding", "1\n", "P", HG_ROUTER_ADS, "");
+    CHANGE(IPV6 "eth0/forwarding", "x\n", "P 32E", HG_ROUTER_ADS,
+           "!/proc/sys/net/ipv6/conf/eth0/forwarding: not a number");
+    CHANGE(IPV6 "eth0/disable_ipv6", "1\n", "P", HG_ROUTER_ADS, "");
+    CHANGE(IPV6 "eth0/disable_ipv6", "x\n", "P 13E 32E", HG_ROUTER_ADS,
+           "!/proc/sys/net/ipv6/conf/eth0/disable_ipv6: not a number");
+    fs_file("hardened/" IPV6 "eth0/accept_ra", "2\n"); /* also as a router */
+    CHANGE(IPV6 "eth0/forwarding", "1\n", "P 32F", HG_ROUTER_ADS,
+           "net.ipv6.conf.eth0.accept_ra = 2");
+    fs_file("hardened/" IPV6 "eth0/accept_ra", "0\n");
+    CHANGE(IPV6 "eth0/accept_ra", "\n", "P 32E", HG_ROUTER_ADS,
+           "!/proc/sys/net/ipv6/conf/eth0/accept_ra: not a number");
+
+    /* A kernel without IPv4, and one without IPv6. */
+    fs_dir("half");
+    fs_dir("half/proc");
+    fs_dir("half/proc/sys");
+    fs_dir("half/proc/sys/net");
+    fs_dir("half/proc/sys/net/ipv6");
+    fs_dir("half/proc/sys/net/ipv6/conf");
+    TREE("half", "S 13P 32P", HG_ROUTER_ADS, "");
+    fs_remove("half/proc/sys/net/ipv6/conf");
+    fs_remove("half/proc/sys/net/ipv6");
+    fs_dir("half/proc/sys/net/ipv4");
+    fs_file("half/proc/sys/net/ipv4/icmp_ignore_bogus_error_responses", "1\n");
+    TREE("half", "S 32P", HG_ROUTER_ADS, "");
+    fs_remove("half/proc/sys/net/ipv4/icmp_ignore_bogus_error_responses");
+    fs_remove("half/proc/sys/net/ipv4");
+    fs_remove("half/proc/sys/net");
+    fs_remove("half/proc/sys");
+    fs_remove("half/proc");
+    fs_remove("half");
+}
 
 static void test_old_file_systems(void)
 {
@@ -1900,6 +1956,7 @@ void test_audit(void)
     test_units();
     test_pam_files();
     test_send_redirects();
+    test_router_ads();
     test_old_file_systems();
     test_old_services();
     test_permission_rules();

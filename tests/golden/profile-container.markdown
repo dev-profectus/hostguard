@@ -2,7 +2,7 @@
 
 Profile: container
 
-Score: 0/100 | 0 passed, 20 failed, 0 ignored, 11 skipped, 0 with errors
+Score: 0/100 | 0 passed, 20 failed, 0 ignored, 12 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -37,6 +37,7 @@ Score: 0/100 | 0 passed, 20 failed, 0 ignored, 11 skipped, 0 with errors
 | HG029 | medium | skipped | Kernel modules for old file systems |
 | HG030 | high | fail | Services without encryption and /etc/hosts.equiv |
 | HG031 | high | fail | System accounts with a login shell |
+| HG032 | medium | skipped | Bogus ICMP errors and IPv6 router advertisements |
 
 - HG008, container: the kernel is the one of the host, so audit the host for this
 - HG009, container: the kernel is the one of the host, so audit the host for this
@@ -49,6 +50,7 @@ Score: 0/100 | 0 passed, 20 failed, 0 ignored, 11 skipped, 0 with errors
 - HG024, container: the kernel is the one of the host, so audit the host for this
 - HG028, container: the kernel is the one of the host, so audit the host for this
 - HG029, container: the kernel is the one of the host, so audit the host for this
+- HG032, container: the kernel is the one of the host, so audit the host for this
 
 ### HG001: TCP sockets on every interface
 

@@ -262,7 +262,7 @@ jobs:
           jq -e '[.rules[] | select(has("profile_note")).id] == ["HG008", "HG015"]
             and .profile == "workstation"' runner.json
           jq -e '.profile == "container" and .complete and
-            ([.rules[] | select(.status == "skipped").id] | length) == 11 and
+            ([.rules[] | select(.status == "skipped").id] | length) == 12 and
             all(.rules[]; (.status == "skipped") == has("profile_note"))' container.json
           jq -e --slurpfile json container.json '.runs[0].properties | .profile == "container" and
             .profileNotes == ([$json[0].rules[] | select(has("profile_note")) |

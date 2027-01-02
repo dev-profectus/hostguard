@@ -1195,7 +1195,7 @@ static void audit_old_services(const struct audit *audit)
     hg_settle(result, hg_root_stat(audit->root, "/etc", &meta) != HG_IO_MISSING);
 }
 
-/* --- HG008 to HG011, HG013 to HG015, HG021, HG024 and HG028 --- */
+/* --- HG008 to HG011, HG013 to HG015, HG021, HG024, HG028 and HG032 --- */
 
 static bool parse_number(const char *text, size_t len, long *value)
 {
@@ -1537,6 +1537,45 @@ static void audit_send_redirects(const struct audit *audit)
     audit_sysctls(audit, HG_SEND_REDIRECTS);
 }
 
+/* ipv6_accept_ra() of the kernel: a router only accepts them with 2. */
+static void judge_router_ads(const struct conf *conf, const char *name)
+{
+    long off = 0;
+    long own = 0;
+    long router = 0;
+
+    if (!read_conf(conf, name, "disable_ipv6", &off) || off != 0) {
+        return;
+    }
+    read_conf(conf, name, "accept_ra", &own);
+    if (own != 0 && read_conf(conf, name, "forwarding", &router) && (router == 0 || own == 2)) {
+        add_conf(conf, name, "accept_ra", own);
+    }
+}
+
+/*
+ * The kernel never looks at "all", and a new interface starts with "default". Both are judged as
+ * if they were an interface: they say what the system is meant to do.
+ */
+static void audit_router_ads(const struct audit *audit)
+{
+    struct hg_result *result = &audit->results[HG_ROUTER_ADS];
+    const char *path = "/proc/sys/net/ipv4/icmp_ignore_bogus_error_responses";
+    const struct conf ipv6 = {audit, result, "/proc/sys/net/ipv6/conf"};
+    long ignored = 0;
+    enum hg_io io = read_sysctl(audit, result, path, &ignored);
+    bool has_ipv6 = each_interface(&ipv6, judge_router_ads);
+
+    if (io == HG_IO_OK && ignored == 0) {
+        add_value(result, path, ignored);
+    }
+    if (has_ipv6) {
+        judge_router_ads(&ipv6, "all");
+        judge_router_ads(&ipv6, "default");
+    }
+    settle_proc(audit, result, io != HG_IO_MISSING || has_ipv6, path);
+}
+
 static void audit_ptrace(const struct audit *audit)
 {
     const char *path = "/proc/sys/kernel/yama/ptrace_scope";
@@ -1661,6 +1700,9 @@ static void audit_rule(const struct audit *audit, enum hg_rule_index rule)
         break;
     case HG_SEND_REDIRECTS:
         audit_send_redirects(audit);
+        break;
+    case HG_ROUTER_ADS:
+        audit_router_ads(audit);
         break;
     case HG_KERNEL_LEAKS:
     case HG_BPF_KEXEC:
