@@ -1618,7 +1618,7 @@ static void test_old_file_systems(void)
     TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P", HG_OLD_FILE_SYSTEMS,
          "!/etc/modprobe.d/a.conf: contains NUL bytes");
 
-    /* What is missing in one file can be in another, but only in a .conf. */
+    /* What is missing in one file can be in another, but only in a .conf or an .alias. */
     CHANGE(OLD_FS, "install * /bin/false\n", "P", HG_OLD_FILE_SYSTEMS, "");
     CHANGE(OLD_FS, "install [!u]* /bin/false\n", "P 29F", HG_OLD_FILE_SYSTEMS, NOT_OFF("udf"));
     fs_file("hardened/etc/modprobe.d/b", "blacklist udf\n");
@@ -1626,6 +1626,9 @@ static void test_old_file_systems(void)
     CHANGE(OLD_FS, "install [!u]* /bin/false\n", "P 29F", HG_OLD_FILE_SYSTEMS, NOT_OFF("udf"));
     fs_remove("hardened/etc/modprobe.d/b");
     fs_remove("hardened/etc/modprobe.d/.b.conf");
+    fs_file("hardened/etc/modprobe.d/b.alias", "install cramfs /sbin/modprobe -i cramfs\n");
+    TREE("hardened", "P 29F", HG_OLD_FILE_SYSTEMS, NOT_OFF("cramfs"));
+    fs_remove("hardened/etc/modprobe.d/b.alias");
 
     /* What the distribution brings, unless a file of /etc hides it. */
     fs_dir("hardened/usr/lib");

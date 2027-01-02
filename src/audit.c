@@ -1086,7 +1086,8 @@ static bool read_modprobe(struct config *config, struct hg_modprobe *state)
             struct hg_buf path = {0};
             struct hg_buf text = {0};
 
-            if (name[0] == '.' || !ends_with(name, ".conf") || has_name(&used, name)) {
+            if (name[0] == '.' || has_name(&used, name) ||
+                (!ends_with(name, ".conf") && !ends_with(name, ".alias"))) {
                 continue;
             }
             hg_list_add(&used, name, strlen(name));
