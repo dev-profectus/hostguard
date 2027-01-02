@@ -1,6 +1,6 @@
 # hostguard
 
-> Read-only hardening audit for Linux hosts, written in C11 with no dependencies: 30 rules (`HG001–HG030`) on listening sockets, accounts, PAM, sudo, cron, systemd and inetd services, the SSH server, kernel settings and modules, mount options and world-writable paths, with profiles for servers, containers and workstations, a 0–100 score, a baseline for what is already known, and text, JSON, SARIF or Markdown output.
+> Read-only hardening audit for Linux hosts, written in C11 with no dependencies: 34 rules (`HG001–HG034`) on listening sockets, accounts, PAM, sudo, cron, systemd and inetd services, the SSH server and its keys, kernel settings and modules, mount options and world-writable paths, with profiles for servers, containers and workstations, a 0–100 score, a baseline for what is already known, and text, JSON, SARIF, Markdown or HTML output.
 
 [![CI & Security](https://github.com/dev-profectus/hostguard/actions/workflows/ci.yml/badge.svg)](https://github.com/dev-profectus/hostguard/actions/workflows/ci.yml)
 [![C11](https://img.shields.io/badge/C11-POSIX%20%2F%20Linux-A8B9CC?style=flat-square&logo=c&logoColor=white)](Makefile)
@@ -28,7 +28,7 @@ FAIL     HG001  medium    TCP sockets on every interface
 PASS     HG002  low       UDP sockets on every interface
 PASS     HG003  critical  Permissions of /etc/shadow
 ...
-Score: 92/100 | 29 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 92/100 | 33 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors
 ```
 
 Run it as root. Without root some files cannot be read; the rules that need them end in `ERROR`, never in `PASS`.
@@ -39,6 +39,9 @@ sudo ./build/hostguard --allow-listen tcp/22 --ignore HG008 --fail-on medium
 
 # JSON for another program
 sudo ./build/hostguard --format json --fail-on none > report.json
+
+# One page for a browser, that loads nothing from the network
+sudo ./build/hostguard --format html --fail-on none > report.html
 
 # A mounted disk or an unpacked image, instead of the running system
 sudo ./build/hostguard --root /mnt/disk
@@ -59,7 +62,7 @@ In a workflow, see [GitHub Action](#github-action).
 | Option | Default | |
 | :--- | :--- | :--- |
 | `--root <dir>` | | Audit the system tree in this directory instead of the running one |
-| `--format <format>` | `text` | `text`, `json`, `markdown` or `sarif` |
+| `--format <format>` | `text` | `text`, `json`, `markdown`, `sarif` or `html`. See [HTML report](#html-report) |
 | `--fail-on <severity>` | `high` | `none`, `low`, `medium`, `high` or `critical` |
 | `--profile <profile>` | `server` | `server`, `container` or `workstation`. See [Profiles](#profiles) |
 | `--allow-listen <port>` | | Port that may listen on every interface (`tcp/22`, `udp/53`); can be repeated |
@@ -112,6 +115,10 @@ In a workflow, see [GitHub Action](#github-action).
 | **`HG028`** | `MEDIUM` | The host sends ICMP redirects: `send_redirects` is `1` in `all`, `default` or an interface |
 | **`HG029`** | `MEDIUM` | `cramfs`, `freevxfs`, `hfs`, `hfsplus`, `jffs2` or `udf` has neither `install <module> /bin/false` (or `/bin/true`) nor `blacklist` in the `modprobe.d` directories |
 | **`HG030`** | `HIGH` | `/etc/hosts.equiv` exists, or `telnet`, `rsh`, `rlogin`, `rexec` or `tftp` is enabled in `/etc/inetd.conf`, `/etc/inetd.d`, `/etc/xinetd.conf` or `/etc/xinetd.d` |
+| **`HG031`** | `HIGH` | An account of the system (UID under 1000, or 65534) has a shell other than `nologin` or `false`. `root` passes, and so do `sync`, `shutdown` and `halt` with the command of that name |
+| **`HG032`** | `MEDIUM` | `icmp_ignore_bogus_error_responses` is `0`, or `all`, `default` or an interface accepts IPv6 router advertisements: `accept_ra` other than `0`, or `2` with forwarding |
+| **`HG033`** | `HIGH` | A private host key, `/etc/ssh/ssh_host_*_key`, is not owned by root or is more open than `0600`, or than `0640` with the group `ssh_keys`; or a directory on the way to it can be changed by others |
+| **`HG034`** | `MEDIUM` | `PermitUserEnvironment` is not `no`, or `LogLevel` is not `INFO` or `VERBOSE` |
 
 **Score:** 100 minus 25, 15, 8 or 3 for each rule that fails (critical, high, medium, low), and never below 0. A rule counts once, however many findings it has.
 
@@ -139,6 +146,10 @@ In a workflow, see [GitHub Action](#github-action).
 - **HG028 also fails with the defaults of the kernel.** One of `all` and the interface is enough to send them.
 - **HG029 asks for the configuration, not for the module.** It also fails if the kernel does not have that module, and is skipped where there are neither modules nor `modprobe.d`. An `install` with another command does not count, as it can load the module. Azure needs `udf`: there, use `--ignore HG029`.
 - **HG030 reports `/etc/hosts.equiv` also when it is empty**, as nothing should need it. A link to `/dev/null` passes. A service counts by its name, its port or its program, also behind `tcpd`, and whether inetd is running or not.
+- **HG031 accepts two programs, and not a list of shells.** What is not `nologin` or `false`, in the directories of the system, is a finding: also `/bin/true`, `git-shell` or an empty field, that means `/bin/sh`. PostgreSQL comes with `/bin/bash` for its account in many distributions: there, use a baseline. The limit of 1000 is fixed, and does not come from `login.defs`.
+- **HG032 fails on most hosts that nobody has hardened**, as the kernel accepts router advertisements. Turn them off only where the address and the route are static. The kernel never looks at `all`, so each interface is judged too, and a router only fails with `2`.
+- **HG033 does not accept `0640` with the group `root`**, as sshd then refuses the key. It looks at the owner and the mode, and never opens the file.
+- **HG034 also fails with a list of variables** in `PermitUserEnvironment`, as the CIS benchmarks do. With nothing set it passes, as the defaults of OpenSSH are `no` and `INFO`. `SILENT`, that only Debian and Ubuntu accept, is `QUIET`.
 
 ---
 
@@ -149,7 +160,7 @@ Not every rule fits every system. `--profile` says which kind it is, and only yo
 | Profile | What changes |
 | :--- | :--- |
 | `server` | Nothing. It is the default |
-| `container` | `HG008`, `HG009`, `HG010`, `HG011`, `HG013`, `HG014`, `HG015`, `HG021`, `HG024`, `HG028` and `HG029` are `SKIPPED`, and nothing is read for them: the kernel, its settings and its modules belong to the host |
+| `container` | `HG008`, `HG009`, `HG010`, `HG011`, `HG013`, `HG014`, `HG015`, `HG021`, `HG024`, `HG028`, `HG029` and `HG032` are `SKIPPED`, and nothing is read for them: the kernel, its settings and its modules belong to the host |
 | `workstation` | `HG008` accepts IPv4 forwarding, that containers and virtual machines need, and still fails with IPv6. `HG015` accepts `suid_dumpable` at `2`, that systemd-coredump sets, and still fails with `1` |
 
 - **Every format says it.** The report has the profile, and a note in each rule that the profile skips or changes:
@@ -160,7 +171,7 @@ SKIPPED  HG008  medium    Packet forwarding between interfaces
 ```
 
 - **A rule that is skipped is not a `PASS`**, and takes nothing from the score. If the profile skips everything that `--only` names, the code is `3`.
-- **Audit the host too.** A container with its own network can have other values than the host in `HG008`, `HG009`, `HG013` and `HG028`. To see them, use the default profile inside it.
+- **Audit the host too.** A container with its own network can have other values than the host in `HG008`, `HG009`, `HG013`, `HG028` and `HG032`. To see them, use the default profile inside it.
 - **The other rules stay as they are.** For an image without logins, `--ignore HG027` may also make sense.
 - **A SARIF report with `container` closes the alerts of the rules that it skips** in GitHub code scanning, unless it has a `category` of its own.
 
@@ -172,7 +183,7 @@ SKIPPED  HG008  medium    Packet forwarding between interfaces
 
 - **With `--ignore`**, a rule in both is `IGNORED`. If nothing else is left, no rule applied and the code is `3`. To ignore a rule that `--only` leaves out changes nothing.
 - **With `--baseline`**, only the findings of those rules are compared. The baseline can come from a full report. One made with `--only` accepts nothing of the other rules, so do not use it for a full audit.
-- **In the report**, text and Markdown leave out the other rules and the score line says how many were not run. JSON and SARIF keep them, with the status `not_run`.
+- **In the report**, text, Markdown and HTML leave out the other rules and the score line says how many were not run. JSON and SARIF keep them, with the status `not_run`.
 - **A SARIF report made with `--only` closes the alerts of the other rules** in GitHub code scanning, unless it has a `category` of its own.
 
 ---
@@ -214,7 +225,7 @@ Score: 85/100 | 28 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors, 1 in t
 **It does not trust what it reads.**
 - With `--root`, every path is resolved one component at a time inside that directory, as in a chroot: neither `..` nor a symbolic link leaves it.
 - It reads only regular files, so a FIFO cannot block it. File sizes, `Include` levels, directory trees and the memory of the findings have limits, and to go over one is an error, not a shorter result.
-- Names from the system are escaped, so they cannot send control sequences to the terminal, hide characters, break the JSON or add links to the Markdown.
+- Names from the system are escaped, so they cannot send control sequences to the terminal, hide characters, break the JSON or add links to the Markdown and tags to the HTML.
 
 [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) has the review of the code as an attacker would do it, how each rule was compared with the real programs, and where they differ.
 
@@ -238,6 +249,9 @@ Score: 85/100 | 28 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors, 1 in t
 - HG027 does not look at the order of the lines of PAM, nor at the jumps over some of them: a lock in the wrong place passes. It knows the usual modules that check passwords, as `pam_unix` and `pam_sss`, and not others. A file with a dot or a `~` in its name only counts if another includes it, and the old `/etc/pam.conf` is an error.
 - HG029 does not read `modprobe.blacklist` of the command line of the kernel, and cannot see a module that is built into it.
 - HG030 does not read the sockets of systemd, nor the `.rhosts` of each user. A service that only `disabled` in the `defaults` of xinetd turns off is still reported, and an `include` of another path is an error.
+- HG031 reads `/etc/passwd`, and not the accounts of LDAP, SSSD or systemd-homed. It does not look at the password or the keys of the account: one that is locked and has a shell is also a finding.
+- HG032 is about the kernel. NetworkManager and systemd-networkd can read the router advertisements by themselves, with `accept_ra` at `0`.
+- HG033 looks at the names that `ssh-keygen -A` gives, and not at the files that a `HostKey` line names in another place, nor at copies such as `ssh_host_rsa_key.old`.
 - HG018 cannot see an empty password inside `/etc/shadow`, that is never opened, nor the accounts that are not in `/etc/passwd`.
 - `Include` with a wildcard in a directory (`/etc/*/x.conf`) and the options in the command line of `sshd` are not followed. The first is reported as an error; the second is not.
 
@@ -331,7 +345,7 @@ To accept what an image has today, run the action once with `format: json`, `fai
 The output `exit-code` has the exit code of hostguard. It needs Linux, `make` and a C compiler, as the Ubuntu runners of GitHub have.
 
 - **The runner of GitHub fails** with the default inputs: its user has `NOPASSWD: ALL` (HG017).
-- **Unpack the image as root**, as in `sudo tar -x --numeric-owner`. Without the real owners, HG003, HG004, HG017, HG019, HG023 and HG026 fail.
+- **Unpack the image as root**, as in `sudo tar -x --numeric-owner`. Without the real owners, HG003, HG004, HG017, HG019, HG023, HG026 and HG033 fail.
 - **An input is never part of a script.** Each one goes to hostguard as a value, and a wrong one ends with code `2`.
 - **The report cannot send commands to the runner.** The name of a file could be one, such as `##[add-mask]a`: the action turns them off while it shows the report. If you run the binary yourself over files that you do not trust, write the report to a file instead of the log.
 
@@ -366,6 +380,18 @@ An alert closes when its finding is not in the next report. A report that is not
 ```bash
 sudo ./build/hostguard --format markdown --fail-on none >> "$GITHUB_STEP_SUMMARY"
 ```
+
+## HTML report
+
+`--format html` writes one page to open in a browser, to keep or to send: the score, the profile, if the audit is complete, how many rules of each severity passed or failed, a table with every rule, and the findings with how to fix them. As text and Markdown, it shows 20 findings of each list and says how many more there are.
+
+```bash
+sudo ./build/hostguard --format html --fail-on none > report.html
+```
+
+- **It loads nothing and runs nothing.** It is one file, without scripts, images, fonts or links to other pages. Its Content-Security-Policy (`default-src 'none'; style-src 'unsafe-inline'`) makes the browser refuse them too.
+- **What comes from the system is text.** It is printable ASCII, with `\xNN` for any other byte, and `&`, `<`, `>`, `"` and `'` are entities. The name of a file cannot be a tag, an attribute or a script.
+- **It says where the host is weak.** Whoever has the page can read it, so treat it as you would the findings.
 
 ---
 

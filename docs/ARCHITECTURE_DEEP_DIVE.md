@@ -40,12 +40,12 @@ main.c      opções da linha de comandos, baseline e código de saída
        ├─ parsers      sshconf, sudoers, passwd, netlisten, pam, modprobe, inetd, ...
        └─ findings.c   guarda achados e erros, com o ficheiro e a linha
   └─ baseline.c   separa o que já era conhecido do que é novo
-  └─ report.c     texto, JSON, Markdown e SARIF
+  └─ report.c     texto, JSON, Markdown, SARIF e HTML
 ```
 
 **Os parsers são funções puras.** Recebem um bloco de bytes e o seu tamanho e devolvem achados e erros. Não abrem ficheiros. Por isso testam-se com texto escrito no próprio teste, e podem ser atacados diretamente por um fuzzer.
 
-**As regras são dados.** `rules.c` é uma tabela com o identificador, a severidade, o título, a correção, a explicação e as referências CIS e CWE. Os quatro relatórios, `--list-rules` e `--explain` usam a mesma tabela. `enum hg_rule_index` é o índice, e um teste confirma que a posição `n` tem o identificador `HG` seguido de `n + 1`.
+**As regras são dados.** `rules.c` é uma tabela com o identificador, a severidade, o título, a correção, a explicação e as referências CIS e CWE. Os cinco relatórios, `--list-rules` e `--explain` usam a mesma tabela. `enum hg_rule_index` é o índice, e um teste confirma que a posição `n` tem o identificador `HG` seguido de `n + 1`.
 
 **O resultado de uma regra** é sempre decidido por `hg_settle()`: há achados, é `fail`; não há, mas há erros, é `error`; não se aplica, é `skipped`; caso contrário, é `pass`. Uma regra que falhou e que também teve erros continua a contar como auditoria incompleta.
 
@@ -204,10 +204,10 @@ Os erros nunca são aceites. Uma baseline não pode transformar «não consegui 
 | Perfil | O que muda |
 | :--- | :--- |
 | `server` | Nada. É o valor por omissão |
-| `container` | As 11 regras do kernel do host ficam `skipped`, e nada é lido para elas |
+| `container` | As 12 regras do kernel do host ficam `skipped`, e nada é lido para elas |
 | `workstation` | `HG008` aceita encaminhamento IPv4 e `HG015` aceita `suid_dumpable = 2` |
 
-`profile.c` tem tudo num só sítio: a lista das regras e a nota de cada uma. Um teste confirma que nenhuma regra é saltada sem nota. A nota aparece nos quatro formatos, porque um limiar mais largo que não se vê é pior do que não haver perfil.
+`profile.c` tem tudo num só sítio: a lista das regras e a nota de cada uma. Um teste confirma que nenhuma regra é saltada sem nota. A nota aparece nos cinco formatos, porque um limiar mais largo que não se vê é pior do que não haver perfil.
 
 O estado `skipped` não é `pass`. Se o perfil saltar tudo o que foi pedido, a auditoria sai com `3`.
 
@@ -222,9 +222,9 @@ O mesmo sistema dá sempre os mesmos bytes. Isto permite comparar relatórios co
 - **Os achados são ordenados por bytes** com `strcmp()`, e os repetidos são retirados. Não há `strcoll()` nem `setlocale()`: o idioma da máquina não muda a ordem.
 - **Em empates, a ordem está definida.** O `qsort()` não é estável, e quando dois textos são iguais fica o que tem o menor número de linha.
 - **Os números são escritos à mão**, sem separadores que dependam do idioma.
-- **Cada formato tem o seu escape.** No texto, um byte não imprimível fica `\x1b`. No JSON, UTF-8 inválido passa a `U+FFFD` e os caracteres invisíveis a `\u`. No Markdown, o que vem do sistema fica em *code spans*, com `` ` `` e `|` escapados.
+- **Cada formato tem o seu escape.** No texto, um byte não imprimível fica `\x1b`. No JSON, UTF-8 inválido passa a `U+FFFD` e os caracteres invisíveis a `\u`. No Markdown, o que vem do sistema fica em *code spans*, com `` ` `` e `|` escapados. No HTML, o texto passa primeiro pelo escape do formato de texto, que só deixa ASCII imprimível, e depois `&`, `<`, `>`, `"` e `'` ficam como entidades. A página não tem scripts nem carrega nada, e a sua Content-Security-Policy proíbe-o mesmo que um escape falhasse.
 
-Os testes comparam `tests/golden/*` com a saída do binário, byte a byte, nos quatro formatos. Correm como root, porque os donos dos ficheiros fazem parte do resultado. O CI também confirma que o SARIF e o Markdown dizem o mesmo que o JSON no próprio runner.
+Os testes comparam `tests/golden/*` com a saída do binário, byte a byte, nos cinco formatos. Correm como root, porque os donos dos ficheiros fazem parte do resultado. O CI também confirma que o SARIF, o Markdown e o HTML dizem o mesmo que o JSON no próprio runner.
 
 **A exceção** são os sockets: a máquina pode abrir uma porta entre duas auditorias. Não é falta de determinismo, é outro sistema.
 

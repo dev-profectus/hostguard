@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+A host that passed with `0.5.0` can now fail with the same options: `HG031` and `HG033` are high, and `HG032` and `HG034` count with `--fail-on medium`. `HG031` fails with the account of PostgreSQL in many distributions, and `HG032` with the default of the kernel. Use `--baseline` or `--ignore` for what you accept.
+
+### Added
+- `--format html`: one page with the score, the profile, whether the audit is complete, the rules by severity, every rule and its findings. It has no scripts and loads nothing, and its Content-Security-Policy says so to the browser. The GitHub Action has it in the input `format`.
+- Accounts of the system with a login shell (`HG031`).
+- Bogus ICMP errors that fill the log, and IPv6 router advertisements that the host accepts (`HG032`). The profile `container` skips it, so it now skips 12 rules.
+- Private SSH host keys that someone other than root can read or change (`HG033`).
+- `PermitUserEnvironment`, and a `LogLevel` other than `INFO` and `VERBOSE` (`HG034`).
+- `docs/SECURITY_AUDIT.md` has a fifth review, of this code.
+
 ## [0.5.0] - 2027-01-02
 A host that passed with `0.4.0` can now fail with the same options: `HG027` and `HG030` are high, and `HG028` and `HG029` count with `--fail-on medium`. `HG027` fails with the PAM configuration that Debian and Ubuntu bring, `HG028` with the default of the kernel, and `HG029` where nobody has disabled those modules. Use `--baseline` or `--ignore` for what you accept.
 

@@ -1,17 +1,18 @@
 # Security audit
 
-Four reviews of hostguard, done as an attacker would, on 2027-01-01 and 2027-01-02. They are by the project itself, and not by an independent third party.
+Five reviews of hostguard, done as an attacker would, on 2027-01-01 and 2027-01-02. They are by the project itself, and not by an independent third party.
 
 - **[First](#findings):** all the C code after `0.1.0` (`128fd16`), with 18 rules. The fixes are in `0.2.0`.
 - **[Second](#second-review-030):** what came after `0.2.0` (`556cc02`): `--baseline`, HG019 to HG022 and the input `baseline` of the GitHub Action, and what they share with the rest. The fixes are in `0.3.0`.
 - **[Third](#third-review-040):** what came after `0.3.0`, up to `834acef`: `--only`, `--explain` and HG023 to HG026, and what they share with the rest. The fixes are in `0.4.0`.
 - **[Fourth](#fourth-review-050):** what came after `0.4.0` (`51e8e81`): `--profile`, HG027 to HG030 and the input `profile` of the GitHub Action, and what they share with the rest. The fixes are in `0.5.0`.
+- **[Fifth](#fifth-review-unreleased):** what came after `0.5.0` (`5d37fbc`): `--format html`, HG031 to HG034, and what they share with the rest. The fixes are in no release yet.
 
 ## Who the attacker is
 
 hostguard runs as root and reads files that others may control. Two cases matter:
 
-- **A hostile tree.** `--root` points to an image or a disk that someone else prepared: every name, link, mode and byte in it is chosen by the attacker. They want to run code, read outside the tree, use up the machine, or write in the terminal or in the report.
+- **A hostile tree.** `--root` points to an image or a disk that someone else prepared: every name, link, mode and byte in it is chosen by the attacker. They want to run code, read outside the tree, use up the machine, or write in the terminal or in the report, and run a script in the browser of whoever opens it.
 - **A user of the audited system.** They want a rule to say `pass` for something that lets them become root.
 
 Whoever can already write as root on the running system is out of scope: they do not need hostguard.
@@ -355,3 +356,47 @@ No `P0`, `P1` or `P2` was found. The two below are in rules that were in no rele
 - HG027 does not know every module that checks a password, nor if `unlock_time` is so short that the lock has no effect.
 - HG029 does not read the command line of the kernel. HG030 does not read the sockets of systemd or the `.rhosts` of each user, and its reading of `inetd.conf` was compared only with the code of GNU inetd, not with the program.
 - The values of a container with its own network can be different from the ones of the host, and the profile `container` skips them.
+
+## Fifth review (Unreleased)
+
+No `P0`, `P1` or `P2` was found. The two below are in rules that were in no release yet, and are fixed with tests that fail without each fix.
+
+| | Severity | Where | Problem |
+| :--- | :--- | :--- | :--- |
+| [H26](#h26) | `P3` | `passwd.c` | HG031 accepts any account with the name `root` |
+| [H27](#h27) | `P3` | `sshconf.c` | HG034 does not know `LogLevel SILENT`, that Debian and Ubuntu accept |
+
+### H26
+**HG031 accepts any account with the name `root`.** It left out every line with that name, and not only the one with UID 0. Another one, with the UID of a service and a shell, was in no finding.
+
+- **Proof:** `root:x:5:5::/root:/bin/sh` after the real one. The C library gives that account, with its shell, for UID 5; HG031 passed. In 326,712 random accounts, this was the only difference from what the C library reads.
+- **Fix:** only the `root` with UID 0 is left out.
+- **Test:** `test_shells()` of `test_unit.c`.
+
+### H27
+**HG034 does not know `LogLevel SILENT`.** The code of OpenSSH does not have this name of `QUIET`, but the packages of Debian and Ubuntu add it. With it, sshd works and logs nothing, but hostguard said that sshd does not accept the value: the seven rules about sshd ended in `error`, and not in the finding.
+
+- **Proof:** `LogLevel SILENT`, and `sshd -T` of Ubuntu 24.04 answers `loglevel QUIET`. It was behind 162 of the 163 differences in 4000 random configurations.
+- **Fix:** it is read as `QUIET`. An sshd without that name does not start, so there the finding is not a wrong `pass` either.
+- **Test:** `test_ssh_sessions()` and `test_ssh()`.
+
+### What was looked for and not found
+
+| Area | How |
+| :--- | :--- |
+| A tag, an attribute or a script in the HTML | 33 known payloads and every byte, in each place that a name can be: the page has the same tags, quotes and entities as with the name `x`. libFuzzer did the same with any bytes |
+| A browser that reads it in another way | Chrome opened the page of a tree with scripts in the names of files, of an account, of a `Match` block and of the `--root` itself. It had the tags that hostguard wrote and no other, and no script changed the title |
+| UTF-8 that is not valid, UTF-7 and characters that change the direction | Nothing but printable ASCII reaches the page, that also declares its encoding before any text of the system |
+| A page that never ends | A name of 1 MB, a `Match` of 500 KB with 30,000 lines and 9000 host keys: 6 MB of HTML in 0.2 seconds and 21 MB of memory |
+| A `pass` that the real program contradicts | HG031 with `fgetpwent()` of glibc, HG034 with `sshd -T` of Ubuntu for three users, HG033 with the modes that `sshd -t` refuses, and HG032 with a network namespace of the kernel. None after the fixes. One of the 4000 configurations still differs: with `no` and then a list of variables after `Match all`, `sshd -T` shows the list, but the code of OpenSSH does not use it, as the option stays off |
+| Overflows, crashes and accounts that one rule sees and another does not | libFuzzer with AddressSanitizer and UndefinedBehaviorSanitizer over the readers of `/etc/passwd` and `sshd_config`. HG018 and HG031 always find the same errors |
+| The content of a private key in the report | HG033 never opens one. The fixtures have no key either |
+
+299 small faults were put in the new code, one at a time, and the suite ran with each one, as root. The ones that showed a case without a test now have one. In the last run, fourteen were not noticed. One is in a case that root never reaches, and its test runs as a normal user. Eight free no memory or read one place too many, which is what the jobs with the sanitizers and Valgrind are for. The other five change no result.
+
+### Limits
+
+- HG031 judges the shell, and not if the account can log in: a locked one with a shell is a finding, and one with a key and `nologin` is not.
+- HG032 was compared with the kernel by its settings and its code. No router advertisement was sent.
+- HG033 does not follow the `HostKey` lines, so a key in another place is not judged. It is stricter than sshd with a key that is executable (`0700`), that sshd accepts.
+- The page was opened in Chrome and Edge, and not in Firefox or Safari.
