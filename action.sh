@@ -20,7 +20,7 @@ trap 'rm -rf "$work"' EXIT
 env -i PATH="$PATH" make -s -j "$(nproc)" -C "$GITHUB_ACTION_PATH" BUILD="$work/build" >&2
 
 # With `=`, a value is never taken for another option.
-arguments=("--format=$HG_FORMAT" "--fail-on=$HG_FAIL_ON")
+arguments=("--format=$HG_FORMAT" "--fail-on=$HG_FAIL_ON" "--profile=$HG_PROFILE")
 if [[ -n $HG_ROOT ]]; then
   arguments+=("--root=$HG_ROOT")
 fi

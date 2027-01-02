@@ -15,6 +15,9 @@ inputs:
   format:
     description: "Format of the report in the log: text, json, markdown or sarif. With markdown, it also goes to the summary of the job"
     default: text
+  profile:
+    description: "Kind of system: server, container or workstation. Use container for the tree of an image"
+    default: server
   ignore:
     description: Rules whose risk is accepted, as HG008, separated by spaces, commas or new lines
     default: ""
@@ -50,6 +53,7 @@ runs:
         HG_ROOT: ${{ inputs.root }}
         HG_FAIL_ON: ${{ inputs.fail-on }}
         HG_FORMAT: ${{ inputs.format }}
+        HG_PROFILE: ${{ inputs.profile }}
         HG_IGNORE: ${{ inputs.ignore }}
         HG_ALLOW_LISTEN: ${{ inputs.allow-listen }}
         HG_BASELINE: ${{ inputs.baseline }}

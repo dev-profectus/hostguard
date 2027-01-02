@@ -77,6 +77,7 @@ jobs:
           jq -e --slurpfile json report.json '
             $json[0] as $json | .version == "2.1.0" and (.runs | length) == 1 and (.runs[0] |
               [.tool.driver.rules[].id] == [$json.rules[].id]
+              and .properties.profile == $json.profile
               and .properties.score == $json.score and .properties.summary == $json.summary
               and .invocations[0].executionSuccessful == $json.complete
               and (.results | length) == ([$json.rules[].evidence_total] | add)
@@ -186,10 +187,31 @@ jobs:
           report-file: ./baseline.json
           sarif-file: over.sarif
 
+      - name: The tree of a container
+        id: container
+        uses: ./
+        with:
+          root: ${{ runner.temp }}/weak
+          profile: container
+          format: json
+          fail-on: none
+          report-file: container.json
+          sarif-file: container.sarif
+
+      - name: A profile with something more
+        id: profile
+        continue-on-error: true
+        uses: ./
+        with:
+          root: ${{ runner.temp }}/weak
+          profile: container --fail-on=none
+          report-file: profile.txt
+
       - name: This runner, with lists
         id: runner
         uses: ./
         with:
+          profile: workstation
           format: json
           fail-on: none
           ignore: |
@@ -222,18 +244,29 @@ jobs:
             ${{ steps.new.outcome }} ${{ steps.new.outputs.exit-code }}
             ${{ steps.broken.outcome }} ${{ steps.broken.outputs.exit-code }}
             ${{ steps.over.outcome }} ${{ steps.over.outputs.exit-code }}
+            ${{ steps.container.outcome }} ${{ steps.container.outputs.exit-code }}
+            ${{ steps.profile.outcome }} ${{ steps.profile.outputs.exit-code }}
             ${{ steps.runner.outcome }} ${{ steps.runner.outputs.exit-code }}
             ${{ steps.hostile.outcome }} ${{ steps.hostile.outputs.exit-code }}
             ${{ steps.option.outcome }} ${{ steps.option.outputs.exit-code }}
         run: |
-          test "$RESULTS" = "success 0 failure 1 success 0 failure 1 failure 2 failure 2 success 0 failure 2 failure 2"
+          test "$RESULTS" = "success 0 failure 1 success 0 failure 1 failure 2 failure 2 success 0 failure 2 success 0 failure 2 failure 2"
           test ! -e pwned
           test ! -e hostile.txt
           test ! -e broken.txt
           test ! -e over.sarif
+          test ! -e profile.txt
           jq -e '.complete and .score == 100' clean.json
           jq -e '.runs[0].properties.score == 100 and .runs[0].results == []' clean.sarif
           jq -e '[.rules[] | select(.status == "ignored").id] == ["HG001", "HG002", "HG017"]' runner.json
+          jq -e '[.rules[] | select(has("profile_note")).id] == ["HG008", "HG015"]
+            and .profile == "workstation"' runner.json
+          jq -e '.profile == "container" and .complete and
+            ([.rules[] | select(.status == "skipped").id] | length) == 11 and
+            all(.rules[]; (.status == "skipped") == has("profile_note"))' container.json
+          jq -e --slurpfile json container.json '.runs[0].properties | .profile == "container" and
+            .profileNotes == ([$json[0].rules[] | select(has("profile_note")) |
+              {(.id): .profile_note}] | add)' container.sarif
           jq -e '.runs[0] | ([.results[].ruleId] | unique) == [.tool.driver.rules[].id]' weak.sarif
           jq -e '.complete and .score == 100 and ([.rules[].status] | unique) == ["baseline"]
             and ([.rules[].evidence_total] | add) == 0' known.json
@@ -242,7 +275,7 @@ jobs:
           jq -e '[.rules[] | select(.status == "fail") | .id, .evidence] == ["HG012", ["/etc/new (mode 0666)"]]' new.json
           grep -F '##[set-output name=code]0' weak.md
           test "$(git status --porcelain --untracked-files=all | sort | tr -d '\n')" = \
-            '?? baseline.json?? clean.json?? clean.sarif?? known.json?? known.sarif?? new.json?? runner.json?? weak.md?? weak.sarif'
+            '?? baseline.json?? clean.json?? clean.sarif?? container.json?? container.sarif?? known.json?? known.sarif?? new.json?? runner.json?? weak.md?? weak.sarif'
 
       - name: No command of a report reaches the runner
         env:
@@ -250,7 +283,7 @@ jobs:
           HG_FAIL_ON: none
           HG_FORMAT: text
         run: |
-          export HG_IGNORE= HG_ALLOW_LISTEN= HG_BASELINE= HG_REPORT_FILE= HG_SARIF_FILE= HG_SUDO=true
+          export HG_PROFILE=server HG_IGNORE= HG_ALLOW_LISTEN= HG_BASELINE= HG_REPORT_FILE= HG_SARIF_FILE= HG_SUDO=true
           GITHUB_ACTION_PATH=$PWD bash action.sh > log
           token=$(sed -n '1s/^::stop-commands::\([0-9a-f]\{32\}\)$/\1/p' log)
           test -n "$token"
