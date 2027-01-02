@@ -1455,8 +1455,8 @@ static void test_units(void)
     TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P 25F", HG_UNITS, "");
     TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P", UNIT_RULE,
          "!/etc/systemd/system/app.service:1: not the name of a section|"
-         "/etc/systemd/system/app.service:4: unbalanced quotes in ExecStart|"
-         "/etc/systemd/system/app.service:5: an escape in the program of ExecStart is not "
+         "/etc/systemd/system/app.service:4: unbalanced quotes in a command|"
+         "/etc/systemd/system/app.service:5: an escape in the path of a program is not "
          "supported");
     CHANGE(UNIT, NULL, "P", UNIT_RULE, "");
     CHANGE(UNIT, "", "P", UNIT_RULE, ""); /* masked too */
@@ -1522,6 +1522,7 @@ static void test_units(void)
         return;
     }
     TREE("weak", "F", HG_UNITS,
+         "/etc/systemd/system/app.service.d/override.conf:4: ExecStartPre runs /tmp/pre|"
          "/etc/systemd/system/app.service: writable by its group (mode 0664, uid 0, gid 0)|"
          "/etc/systemd/system/app.service:7: ExecStart runs /tmp/app/run|"
          "/etc/systemd/system/app.service:8: ExecStart runs /dev/shm/x y");

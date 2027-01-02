@@ -521,6 +521,35 @@ static void test_full_lists(void)
     hg_report_free(&report);
 }
 
+/* A list of a parser that is full has to say so in the one of the rule too. */
+static void test_full_units(void)
+{
+    struct hg_findings evidence = {0};
+    struct hg_findings errors = {0};
+    struct hg_buf file = {0};
+    struct hg_buf text = {0};
+
+    for (size_t i = 0; i < 4096; i++) {
+        hg_buf_str(&file, "a");
+    }
+    hg_buf_str(&text, "[Service]\nExecStart=");
+    for (size_t i = 0; i < HG_MAX_FINDINGS / 4096 / 2; i++) {
+        hg_buf_str(&text, "/tmp/a ; ");
+    }
+    hg_unit_parse(file.data, text.data, text.len, &evidence, &errors);
+    CHECK(evidence.len > 4000 && evidence.cut);
+    CHECK_NUMBER(errors.len, 0);
+    hg_findings_free(&evidence);
+
+    hg_buf_str(&text, "\nExecStart=\n"); /* the ones that did not fit do not run either */
+    hg_unit_parse(file.data, text.data, text.len, &evidence, &errors);
+    CHECK(evidence.len == 0 && !evidence.cut);
+    hg_findings_free(&evidence);
+    hg_findings_free(&errors);
+    hg_buf_free(&file);
+    hg_buf_free(&text);
+}
+
 static void test_score(void)
 {
     struct hg_report report = {.root = "/"};
@@ -1057,9 +1086,9 @@ static void check_unit(const char *text, size_t len, const char *expected, int l
 #define TEXT(text, expected) check_unit(text, sizeof(text) - 1, expected, __LINE__)
 #define START(value, expected) TEXT("[Service]\nExecStart=" value, expected)
 #define RUNS "f:2: ExecStart runs "
-#define ESCAPE "!f:2: an escape in the program of ExecStart is not supported"
-#define UP "!f:2: a specifier and `..` in the program of ExecStart are not supported"
-#define QUOTES "!f:2: unbalanced quotes in ExecStart"
+#define ESCAPE "!f:2: an escape in the path of a program is not supported"
+#define UP "!f:2: a specifier and `..` in the path of a program are not supported"
+#define QUOTES "!f:2: unbalanced quotes in a command"
 
 static void test_units(void)
 {
@@ -1129,13 +1158,23 @@ static void test_units(void)
     TEXT(" [Service] \n \tExecStart \t= /tmp/a\n", RUNS "/tmp/a");
     TEXT("[Service]\n[Unit]\n[Service]\nExecStart=/tmp/a\n", "f:4: ExecStart runs /tmp/a");
     TEXT("[Service\nExecStart=/tmp/a\n", "!f:1: not the name of a section");
-    TEXT("[Service]\nexecstart=/tmp/a\nExecStartPre=/tmp/a\nXExecStart=/tmp/a\n", "");
+    TEXT("[Service]\nexecstart=/tmp/a\nXExecStart=/tmp/a\nExecStartX=/tmp/a\n", "");
     TEXT("[Service]\n#ExecStart=/tmp/a\n ; ExecStart=/tmp/b\nExecStart\n=/tmp/c\n", "");
     TEXT("\xEF\xBB\xBF[Service]\nExecStart=/tmp/a\n", RUNS "/tmp/a");
     TEXT("[Service]\r\nExecStart=/tmp/a\r\n", RUNS "/tmp/a");
     TEXT("[Service]\rExecStart=/tmp/a", RUNS "/tmp/a");
     TEXT("[Service]\nExecStart=/tmp/a\0\n", "!f: contains NUL bytes");
     TEXT("", "");
+
+    /* All the lists of commands, and each one has its own end. */
+    TEXT("[Service]\nExecCondition=/tmp/a\nExecStartPre=-/tmp/b\nExecStartPost=/tmp/c\n"
+         "ExecReload=/tmp/d\nExecStop=/tmp/e\nExecStopPost=/tmp/f\n",
+         "f:2: ExecCondition runs /tmp/a|f:3: ExecStartPre runs /tmp/b|"
+         "f:4: ExecStartPost runs /tmp/c|f:5: ExecReload runs /tmp/d|"
+         "f:6: ExecStop runs /tmp/e|f:7: ExecStopPost runs /tmp/f");
+    TEXT("[Service]\nExecStartPre=/tmp/a\nExecStart=/tmp/b\nExecStart=\n",
+         "f:2: ExecStartPre runs /tmp/a");
+    TEXT("[Service]\nExecStop='/a\n", QUOTES);
 
     /* Lines that go on. */
     START("\\\n /tmp/a", RUNS "/tmp/a");
@@ -1226,6 +1265,7 @@ void test_unit(void)
     test_units();
     test_score();
     test_full_lists();
+    test_full_units();
     test_escaping();
     test_explain();
     test_sarif();

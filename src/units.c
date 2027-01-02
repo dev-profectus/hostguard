@@ -3,10 +3,17 @@
 #include <stdbool.h>
 #include <string.h>
 
+/* Each one is a list of commands, and they all run as the service does. */
+static const char *const COMMANDS[] = {"ExecCondition", "ExecStartPre", "ExecStart",
+                                       "ExecStartPost", "ExecReload", "ExecStop",
+                                       "ExecStopPost"};
+
+#define COMMAND_LISTS (sizeof(COMMANDS) / sizeof(COMMANDS[0]))
+
 struct unit {
     const char *file;
     bool service; /* inside the section [Service] */
-    struct hg_findings found;
+    struct hg_findings found[COMMAND_LISTS];
     struct hg_findings *errors;
 };
 
@@ -115,34 +122,37 @@ static void normalize(const char *path, struct hg_buf *out)
     }
 }
 
-static void judge(struct unit *unit, size_t line, const char *word)
+static void judge(struct unit *unit, size_t list, size_t line, const char *word)
 {
+    const struct hg_place at = {unit->file, line};
     struct hg_buf expanded = {0};
     struct hg_buf path = {0};
     bool known;
 
     /* What can be before the path: it changes how the program runs, and not which one. */
     known = expand(word + strspn(word, "-@:+!|"), &expanded);
+    hg_buf_str(&path, "");
     if (!known && goes_up(expanded.data)) { /* %t/../tmp/a is /tmp/a */
-        hg_config_error(unit->errors, (struct hg_place){unit->file, line},
-                        "a specifier and `..` in the program of ExecStart are not supported");
+        hg_config_error(unit->errors, at,
+                        "a specifier and `..` in the path of a program are not supported");
     } else if (expanded.data[0] == '/') {
         normalize(expanded.data, &path);
-        if (strncmp(path.data, "/tmp/", 5) == 0 || strncmp(path.data, "/dev/shm/", 9) == 0) {
-            struct hg_buf problem = {0};
+    }
+    if (strncmp(path.data, "/tmp/", 5) == 0 || strncmp(path.data, "/dev/shm/", 9) == 0) {
+        struct hg_buf problem = {0};
 
-            hg_buf_str(&problem, "ExecStart runs ");
-            hg_buf_str(&problem, path.data);
-            hg_find_at(&unit->found, (struct hg_place){unit->file, line}, problem.data);
-            hg_buf_free(&problem);
-        }
+        hg_buf_str(&problem, COMMANDS[list]);
+        hg_buf_str(&problem, " runs ");
+        hg_buf_str(&problem, path.data);
+        hg_find_at(&unit->found[list], at, problem.data);
+        hg_buf_free(&problem);
     }
     hg_buf_free(&path);
     hg_buf_free(&expanded);
 }
 
 /* One or more commands, with a `;` of its own between them. As a program, `;` is skipped. */
-static void read_commands(struct unit *unit, size_t line, struct span in)
+static void read_commands(struct unit *unit, size_t list, size_t line, struct span in)
 {
     const struct hg_place at = {unit->file, line};
 
@@ -159,12 +169,12 @@ static void read_commands(struct unit *unit, size_t line, struct span in)
         closed = read_word(&in, &word, &escaped);
         if (escaped) { /* it could be any path */
             hg_config_error(unit->errors, at,
-                            "an escape in the program of ExecStart is not supported");
+                            "an escape in the path of a program is not supported");
         } else if (closed && strcmp(word.data, ";") == 0) {
             hg_buf_free(&word);
             continue;
         } else if (closed) {
-            judge(unit, line, word.data);
+            judge(unit, list, line, word.data);
         }
         hg_buf_free(&word);
         for (;;) { /* the arguments */
@@ -175,7 +185,7 @@ static void read_commands(struct unit *unit, size_t line, struct span in)
                 break;
             }
             if (!closed) {
-                hg_config_error(unit->errors, at, "unbalanced quotes in ExecStart");
+                hg_config_error(unit->errors, at, "unbalanced quotes in a command");
                 return;
             }
             if (in.cursor == in.end) {
@@ -210,13 +220,15 @@ static void read_line(struct unit *unit, size_t line, const char *text, size_t l
     }
     name = strip(all.cursor, equals);
     value = strip(equals + 1, all.end);
-    if (!is_text(name, "ExecStart")) {
-        return;
-    }
-    if (value.cursor == value.end) { /* it takes away the ones before it */
-        hg_findings_free(&unit->found);
-    } else {
-        read_commands(unit, line, value);
+    for (size_t i = 0; i < COMMAND_LISTS; i++) {
+        if (!is_text(name, COMMANDS[i])) {
+            continue;
+        }
+        if (value.cursor == value.end) { /* it takes away the ones before it */
+            hg_findings_free(&unit->found[i]);
+        } else {
+            read_commands(unit, i, line, value);
+        }
     }
 }
 
@@ -292,12 +304,16 @@ void hg_unit_parse(const char *file, const char *text, size_t len, struct hg_fin
         len -= 3;
     }
     read_lines(&unit, text, len);
-    for (size_t i = 0; i < unit.found.len; i++) {
-        struct hg_buf copy = {0};
+    for (size_t i = 0; i < COMMAND_LISTS; i++) {
+        struct hg_findings *found = &unit.found[i];
 
-        hg_buf_str(&copy, unit.found.items[i].text);
-        hg_find(evidence, (struct hg_place){file, unit.found.items[i].line}, &copy);
+        for (size_t j = 0; j < found->len; j++) {
+            struct hg_buf copy = {0};
+
+            hg_buf_str(&copy, found->items[j].text);
+            hg_find(evidence, (struct hg_place){file, found->items[j].line}, &copy);
+        }
+        evidence->cut = evidence->cut || found->cut;
+        hg_findings_free(found);
     }
-    evidence->cut = evidence->cut || unit.found.cut;
-    hg_findings_free(&unit.found);
 }

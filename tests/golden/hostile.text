@@ -116,8 +116,8 @@ ERROR    HG025  medium    SSH time limits for logins and lost clients
            ! /etc/ssh/sshd_config:7: sshd does not accept this value
 ERROR    HG026  high      Service units that others can change or that run from /tmp
            ! /etc/systemd/system/app.service:1: not the name of a section
-           ! /etc/systemd/system/app.service:4: unbalanced quotes in ExecStart
-           ! /etc/systemd/system/app.service:5: an escape in the program of ExecStart is not supported
+           ! /etc/systemd/system/app.service:4: unbalanced quotes in a command
+           ! /etc/systemd/system/app.service:5: an escape in the path of a program is not supported
 
 Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 16 with errors
 Incomplete: something could not be read, so the score is not final. Was it run as root?

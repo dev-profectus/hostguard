@@ -217,6 +217,7 @@ Set LoginGraceTime to 60 or less, but not to 0, that means no limit, and ClientA
 
 ### HG026: Service units that others can change or that run from /tmp
 
+- `/etc/systemd/system/app.service.d/override.conf:4: ExecStartPre runs /tmp/pre`
 - `/etc/systemd/system/app.service: writable by its group (mode 0664, uid 0, gid 0)`
 - `/etc/systemd/system/app.service:7: ExecStart runs /tmp/app/run`
 - `/etc/systemd/system/app.service:8: ExecStart runs /dev/shm/x y`

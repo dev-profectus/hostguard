@@ -429,11 +429,12 @@
       "title": "Service units that others can change or that run from /tmp",
       "fix": "Move the program to a directory of root, as /usr/local/sbin, and change the unit. chown root:root and chmod go-w each path listed.",
       "evidence": [
+        "/etc/systemd/system/app.service.d/override.conf:4: ExecStartPre runs /tmp/pre",
         "/etc/systemd/system/app.service: writable by its group (mode 0664, uid 0, gid 0)",
         "/etc/systemd/system/app.service:7: ExecStart runs /tmp/app/run",
         "/etc/systemd/system/app.service:8: ExecStart runs /dev/shm/x y"
       ],
-      "evidence_total": 3,
+      "evidence_total": 4,
       "baseline": [],
       "baseline_total": 0,
       "errors": [],

@@ -198,5 +198,5 @@ Give another UID to each account with UID 0, or remove it. Move the passwords to
 ### HG026: Service units that others can change or that run from /tmp
 
 - Error: `/etc/systemd/system/app.service:1: not the name of a section`
-- Error: `/etc/systemd/system/app.service:4: unbalanced quotes in ExecStart`
-- Error: `/etc/systemd/system/app.service:5: an escape in the program of ExecStart is not supported`
+- Error: `/etc/systemd/system/app.service:4: unbalanced quotes in a command`
+- Error: `/etc/systemd/system/app.service:5: an escape in the path of a program is not supported`
