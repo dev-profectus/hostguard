@@ -731,11 +731,40 @@ static void check_unit(struct config *config, const char *dir, const char *name,
     hg_buf_free(&path);
 }
 
-static bool is_service(const char *name)
+static bool ends_with(const char *name, const char *suffix)
 {
     size_t len = strlen(name);
+    size_t suffix_len = strlen(suffix);
 
-    return len > strlen(".service") && strcmp(name + len - strlen(".service"), ".service") == 0;
+    return len > suffix_len && strcmp(name + len - suffix_len, suffix) == 0;
+}
+
+/*
+ * The files of `dir` with this suffix. All the directories share one limit of names. False if
+ * there is no such directory.
+ */
+static bool check_unit_dir(struct config *config, const char *dir, const char *suffix,
+                           struct hg_list *names, struct hg_result *result)
+{
+    struct hg_root *root = config->audit->root;
+    enum hg_io io = hg_root_names(root, dir, MAX_NAMES - config->names, names);
+
+    if (io == HG_IO_MISSING) {
+        return false;
+    }
+    if (io == HG_IO_ERROR) {
+        hg_config_error(config->errors, (struct hg_place){dir, 0}, root->why);
+    }
+    config->names += names->len;
+    check_config_dir(config, dir);
+    for (size_t i = 0; i < names->len && !config->stopped; i++) {
+        /* What is a link to /dev/null is masked: systemd does not use it. */
+        if (ends_with(names->items[i], suffix) &&
+            !hg_root_links_to(root, dir, names->items[i], "/dev/null")) {
+            check_unit(config, dir, names->items[i], result);
+        }
+    }
+    return true;
 }
 
 static void audit_units(const struct audit *audit)
@@ -748,24 +777,26 @@ static void audit_units(const struct audit *audit)
         .errors = &result->errors,
     };
     struct hg_list names = {0};
-    enum hg_io io = hg_root_names(audit->root, dir, MAX_NAMES, &names);
+    bool applies = check_unit_dir(&config, dir, ".service", &names, result);
 
-    if (io == HG_IO_ERROR) {
-        add_error(result, dir, audit->root->why);
-    }
-    if (io != HG_IO_MISSING) {
-        check_config_dir(&config, dir);
-    }
+    /* What `systemctl edit` writes, for one unit, for a-.service and the like, or for all. */
     for (size_t i = 0; i < names.len && !config.stopped; i++) {
-        /* A unit that is a link to /dev/null is masked: it never runs. */
-        if (is_service(names.items[i]) &&
-            !hg_root_links_to(audit->root, dir, names.items[i], "/dev/null")) {
-            check_unit(&config, dir, names.items[i], result);
+        struct hg_list added = {0};
+        struct hg_buf path = {0};
+
+        if (!ends_with(names.items[i], ".service.d") && strcmp(names.items[i], "service.d") != 0) {
+            continue;
         }
+        hg_buf_str(&path, dir);
+        hg_buf_str(&path, names.items[i]);
+        hg_buf_str(&path, "/");
+        check_unit_dir(&config, path.data, ".conf", &added, result);
+        hg_list_free(&added);
+        hg_buf_free(&path);
     }
     hg_list_free(&names);
     free(config.weak.items);
-    hg_settle(result, io != HG_IO_MISSING);
+    hg_settle(result, applies);
 }
 
 /* --- HG020 --- */

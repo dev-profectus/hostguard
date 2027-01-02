@@ -347,7 +347,7 @@
       "severity": "high",
       "status": "not_run",
       "title": "Service units that others can change or that run from /tmp",
-      "fix": "Move the program to a directory of root, as /usr/local/sbin, and change ExecStart. chown root:root and chmod go-w each path listed.",
+      "fix": "Move the program to a directory of root, as /usr/local/sbin, and change the unit. chown root:root and chmod go-w each path listed.",
       "evidence": [],
       "evidence_total": 0,
       "baseline": [],

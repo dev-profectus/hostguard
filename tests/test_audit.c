@@ -1368,6 +1368,85 @@ static void test_places_of_findings(void)
 /* Without root, the evidence has the owner of every file. */
 #define UNIT_RULE (geteuid() == 0 ? HG_UNITS : HG_RULES)
 
+/* What `systemctl edit` writes changes the unit as much as its own file. */
+static void test_unit_drop_ins(void)
+{
+    static const char TEXT[] = "[Service]\nExecStart=\nExecStart=/tmp/a\n";
+    static const char *const DIRS[] = {UNIT_DIR "app.service.d/", UNIT_DIR "b-.service.d/",
+                                       UNIT_DIR "service.d/"};
+
+    for (size_t i = 0; i < sizeof(DIRS) / sizeof(DIRS[0]); i++) {
+        struct hg_buf path = {0};
+        struct hg_buf expected = {0};
+
+        if (i > 0) {
+            fs_dir(DIRS[i]);
+        }
+        hg_buf_str(&path, DIRS[i]);
+        hg_buf_str(&path, "a.conf");
+        hg_buf_str(&expected, path.data + strlen("hardened"));
+        hg_buf_str(&expected, ":3: ExecStart runs /tmp/a");
+        fs_file(path.data, TEXT);
+        TREE("hardened", "P 26F", UNIT_RULE, expected.data);
+        fs_remove(path.data);
+        if (i > 0) {
+            fs_remove(DIRS[i]);
+        }
+        hg_buf_free(&path);
+        hg_buf_free(&expected);
+    }
+
+    /* What systemd does not read, and what is masked. */
+    fs_file(UNIT_DIR "app.service.d/a.conf.bak", TEXT);
+    fs_link("/dev/null", UNIT_DIR "app.service.d/b.conf");
+    fs_dir(UNIT_DIR "a.timer.d");
+    fs_file(UNIT_DIR "a.timer.d/a.conf", TEXT);
+    fs_dir(UNIT_DIR "xservice.d");
+    fs_file(UNIT_DIR "xservice.d/a.conf", TEXT);
+    fs_file(UNIT_DIR "b.service.d", TEXT);
+    TREE("hardened", "P", UNIT_RULE, "");
+    fs_remove(UNIT_DIR "app.service.d/a.conf.bak");
+    fs_remove(UNIT_DIR "app.service.d/b.conf");
+    fs_remove(UNIT_DIR "a.timer.d/a.conf");
+    fs_remove(UNIT_DIR "a.timer.d");
+    fs_remove(UNIT_DIR "xservice.d/a.conf");
+    fs_remove(UNIT_DIR "xservice.d");
+    fs_remove(UNIT_DIR "b.service.d");
+
+    /* The names of all the directories count together. */
+    for (size_t i = 0; i < 9996; i++) { /* and 4 more */
+        char name[sizeof(UNIT_DIR) + 40];
+
+        snprintf(name, sizeof(name), UNIT_DIR "app.service.d/%zu", i);
+        fs_file(name, "");
+    }
+    fs_dir(UNIT_DIR "b.service.d");
+    TREE("hardened", "P", UNIT_RULE, "");
+    fs_file(UNIT_DIR "b.service.d/a", "");
+    TREE("hardened", "P 26E", UNIT_RULE, "!/etc/systemd/system/b.service.d/: too many entries");
+    fs_remove(UNIT_DIR "b.service.d/a");
+    fs_remove(UNIT_DIR "b.service.d");
+    for (size_t i = 0; i < 9996; i++) {
+        char name[sizeof(UNIT_DIR) + 40];
+
+        snprintf(name, sizeof(name), UNIT_DIR "app.service.d/%zu", i);
+        fs_remove(name);
+    }
+
+    if (geteuid() != 0) {
+        return;
+    }
+    fs_mode(UNIT_DIR "app.service.d", 0775);
+    TREE("hardened", "P 26F", HG_UNITS,
+         "/etc/systemd/system/app.service.d/: writable by its group (mode 0775, uid 0, gid 0)");
+    fs_mode(UNIT_DIR "app.service.d", 0755);
+    fs_mode(UNIT_DIR "app.service.d/limits.conf", 0664);
+    TREE("hardened", "P 26F", HG_UNITS,
+         "/etc/systemd/system/app.service.d/limits.conf: writable by its group (mode 0664, "
+         "uid 0, gid 0)");
+    fs_mode(UNIT_DIR "app.service.d/limits.conf", 0644);
+}
+
 static void test_units(void)
 {
     static const char TEXT[] = "[Service]\nExecStart=/tmp/a\n";
@@ -1416,6 +1495,8 @@ static void test_units(void)
          "/etc/systemd/system/b.service:2: ExecStart runs /tmp/a");
     fs_remove("hardened/usr/a.service");
     fs_remove(UNIT_DIR "b.service");
+
+    test_unit_drop_ins();
 
     /* Each file is small enough, but not all of them together. */
     for (size_t i = 0; i < 100000; i++) {

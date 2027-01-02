@@ -207,8 +207,8 @@ const struct hg_rule hg_rules[HG_RULES] = {
                       "CWE-613: Insufficient Session Expiration; CWE-770: Allocation of "
                       "Resources Without Limits or Throttling"},
     [HG_UNITS] = {"HG026", HG_HIGH, "Service units that others can change or that run from /tmp",
-                  "Move the program to a directory of root, as /usr/local/sbin, and change "
-                  "ExecStart. chown root:root and chmod go-w each path listed.",
+                  "Move the program to a directory of root, as /usr/local/sbin, and change the "
+                  "unit. chown root:root and chmod go-w each path listed.",
                   "systemd runs these services, mostly as root. Every user can write to /tmp and "
                   "/dev/shm, that are also empty after a reboot: the first one to create the "
                   "file of the program chooses what the service runs. Whoever can write to the "

@@ -221,4 +221,4 @@ Set LoginGraceTime to 60 or less, but not to 0, that means no limit, and ClientA
 - `/etc/systemd/system/app.service:7: ExecStart runs /tmp/app/run`
 - `/etc/systemd/system/app.service:8: ExecStart runs /dev/shm/x y`
 
-Move the program to a directory of root, as /usr/local/sbin, and change ExecStart. chown root:root and chmod go-w each path listed.
+Move the program to a directory of root, as /usr/local/sbin, and change the unit. chown root:root and chmod go-w each path listed.
