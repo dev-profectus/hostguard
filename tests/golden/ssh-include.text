@@ -1,4 +1,5 @@
 hostguard @VERSION@ - ssh-include
+Profile: server
 
 SKIPPED  HG001  medium    TCP sockets on every interface
 SKIPPED  HG002  low       UDP sockets on every interface

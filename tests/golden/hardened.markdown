@@ -1,5 +1,7 @@
 ## hostguard @VERSION@: `hardened`
 
+Profile: server
+
 Score: 100/100 | 30 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |

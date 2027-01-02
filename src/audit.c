@@ -34,6 +34,8 @@
 #define PAM_DIR "/etc/pam.d/"
 #define FAILLOCK_CONF "/etc/security/faillock.conf"
 #define FAILLOCK_VENDOR_CONF "/usr/etc/security/faillock.conf"
+#define IP_FORWARD "/proc/sys/net/ipv4/ip_forward"
+#define SUID_DUMPABLE "/proc/sys/fs/suid_dumpable"
 #define SUDOERS "/etc/sudoers"
 #define SUDOERS_VENDOR "/usr/etc/sudoers"
 
@@ -1251,7 +1253,7 @@ static const struct {
     enum { ZERO, NOT_ZERO, UNDER_2 } bad;
     const char *path;
 } SYSCTLS[] = {
-    {HG_FORWARDING, NOT_ZERO, "/proc/sys/net/ipv4/ip_forward"},
+    {HG_FORWARDING, NOT_ZERO, IP_FORWARD},
     {HG_FORWARDING, NOT_ZERO, "/proc/sys/net/ipv6/conf/all/forwarding"},
     {HG_KERNEL_LEAKS, ZERO, "/proc/sys/kernel/kptr_restrict"},
     {HG_KERNEL_LEAKS, ZERO, "/proc/sys/kernel/dmesg_restrict"},
@@ -1259,7 +1261,7 @@ static const struct {
     {HG_BPF_KEXEC, ZERO, "/proc/sys/kernel/kexec_load_disabled"},
     {HG_FILE_LINKS, ZERO, "/proc/sys/fs/protected_hardlinks"},
     {HG_FILE_LINKS, ZERO, "/proc/sys/fs/protected_symlinks"},
-    {HG_FILE_LINKS, NOT_ZERO, "/proc/sys/fs/suid_dumpable"},
+    {HG_FILE_LINKS, NOT_ZERO, SUID_DUMPABLE},
     {HG_ASLR_COOKIES, UNDER_2, "/proc/sys/kernel/randomize_va_space"},
     {HG_ASLR_COOKIES, ZERO, "/proc/sys/net/ipv4/tcp_syncookies"},
     {HG_BROADCASTS, ZERO, "/proc/sys/net/ipv4/icmp_echo_ignore_broadcasts"},
@@ -1280,6 +1282,13 @@ static bool is_bad_value(size_t i, long value)
     }
 }
 
+/* See hg_profile_note(). */
+static bool is_accepted(const struct audit *audit, const char *path, long value)
+{
+    return audit->options->profile == HG_WORKSTATION &&
+           (strcmp(path, IP_FORWARD) == 0 || (strcmp(path, SUID_DUMPABLE) == 0 && value == 2));
+}
+
 /* For the rules that judge each value on its own. */
 static void audit_sysctls(const struct audit *audit, enum hg_rule_index rule)
 {
@@ -1297,7 +1306,8 @@ static void audit_sysctls(const struct audit *audit, enum hg_rule_index rule)
         first = first == NULL ? SYSCTLS[i].path : first;
         io = read_sysctl(audit, result, SYSCTLS[i].path, &value);
         applies = applies || io != HG_IO_MISSING;
-        if (io == HG_IO_OK && is_bad_value(i, value)) {
+        if (io == HG_IO_OK && is_bad_value(i, value) &&
+            !is_accepted(audit, SYSCTLS[i].path, value)) {
             add_value(result, SYSCTLS[i].path, value);
         }
     }
@@ -1497,8 +1507,8 @@ static void audit_forwarding(const struct audit *audit)
     const struct conf ipv4 = {audit, result, "/proc/sys/net/ipv4/conf"};
     long all = 0;
 
-    if (read_sysctl(audit, result, "/proc/sys/net/ipv4/ip_forward", &all) == HG_IO_OK &&
-        all == 0) {
+    if (read_sysctl(audit, result, IP_FORWARD, &all) == HG_IO_OK && all == 0 &&
+        !is_accepted(audit, IP_FORWARD, 1)) { /* for an interface it is the same thing */
         each_interface(&ipv4, judge_forwarding);
     }
     audit_sysctls(audit, HG_FORWARDING);
@@ -1704,9 +1714,10 @@ void hg_audit(struct hg_root *root, const struct hg_options *options, struct hg_
     struct audit audit = {.root = root, .options = options, .results = report->results};
     bool ssh = false;
 
+    report->profile = options->profile;
     report->has_only = options->has_only;
     for (size_t i = 0; i < HG_RULES; i++) {
-        if (options->has_only && !options->only[i]) {
+        if ((options->has_only && !options->only[i]) || hg_profile_skips(options->profile, i)) {
             continue;
         }
         if (!is_ssh_rule(i)) {
@@ -1721,6 +1732,8 @@ void hg_audit(struct hg_root *root, const struct hg_options *options, struct hg_
             hg_drop(&report->results[i], HG_NOT_RUN); /* audit_ssh() fills all of its own */
         } else if (options->ignored[i]) {
             hg_drop(&report->results[i], HG_IGNORED);
+        } else if (hg_profile_skips(options->profile, i)) {
+            hg_drop(&report->results[i], HG_SKIPPED);
         }
     }
 }

@@ -53,6 +53,8 @@
         "score": 100,
         "complete": true,
         "root": "hardened",
+        "profile": "server",
+        "profileNotes": {},
         "summary": {"pass": 30, "fail": 0, "ignored": 0, "skipped": 0, "error": 0},
         "rules": {"HG001": "pass", "HG002": "pass", "HG003": "pass", "HG004": "pass", "HG005": "pass", "HG006": "pass", "HG007": "pass", "HG008": "pass", "HG009": "pass", "HG010": "pass", "HG011": "pass", "HG012": "pass", "HG013": "pass", "HG014": "pass", "HG015": "pass", "HG016": "pass", "HG017": "pass", "HG018": "pass", "HG019": "pass", "HG020": "pass", "HG021": "pass", "HG022": "pass", "HG023": "pass", "HG024": "pass", "HG025": "pass", "HG026": "pass", "HG027": "pass", "HG028": "pass", "HG029": "pass", "HG030": "pass"}
       },

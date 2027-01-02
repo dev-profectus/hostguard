@@ -1,5 +1,7 @@
 ## hostguard @VERSION@: `hostile`
 
+Profile: server
+
 Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 20 with errors
 
 Incomplete: something could not be read, so the score is not final. Was it run as root?

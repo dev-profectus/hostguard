@@ -1,5 +1,7 @@
 ## hostguard @VERSION@: `weak`
 
+Profile: server
+
 Score: 0/100 | 0 passed, 28 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
 
 | Rule | Severity | Status | Check |

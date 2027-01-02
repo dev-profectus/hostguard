@@ -3,6 +3,7 @@
   "tool": "hostguard",
   "tool_version": "@VERSION@",
   "root": "ssh-include",
+  "profile": "server",
   "score": 36,
   "complete": true,
   "summary": {"pass": 4, "fail": 5, "ignored": 0, "skipped": 21, "error": 0},

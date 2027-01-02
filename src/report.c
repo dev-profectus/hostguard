@@ -51,6 +51,22 @@ static bool has_status(const struct hg_report *report, size_t status)
            (status != HG_NOT_RUN || report->has_only);
 }
 
+/* What the profile changes in a rule that it did judge, or skipped, or NULL. */
+static const char *profile_note(const struct hg_report *report, size_t rule)
+{
+    enum hg_status status = report->results[rule].status;
+
+    return status == HG_IGNORED || status == HG_NOT_RUN ? NULL
+                                                        : hg_profile_note(report->profile, rule);
+}
+
+static void profile_line(struct hg_buf *out, const struct hg_report *report)
+{
+    hg_buf_str(out, "Profile: ");
+    hg_buf_str(out, hg_profile_name(report->profile));
+    hg_buf_str(out, "\n\n");
+}
+
 static void padded(struct hg_buf *out, const char *text, size_t width)
 {
     hg_buf_str(out, text);
@@ -97,9 +113,11 @@ void hg_report_text(const struct hg_report *report, struct hg_buf *out)
 
     hg_buf_str(out, "hostguard " HG_VERSION " - ");
     text_escaped(out, report->root, "");
-    hg_buf_str(out, "\n\n");
+    hg_buf_str(out, "\n");
+    profile_line(out, report);
     for (size_t i = 0; i < HG_RULES; i++) {
         const struct hg_result *result = &report->results[i];
+        const char *note = profile_note(report, i);
 
         if (result->status == HG_NOT_RUN) { /* the score says how many */
             continue;
@@ -109,6 +127,11 @@ void hg_report_text(const struct hg_report *report, struct hg_buf *out)
         padded(out, hg_severity_name(hg_rules[i].severity), 10);
         hg_buf_str(out, hg_rules[i].title);
         hg_buf_str(out, "\n");
+        if (note != NULL) {
+            hg_buf_str(out, "           ~ ");
+            hg_buf_str(out, note);
+            hg_buf_str(out, "\n");
+        }
         text_list(out, "           - ", &result->evidence);
         text_list(out, "           = ", &result->known);
         text_list(out, "           ! ", &result->errors);
@@ -200,11 +223,31 @@ static void markdown_list(struct hg_buf *out, const char *mark, const struct hg_
     }
 }
 
+/* What the profile changes, under the table. */
+static void markdown_notes(struct hg_buf *out, const struct hg_report *report)
+{
+    const char *before = "\n- ";
+
+    for (size_t i = 0; i < HG_RULES; i++) {
+        const char *note = profile_note(report, i);
+
+        if (note != NULL) {
+            hg_buf_str(out, before);
+            hg_buf_str(out, hg_rules[i].id);
+            hg_buf_str(out, ", ");
+            hg_buf_str(out, note);
+            hg_buf_str(out, "\n");
+            before = "- ";
+        }
+    }
+}
+
 void hg_report_markdown(const struct hg_report *report, struct hg_buf *out)
 {
     hg_buf_str(out, "## hostguard " HG_VERSION ": ");
     markdown_code(out, report->root);
     hg_buf_str(out, "\n\n");
+    profile_line(out, report);
     text_score(out, report);
     if (!hg_complete(report)) {
         hg_buf_str(out, "\n");
@@ -224,6 +267,7 @@ void hg_report_markdown(const struct hg_report *report, struct hg_buf *out)
         }
         hg_buf_str(out, " |\n");
     }
+    markdown_notes(out, report);
     for (size_t i = 0; i < HG_RULES; i++) {
         const struct hg_result *result = &report->results[i];
 
@@ -328,6 +372,7 @@ void hg_report_json(const struct hg_report *report, struct hg_buf *out)
     hg_buf_str(out, "{\n  \"schema_version\": 1,\n  \"tool\": \"hostguard\"");
     json_field(out, ",\n  \"tool_version\": ", HG_VERSION);
     json_field(out, ",\n  \"root\": ", report->root);
+    json_field(out, ",\n  \"profile\": ", hg_profile_name(report->profile));
     hg_buf_str(out, ",\n  \"score\": ");
     hg_buf_uint(out, hg_score(report));
     hg_buf_str(out, hg_complete(report) ? ",\n  \"complete\": true" : ",\n  \"complete\": false");
@@ -336,6 +381,7 @@ void hg_report_json(const struct hg_report *report, struct hg_buf *out)
     hg_buf_str(out, ",\n  \"rules\": [");
     for (size_t i = 0; i < HG_RULES; i++) {
         const struct hg_result *result = &report->results[i];
+        const char *note = profile_note(report, i);
 
         json_field(out, i == 0 ? "\n    {\n      \"id\": " : ",\n    {\n      \"id\": ",
                    hg_rules[i].id);
@@ -343,6 +389,9 @@ void hg_report_json(const struct hg_report *report, struct hg_buf *out)
         json_field(out, ",\n      \"status\": ", hg_status_name(result->status));
         json_field(out, ",\n      \"title\": ", hg_rules[i].title);
         json_field(out, ",\n      \"fix\": ", hg_rules[i].fix);
+        if (note != NULL) {
+            json_field(out, ",\n      \"profile_note\": ", note);
+        }
         json_list(out, "evidence", &result->evidence);
         if (report->has_baseline) {
             json_list(out, "baseline", &result->known);
@@ -568,6 +617,24 @@ static void sarif_results(struct hg_buf *out, const struct hg_report *report)
     }
 }
 
+/* By rule, and only for the ones that the profile changes. */
+static void sarif_notes(struct hg_buf *out, const struct hg_report *report)
+{
+    const char *before = "";
+
+    hg_buf_str(out, ",\n        \"profileNotes\": {");
+    for (size_t i = 0; i < HG_RULES; i++) {
+        const char *note = profile_note(report, i);
+
+        if (note != NULL) {
+            json_field(out, before, hg_rules[i].id);
+            json_field(out, ": ", note);
+            before = ", ";
+        }
+    }
+    hg_buf_str(out, "}");
+}
+
 void hg_report_sarif(const struct hg_report *report, struct hg_buf *out)
 {
     const char *complete = hg_complete(report) ? "true" : "false";
@@ -586,6 +653,8 @@ void hg_report_sarif(const struct hg_report *report, struct hg_buf *out)
     hg_buf_str(out, ",\n        \"complete\": ");
     hg_buf_str(out, complete);
     json_field(out, ",\n        \"root\": ", report->root);
+    json_field(out, ",\n        \"profile\": ", hg_profile_name(report->profile));
+    sarif_notes(out, report);
     hg_buf_str(out, ",\n        ");
     json_summary(out, report);
     hg_buf_str(out, ",\n        \"rules\": {");

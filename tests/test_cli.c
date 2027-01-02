@@ -125,6 +125,11 @@ static void test_usage(void)
     RUN("--format xml", 2, "", "hostguard: unknown format: \"xml\"\n");
     RUN("--format \x1b[2J\xff", 2, "", "hostguard: unknown format: \"\\u001b[2J\\ufffd\"\n");
     RUN("--fail-on HIGH", 2, "", "hostguard: unknown severity: \"HIGH\"\n");
+    RUN("--profile laptop", 2, "", "hostguard: unknown profile: \"laptop\"\n");
+    RUN("--profile Server", 2, "", "hostguard: unknown profile: \"Server\"\n");
+    RUN("--profile server,container", 2, "", "hostguard: unknown profile: \"server,container\"\n");
+    RUN("--profile=", 2, "", "hostguard: unknown profile: \"\"\n");
+    RUN("--profile", 2, "", "hostguard: missing value: \"--profile\"\n");
     RUN("--ignore HG099", 2, "", "hostguard: unknown rule: \"HG099\"\n");
     RUN("--ignore HG00", 2, "", "hostguard: unknown rule: \"HG00\"\n");
     RUN("--explain HG016", 0,
@@ -217,6 +222,15 @@ static void test_exit_codes(void)
     RUN("--root hostile --only HG006,HG012", 3, TEXT "hostile\n", "");
     RUN("--root weak --only HG001,HG005 --ignore HG005", 0, TEXT "weak\n", "");
     RUN("--root weak --only HG005 --ignore HG005", 3, TEXT "weak\n", "");
+    /* A profile only takes away, and what it skips is not a success by itself. */
+    RUN(BY_OWNER "--root hardened --fail-on low --profile container", 0,
+        TEXT "hardened\nProfile: container\n", "");
+    RUN("--root weak --profile workstation --only HG008 --fail-on low", 1,
+        TEXT "weak\nProfile: workstation\n", "");
+    RUN("--root weak --profile container --only HG008 --fail-on low", 3, TEXT "weak\n", "");
+    RUN("--root weak --profile container --only HG008,HG001 --fail-on low", 1, TEXT "weak\n", "");
+    RUN("--root weak --only HG008 --fail-on low --profile container --profile server", 1,
+        TEXT "weak\nProfile: server\n", "");
     /* Every port allowed but one, and then all of them. */
     copy_sockets();
     RUN(SOCKETS, 1, TEXT "sockets\n", "");
@@ -387,6 +401,8 @@ void test_cli(const char *binary)
         check_golden("baseline", "weak", " --baseline baseline.json", FORMATS[i]);
         check_golden("only", "weak", " --baseline baseline.json --only HG005,HG015 --only HG009",
                      FORMATS[i]);
+        check_golden("profile-container", "weak", " --profile container", FORMATS[i]);
+        check_golden("profile-workstation", "weak", " --profile workstation", FORMATS[i]);
     }
     test_baseline_option();
     test_live_system();

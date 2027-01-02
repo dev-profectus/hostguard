@@ -1,0 +1,454 @@
+{
+  "schema_version": 1,
+  "tool": "hostguard",
+  "tool_version": "@VERSION@",
+  "root": "weak",
+  "profile": "workstation",
+  "score": 0,
+  "complete": true,
+  "summary": {"pass": 0, "fail": 30, "ignored": 0, "skipped": 0, "error": 0},
+  "rules": [
+    {
+      "id": "HG001",
+      "severity": "medium",
+      "status": "fail",
+      "title": "TCP sockets on every interface",
+      "fix": "Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen.",
+      "evidence": [
+        "tcp 0.0.0.0:22",
+        "tcp 0.0.0.0:8080",
+        "tcp [::]:22",
+        "tcp [::]:3000"
+      ],
+      "evidence_total": 4,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG002",
+      "severity": "low",
+      "status": "fail",
+      "title": "UDP sockets on every interface",
+      "fix": "Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen.",
+      "evidence": [
+        "udp 0.0.0.0:111",
+        "udp [::]:5353"
+      ],
+      "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG003",
+      "severity": "critical",
+      "status": "fail",
+      "title": "Permissions of /etc/shadow",
+      "fix": "chown root:shadow /etc/shadow && chmod 0640 /etc/shadow (root:root and 0600 where there is no shadow group).",
+      "evidence": [
+        "/etc/shadow: not owned by root (mode 0666, uid 1000, gid 1000)",
+        "/etc/shadow: open to every user (mode 0666, uid 1000, gid 1000)",
+        "/etc/shadow: readable by a group other than root or shadow (mode 0666, uid 1000, gid 1000)",
+        "/etc/shadow: writable by its group (mode 0666, uid 1000, gid 1000)"
+      ],
+      "evidence_total": 4,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG004",
+      "severity": "high",
+      "status": "fail",
+      "title": "Permissions of the SSH server configuration",
+      "fix": "chown root:root and chmod go-w each file listed.",
+      "evidence": [
+        "/etc/ssh/sshd_config: writable by every user (mode 0666, uid 0, gid 0)",
+        "/etc/ssh/sshd_config: writable by its group (mode 0666, uid 0, gid 0)"
+      ],
+      "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG005",
+      "severity": "high",
+      "status": "fail",
+      "title": "SSH root login",
+      "fix": "Set PermitRootLogin to no or prohibit-password.",
+      "evidence": [
+        "/etc/ssh/sshd_config:1: PermitRootLogin yes"
+      ],
+      "evidence_total": 1,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG006",
+      "severity": "medium",
+      "status": "fail",
+      "title": "SSH password login",
+      "fix": "Set PasswordAuthentication and KbdInteractiveAuthentication to no, and log in with keys.",
+      "evidence": [
+        "/etc/ssh/sshd_config:2: PasswordAuthentication yes",
+        "KbdInteractiveAuthentication is not set (default: yes), and UsePAM is yes"
+      ],
+      "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG007",
+      "severity": "critical",
+      "status": "fail",
+      "title": "SSH empty passwords",
+      "fix": "Set PermitEmptyPasswords to no.",
+      "evidence": [
+        "/etc/ssh/sshd_config:3: PermitEmptyPasswords yes"
+      ],
+      "evidence_total": 1,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG008",
+      "severity": "medium",
+      "status": "fail",
+      "title": "Packet forwarding between interfaces",
+      "fix": "Set each value listed to 0. Routers and container hosts need it: use --ignore HG008.",
+      "profile_note": "workstation: IPv4 forwarding is accepted, as containers and virtual machines need it",
+      "evidence": [
+        "net.ipv6.conf.all.forwarding = 1"
+      ],
+      "evidence_total": 1,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG009",
+      "severity": "medium",
+      "status": "fail",
+      "title": "Source address validation (rp_filter)",
+      "fix": "Set net.ipv4.conf.all.rp_filter to 1, or to 2 with asymmetric routes.",
+      "evidence": [
+        "net.ipv4.conf.eth0.rp_filter = 0",
+        "net.ipv4.conf.wlan0.rp_filter = 0"
+      ],
+      "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG010",
+      "severity": "low",
+      "status": "fail",
+      "title": "Kernel addresses and log hidden from users",
+      "fix": "Set kernel.kptr_restrict and kernel.dmesg_restrict to 1.",
+      "evidence": [
+        "kernel.dmesg_restrict = 0",
+        "kernel.kptr_restrict = 0"
+      ],
+      "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG011",
+      "severity": "medium",
+      "status": "fail",
+      "title": "Restricted ptrace (Yama)",
+      "fix": "Enable the Yama security module and set kernel.yama.ptrace_scope to 1.",
+      "evidence": [
+        "kernel.yama.ptrace_scope = 0"
+      ],
+      "evidence_total": 1,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG012",
+      "severity": "high",
+      "status": "fail",
+      "title": "World-writable critical paths",
+      "fix": "chmod o-w each path listed.",
+      "evidence": [
+        "/etc/cron.d (mode 0777)",
+        "/etc/cron.d/job (mode 0666)",
+        "/etc/shadow (mode 0666)",
+        "/etc/ssh/sshd_config (mode 0666)",
+        "/usr/bin/tool (mode 0777)"
+      ],
+      "evidence_total": 5,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG013",
+      "severity": "medium",
+      "status": "fail",
+      "title": "ICMP redirects and source routing",
+      "fix": "Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and net.ipv6.conf.all, and in each interface listed: IPv6 does not look at net.ipv6.conf.all.accept_redirects.",
+      "evidence": [
+        "net.ipv4.conf.all.accept_source_route = 1",
+        "net.ipv4.conf.eth0.accept_redirects = 1",
+        "net.ipv4.conf.wlan0.accept_source_route = 1",
+        "net.ipv6.conf.all.accept_source_route = 1",
+        "net.ipv6.conf.eth0.accept_redirects = 1",
+        "net.ipv6.conf.eth0.accept_source_route = 1"
+      ],
+      "evidence_total": 6,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG014",
+      "severity": "medium",
+      "status": "fail",
+      "title": "Unprivileged BPF and kexec disabled",
+      "fix": "Set kernel.unprivileged_bpf_disabled and kernel.kexec_load_disabled to 1. Neither can go back to 0 without a reboot, and kdump has to load its kernel before.",
+      "evidence": [
+        "kernel.kexec_load_disabled = 0",
+        "kernel.unprivileged_bpf_disabled = 0"
+      ],
+      "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG015",
+      "severity": "high",
+      "status": "fail",
+      "title": "Protected links and SUID core dumps",
+      "fix": "Set fs.protected_hardlinks and fs.protected_symlinks to 1, and fs.suid_dumpable to 0. systemd-coredump sets the last one to 2.",
+      "profile_note": "workstation: fs.suid_dumpable = 2 is accepted, as systemd-coredump needs it",
+      "evidence": [
+        "fs.protected_hardlinks = 0",
+        "fs.protected_symlinks = 0"
+      ],
+      "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG016",
+      "severity": "medium",
+      "status": "fail",
+      "title": "SSH forwarding and login attempts",
+      "fix": "Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes, and MaxAuthTries to 4 or less.",
+      "evidence": [
+        "/etc/ssh/sshd_config:5: X11Forwarding yes",
+        "/etc/ssh/sshd_config:6: MaxAuthTries 10",
+        "AllowTcpForwarding is not set (default: yes)"
+      ],
+      "evidence_total": 3,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG017",
+      "severity": "critical",
+      "status": "fail",
+      "title": "Sudo without a password and sudoers permissions",
+      "fix": "Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the commands that need it. chown root:root and chmod go-w each path listed.",
+      "evidence": [
+        "/etc/sudoers: writable by its group (mode 0664, uid 0, gid 0)",
+        "/etc/sudoers:1: Defaults:operator !authenticate",
+        "/etc/sudoers:2: %sudo ALL = (ALL:ALL) NOPASSWD: ALL"
+      ],
+      "evidence_total": 3,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG018",
+      "severity": "critical",
+      "status": "fail",
+      "title": "Other accounts with UID 0 and passwords in /etc/passwd",
+      "fix": "Give another UID to each account with UID 0, or remove it. Move the passwords to /etc/shadow with pwconv, and lock the accounts without one.",
+      "evidence": [
+        "/etc/passwd:2: toor has UID 0",
+        "/etc/passwd:3: guest has no password",
+        "/etc/passwd:4: old has a password field that is not x"
+      ],
+      "evidence_total": 3,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG019",
+      "severity": "high",
+      "status": "fail",
+      "title": "Permissions of the cron jobs",
+      "fix": "chown root:root and chmod go-w each path listed: cron runs them as root.",
+      "evidence": [
+        "/etc/cron.d/: writable by every user (mode 0777, uid 0, gid 0)",
+        "/etc/cron.d/: writable by its group (mode 0777, uid 0, gid 0)",
+        "/etc/cron.d/job: writable by every user (mode 0666, uid 0, gid 0)",
+        "/etc/cron.d/job: writable by its group (mode 0666, uid 0, gid 0)"
+      ],
+      "evidence_total": 4,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG020",
+      "severity": "medium",
+      "status": "fail",
+      "title": "Mount options of /tmp and /dev/shm",
+      "fix": "Add noexec, nosuid and nodev to the options of each one, in /etc/fstab or in tmp.mount of systemd. Some installers run programs from /tmp, and need another TMPDIR.",
+      "evidence": [
+        "/dev/shm: mounted without noexec",
+        "/tmp: mounted without noexec, nosuid, nodev"
+      ],
+      "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG021",
+      "severity": "medium",
+      "status": "fail",
+      "title": "Random addresses (ASLR) and TCP SYN cookies",
+      "fix": "Set kernel.randomize_va_space to 2 and net.ipv4.tcp_syncookies to 1.",
+      "evidence": [
+        "kernel.randomize_va_space = 1",
+        "net.ipv4.tcp_syncookies = 0"
+      ],
+      "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG022",
+      "severity": "low",
+      "status": "fail",
+      "title": "Default umask in /etc/login.defs",
+      "fix": "Set UMASK to 027 or 077, with the 0. Files that already exist keep their mode.",
+      "evidence": [
+        "/etc/login.defs:2: UMASK 022"
+      ],
+      "evidence_total": 1,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG023",
+      "severity": "high",
+      "status": "fail",
+      "title": "Permissions of the account files",
+      "fix": "chown root:root and chmod 0644 /etc/passwd and /etc/group, and chown root:shadow and chmod 0640 /etc/gshadow (root:root and 0600 where there is no shadow group).",
+      "evidence": [
+        "/etc/group: writable by its group (mode 0664, uid 0, gid 0)",
+        "/etc/gshadow: open to every user (mode 0644, uid 0, gid 0)"
+      ],
+      "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG024",
+      "severity": "medium",
+      "status": "fail",
+      "title": "Answers to broadcast pings and resets in TIME-WAIT",
+      "fix": "Set net.ipv4.icmp_echo_ignore_broadcasts and net.ipv4.tcp_rfc1337 to 1.",
+      "evidence": [
+        "net.ipv4.icmp_echo_ignore_broadcasts = 0",
+        "net.ipv4.tcp_rfc1337 = 0"
+      ],
+      "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG025",
+      "severity": "medium",
+      "status": "fail",
+      "title": "SSH time limits for logins and lost clients",
+      "fix": "Set LoginGraceTime to 60 or less, but not to 0, that means no limit, and ClientAliveInterval to a value from 1 to 300.",
+      "evidence": [
+        "/etc/ssh/sshd_config:7: LoginGraceTime 120",
+        "ClientAliveInterval is not set (default: 0)"
+      ],
+      "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG026",
+      "severity": "high",
+      "status": "fail",
+      "title": "Service units that others can change or that run from /tmp",
+      "fix": "Move the program to a directory of root, as /usr/local/sbin, and change the unit. chown root:root and chmod go-w each path listed.",
+      "evidence": [
+        "/etc/systemd/system/app.service.d/override.conf:4: ExecStartPre runs /tmp/pre",
+        "/etc/systemd/system/app.service: writable by its group (mode 0664, uid 0, gid 0)",
+        "/etc/systemd/system/app.service:7: ExecStart runs /tmp/app/run",
+        "/etc/systemd/system/app.service:8: ExecStart runs /dev/shm/x y"
+      ],
+      "evidence_total": 4,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG027",
+      "severity": "high",
+      "status": "fail",
+      "title": "Account lock after too many failed passwords",
+      "fix": "Add pam_faillock to the auth lines of each service, with preauth before the module that checks the password and authfail after it, and set deny in /etc/security/faillock.conf to a value from 1 to 5. On Debian and Ubuntu, a profile of pam-auth-update does it for all the services.",
+      "evidence": [
+        "/etc/pam.d/common-auth:1: pam_unix without a lock after too many failed passwords",
+        "/etc/pam.d/login:1: pam_faillock with deny=0",
+        "/etc/security/faillock.conf:1: deny = 20"
+      ],
+      "evidence_total": 3,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG028",
+      "severity": "medium",
+      "status": "fail",
+      "title": "ICMP redirects sent to other hosts",
+      "fix": "Set net.ipv4.conf.all.send_redirects and net.ipv4.conf.default.send_redirects to 0, and also the value of each interface listed, as sysctl.",
+      "evidence": [
+        "net.ipv4.conf.all.send_redirects = 1",
+        "net.ipv4.conf.default.send_redirects = 1"
+      ],
+      "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG029",
+      "severity": "medium",
+      "status": "fail",
+      "title": "Kernel modules for old file systems",
+      "fix": "For each module listed, as cramfs, add the lines install cramfs /bin/false and blacklist cramfs to a file as /etc/modprobe.d/old-fs.conf. Keep udf if the host reads DVDs or runs on Azure.",
+      "evidence": [
+        "/etc/modprobe.d: cramfs is not disabled",
+        "/etc/modprobe.d: freevxfs is not disabled",
+        "/etc/modprobe.d: hfs is not disabled",
+        "/etc/modprobe.d: hfsplus is not disabled",
+        "/etc/modprobe.d: jffs2 is not disabled",
+        "/etc/modprobe.d: udf is not disabled"
+      ],
+      "evidence_total": 6,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG030",
+      "severity": "high",
+      "status": "fail",
+      "title": "Services without encryption and /etc/hosts.equiv",
+      "fix": "Remove /etc/hosts.equiv and the packages of the services listed, or disable them in /etc/inetd.conf and with disable = yes in /etc/xinetd.d. Use SSH in their place.",
+      "evidence": [
+        "/etc/hosts.equiv: lets users of other hosts in without a password",
+        "/etc/inetd.conf:1: telnet is enabled",
+        "/etc/inetd.conf:2: rsh is enabled",
+        "/etc/xinetd.d/files:2: tftp is enabled"
+      ],
+      "evidence_total": 4,
+      "errors": [],
+      "errors_total": 0
+    }
+  ]
+}

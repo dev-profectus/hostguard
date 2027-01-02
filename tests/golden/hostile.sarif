@@ -141,6 +141,8 @@
         "score": 0,
         "complete": false,
         "root": "hostile",
+        "profile": "server",
+        "profileNotes": {},
         "summary": {"pass": 2, "fail": 7, "ignored": 0, "skipped": 1, "error": 20},
         "rules": {"HG001": "fail", "HG002": "fail", "HG003": "fail", "HG004": "error", "HG005": "fail", "HG006": "error", "HG007": "error", "HG008": "error", "HG009": "error", "HG010": "error", "HG011": "error", "HG012": "pass", "HG013": "fail", "HG014": "error", "HG015": "error", "HG016": "error", "HG017": "fail", "HG018": "fail", "HG019": "skipped", "HG020": "error", "HG021": "error", "HG022": "error", "HG023": "pass", "HG024": "error", "HG025": "error", "HG026": "error", "HG027": "error", "HG028": "error", "HG029": "error", "HG030": "error"}
       },

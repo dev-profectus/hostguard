@@ -1,5 +1,7 @@
 ## hostguard @VERSION@: `ssh-include`
 
+Profile: server
+
 Score: 36/100 | 4 passed, 5 failed, 0 ignored, 21 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |

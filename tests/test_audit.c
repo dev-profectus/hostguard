@@ -1338,6 +1338,39 @@ static void test_only(void)
     options.has_only = false;
 }
 
+/* What a container gets from its host. */
+#define OF_HOST " 8S 9S 10S 11S 13S 14S 15S 21S 24S 28S 29S"
+
+static void test_profiles(void)
+{
+    options.profile = HG_CONTAINER;
+    TREE("weak", "F" OF_HOST, HG_FORWARDING, "");
+    TREE("hardened", "P" OF_HOST, HG_OLD_FILE_SYSTEMS, "");
+    /* What is skipped is not read, so it has no errors. */
+    TREE("hostile", "E 1F 2F 3F 5F 12P 17F 18F 19S 23P" OF_HOST, HG_KERNEL_LEAKS, "");
+    options.live = true;
+    TREE("void", "S 1E 2E 20E", HG_BPF_KEXEC, "");
+    options.live = false;
+    options.ignored[HG_PTRACE] = true;
+    TREE("weak", "F" OF_HOST " 11I", HG_PTRACE, "");
+    options.ignored[HG_PTRACE] = false;
+
+    options.profile = HG_WORKSTATION;
+    TREE("weak", "F", HG_FORWARDING, "net.ipv6.conf.all.forwarding = 1");
+    TREE("weak", "F", HG_FILE_LINKS, "fs.protected_hardlinks = 0|fs.protected_symlinks = 0");
+    TREE("hardened", "P", HG_RULES, "");
+    CHANGE("proc/sys/net/ipv4/ip_forward", "1\n", "P", HG_FORWARDING, "");
+    CHANGE("proc/sys/net/ipv4/conf/eth0/forwarding", "1\n", "P", HG_FORWARDING, "");
+    CHANGE("proc/sys/net/ipv6/conf/all/forwarding", "1\n", "P 8F", HG_FORWARDING,
+           "net.ipv6.conf.all.forwarding = 1");
+    CHANGE("proc/sys/net/ipv4/ip_forward", "x\n", "P 8E", HG_FORWARDING,
+           "!/proc/sys/net/ipv4/ip_forward: not a number");
+    CHANGE("proc/sys/fs/suid_dumpable", "2\n", "P", HG_FILE_LINKS, "");
+    CHANGE("proc/sys/fs/suid_dumpable", "1\n", "P 15F", HG_FILE_LINKS, "fs.suid_dumpable = 1");
+    CHANGE("proc/sys/fs/suid_dumpable", "3\n", "P 15F", HG_FILE_LINKS, "fs.suid_dumpable = 3");
+    options.profile = HG_SERVER;
+}
+
 static void test_places_of_findings(void)
 {
     PLACES("weak", HG_TCP_LISTEN, "/proc/net/tcp|/proc/net/tcp|/proc/net/tcp6|/proc/net/tcp6");
@@ -1816,6 +1849,7 @@ void test_audit(void)
     test_whole_trees();
     test_places_of_findings();
     test_only();
+    test_profiles();
     test_network_rules();
     test_kernel_rules();
     test_redirects();

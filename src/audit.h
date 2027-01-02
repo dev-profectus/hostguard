@@ -17,6 +17,7 @@ struct hg_port {
 struct hg_options {
     /* The running system, where a missing /proc is a problem. A tree on disk has none. */
     bool live;
+    enum hg_profile profile;
     const struct hg_port *allowed;
     size_t allowed_len;
     bool has_only; /* run the rules in `only`, and not all of them */

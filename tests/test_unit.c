@@ -732,6 +732,35 @@ static bool is_plain(const char *text)
     return true;
 }
 
+static void test_profile(void)
+{
+    enum hg_profile profile = HG_WORKSTATION;
+    size_t skipped[HG_PROFILES] = {0};
+    size_t changed[HG_PROFILES] = {0};
+
+    CHECK(hg_profile_parse("server", &profile) && profile == HG_SERVER);
+    CHECK(hg_profile_parse("container", &profile) && profile == HG_CONTAINER);
+    CHECK(!hg_profile_parse("", &profile) && !hg_profile_parse("containers", &profile));
+    CHECK(!hg_profile_parse("CONTAINER", &profile) && profile == HG_CONTAINER);
+    CHECK(hg_profile_parse("workstation", &profile) && profile == HG_WORKSTATION);
+
+    for (size_t i = 0; i < HG_PROFILES; i++) {
+        CHECK(hg_profile_parse(hg_profile_name((enum hg_profile)i), &profile) && profile == i);
+        for (size_t j = 0; j < HG_RULES; j++) {
+            const char *note = hg_profile_note(profile, j);
+
+            skipped[i] += hg_profile_skips(profile, j) ? 1U : 0U;
+            changed[i] += note != NULL ? 1U : 0U;
+            /* Nothing is skipped without saying it, and the reports show the note as it is. */
+            CHECK(note != NULL || !hg_profile_skips(profile, j));
+            CHECK(note == NULL || (is_plain(note) && strpbrk(note, "`*[]<>|\\@#{}") == NULL));
+        }
+    }
+    CHECK(skipped[HG_SERVER] == 0 && changed[HG_SERVER] == 0);
+    CHECK(skipped[HG_CONTAINER] == 11 && changed[HG_CONTAINER] == 11);
+    CHECK(skipped[HG_WORKSTATION] == 0 && changed[HG_WORKSTATION] == 2);
+}
+
 static void test_explain(void)
 {
     static const struct hg_rule RULE = {
@@ -1282,6 +1311,7 @@ void test_unit(void)
     test_full_lists();
     test_full_units();
     test_escaping();
+    test_profile();
     test_explain();
     test_sarif();
 }

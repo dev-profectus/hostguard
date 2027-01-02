@@ -5,6 +5,7 @@
 #include <stddef.h>
 
 #include "findings.h"
+#include "profile.h"
 
 enum hg_severity { HG_LOW, HG_MEDIUM, HG_HIGH, HG_CRITICAL };
 
@@ -78,6 +79,7 @@ struct hg_result {
 
 struct hg_report {
     const char *root;
+    enum hg_profile profile;
     bool has_baseline;
     bool has_only; /* some rules were chosen, and the others are HG_NOT_RUN */
     struct hg_result results[HG_RULES];
@@ -91,7 +93,7 @@ const char *hg_status_name(enum hg_status status);
 
 /* Sets the status from the evidence and the errors. `applies` is false if there was nothing. */
 void hg_settle(struct hg_result *result, bool applies);
-/* Forgets what was found: for HG_IGNORED and HG_NOT_RUN. */
+/* Forgets what was found: for HG_IGNORED, HG_NOT_RUN and what the profile skips. */
 void hg_drop(struct hg_result *result, enum hg_status status);
 
 size_t hg_count(const struct hg_report *report, enum hg_status status);

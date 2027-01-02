@@ -3,6 +3,7 @@
   "tool": "hostguard",
   "tool_version": "@VERSION@",
   "root": "hardened",
+  "profile": "server",
   "score": 100,
   "complete": true,
   "summary": {"pass": 30, "fail": 0, "ignored": 0, "skipped": 0, "error": 0},

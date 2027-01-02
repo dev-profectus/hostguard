@@ -21,6 +21,7 @@ static const char USAGE[] =
     "  --fail-on <severity>    none, low, medium, high or critical (default: high)\n"
     "  --allow-listen <port>   Port that may listen on every interface, as tcp/22 or udp/53;\n"
     "                          can be repeated\n"
+    "  --profile <profile>     server, container or workstation (default: server)\n"
     "  --only <rule>[,<rule>]  Run only these rules, as HG005 or HG005,HG007; can be repeated\n"
     "  --ignore <rule>         Accept the risk of a rule, as HG008; can be repeated\n"
     "  --baseline <file>       Accept the findings of an earlier report in JSON: only new ones\n"
@@ -140,6 +141,11 @@ static int set_option(struct arguments *arguments, const char *name, const char 
                    ? 0
                    : usage_error("unknown severity", value);
     }
+    if (strcmp(name, "--profile") == 0) {
+        return hg_profile_parse(value, &arguments->options.profile)
+                   ? 0
+                   : usage_error("unknown profile", value);
+    }
     if (strcmp(name, "--allow-listen") == 0) {
         struct hg_port port;
 
@@ -178,7 +184,7 @@ static int set_option(struct arguments *arguments, const char *name, const char 
 static bool takes_value(const char *name)
 {
     static const char *const NAMES[] = {"--root", "--format", "--fail-on", "--allow-listen",
-                                        "--only", "--ignore", "--baseline",
+                                        "--only", "--ignore", "--baseline", "--profile",
                                         "--explain"};
 
     for (size_t i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]); i++) {

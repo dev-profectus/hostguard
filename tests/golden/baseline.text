@@ -1,4 +1,5 @@
 hostguard @VERSION@ - weak
+Profile: server
 
 FAIL     HG001  medium    TCP sockets on every interface
            - tcp 0.0.0.0:8080

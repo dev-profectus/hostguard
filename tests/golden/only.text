@@ -1,4 +1,5 @@
 hostguard @VERSION@ - weak
+Profile: server
 
 BASELINE HG005  high      SSH root login
            = /etc/ssh/sshd_config:1: PermitRootLogin yes

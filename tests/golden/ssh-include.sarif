@@ -53,6 +53,8 @@
         "score": 36,
         "complete": true,
         "root": "ssh-include",
+        "profile": "server",
+        "profileNotes": {},
         "summary": {"pass": 4, "fail": 5, "ignored": 0, "skipped": 21, "error": 0},
         "rules": {"HG001": "skipped", "HG002": "skipped", "HG003": "skipped", "HG004": "pass", "HG005": "fail", "HG006": "fail", "HG007": "fail", "HG008": "skipped", "HG009": "skipped", "HG010": "skipped", "HG011": "skipped", "HG012": "pass", "HG013": "skipped", "HG014": "skipped", "HG015": "skipped", "HG016": "fail", "HG017": "skipped", "HG018": "skipped", "HG019": "skipped", "HG020": "skipped", "HG021": "skipped", "HG022": "skipped", "HG023": "pass", "HG024": "skipped", "HG025": "fail", "HG026": "skipped", "HG027": "skipped", "HG028": "skipped", "HG029": "skipped", "HG030": "pass"}
       },

@@ -1,4 +1,5 @@
 hostguard @VERSION@ - hardened
+Profile: server
 
 PASS     HG001  medium    TCP sockets on every interface
 PASS     HG002  low       UDP sockets on every interface
