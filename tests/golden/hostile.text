@@ -144,6 +144,15 @@ ERROR    HG032  medium    Bogus ICMP errors and IPv6 router advertisements
            ! /proc/sys/net/ipv6/conf/default/accept_ra: not a number
            ! /proc/sys/net/ipv6/conf/eth0/disable_ipv6: not a number
 SKIPPED  HG033  high      Permissions of the private SSH host keys
+ERROR    HG034  medium    SSH user environment and log level
+           ! /etc/ssh/self.conf: too many nested Include levels
+           ! /etc/ssh/self.conf:1: too many included files
+           ! /etc/ssh/sshd_config:2: Include of a path that is not supported
+           ! /etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported
+           ! /etc/ssh/sshd_config:3: unbalanced quotes
+           ! /etc/ssh/sshd_config:4: sshd does not accept this value
+           ! /etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block
+           ! /etc/ssh/sshd_config:7: sshd does not accept this value
 
-Score: 0/100 | 2 passed, 8 failed, 0 ignored, 2 skipped, 21 with errors
+Score: 0/100 | 2 passed, 8 failed, 0 ignored, 2 skipped, 22 with errors
 Incomplete: something could not be read, so the score is not final. Was it run as root?

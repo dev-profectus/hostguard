@@ -6,7 +6,7 @@
   "profile": "server",
   "score": 0,
   "complete": false,
-  "summary": {"pass": 2, "fail": 8, "ignored": 0, "skipped": 2, "error": 21},
+  "summary": {"pass": 2, "fail": 8, "ignored": 0, "skipped": 2, "error": 22},
   "rules": [
     {
       "id": "HG001",
@@ -508,6 +508,26 @@
       "evidence_total": 0,
       "errors": [],
       "errors_total": 0
+    },
+    {
+      "id": "HG034",
+      "severity": "medium",
+      "status": "error",
+      "title": "SSH user environment and log level",
+      "fix": "Set PermitUserEnvironment no and LogLevel INFO or VERBOSE.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/etc/ssh/self.conf: too many nested Include levels",
+        "/etc/ssh/self.conf:1: too many included files",
+        "/etc/ssh/sshd_config:2: Include of a path that is not supported",
+        "/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported",
+        "/etc/ssh/sshd_config:3: unbalanced quotes",
+        "/etc/ssh/sshd_config:4: sshd does not accept this value",
+        "/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block",
+        "/etc/ssh/sshd_config:7: sshd does not accept this value"
+      ],
+      "errors_total": 8
     }
   ]
 }

@@ -2,7 +2,7 @@
 
 Profile: workstation
 
-Score: 0/100 | 0 passed, 33 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 0/100 | 0 passed, 34 failed, 0 ignored, 0 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -39,6 +39,7 @@ Score: 0/100 | 0 passed, 33 failed, 0 ignored, 0 skipped, 0 with errors
 | HG031 | high | fail | System accounts with a login shell |
 | HG032 | medium | fail | Bogus ICMP errors and IPv6 router advertisements |
 | HG033 | high | fail | Permissions of the private SSH host keys |
+| HG034 | medium | fail | SSH user environment and log level |
 
 - HG008, workstation: IPv4 forwarding is accepted, as containers and virtual machines need it
 - HG015, workstation: fs.suid_dumpable = 2 is accepted, as systemd-coredump needs it
@@ -293,3 +294,10 @@ Set net.ipv4.icmp_ignore_bogus_error_responses = 1, and net.ipv6.conf.all.accept
 - `/etc/ssh/ssh_host_rsa_key: open to every user (mode 0644, uid 0, gid 0)`
 
 chown root:root and chmod 600 each file listed. If other users could read one, delete it with its .pub file, run ssh-keygen -A and restart sshd, as a key that was seen is no longer secret.
+
+### HG034: SSH user environment and log level
+
+- `/etc/ssh/sshd_config:8: PermitUserEnvironment yes`
+- `/etc/ssh/sshd_config:9: LogLevel QUIET`
+
+Set PermitUserEnvironment no and LogLevel INFO or VERBOSE.

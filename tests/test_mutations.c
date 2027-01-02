@@ -146,6 +146,7 @@ void test_mutations(void)
         "PasswordAuthentication = no\n"
         "AllowTcpForwarding all\n"
         "MaxAuthTries 6\nLoginGraceTime 1m30s\nClientAliveInterval 2h\n"
+        "PermitUserEnvironment LANG,LC_*\nLogLevel Debug1\n"
         "Match User 'a b' Address 10.0.0.0/8\n\tPermitEmptyPasswords yes\n"
         "Match all\nUsePAM yes\n";
     static const char SUDOERS[] =

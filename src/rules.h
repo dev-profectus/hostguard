@@ -44,6 +44,7 @@ enum hg_rule_index {
     HG_SYSTEM_SHELLS,
     HG_ROUTER_ADS,
     HG_HOST_KEYS,
+    HG_SSH_SESSIONS,
     HG_RULES
 };
 

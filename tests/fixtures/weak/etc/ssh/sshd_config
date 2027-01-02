@@ -5,3 +5,5 @@ UsePAM yes
 X11Forwarding yes
 MaxAuthTries 10
 LoginGraceTime 2m
+PermitUserEnvironment yes
+LogLevel QUIET

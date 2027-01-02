@@ -6,7 +6,7 @@
   "profile": "server",
   "score": 36,
   "complete": true,
-  "summary": {"pass": 4, "fail": 5, "ignored": 0, "skipped": 24, "error": 0},
+  "summary": {"pass": 5, "fail": 5, "ignored": 0, "skipped": 24, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -379,6 +379,17 @@
       "status": "skipped",
       "title": "Permissions of the private SSH host keys",
       "fix": "chown root:root and chmod 600 each file listed. If other users could read one, delete it with its .pub file, run ssh-keygen -A and restart sshd, as a key that was seen is no longer secret.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG034",
+      "severity": "medium",
+      "status": "pass",
+      "title": "SSH user environment and log level",
+      "fix": "Set PermitUserEnvironment no and LogLevel INFO or VERBOSE.",
       "evidence": [],
       "evidence_total": 0,
       "errors": [],

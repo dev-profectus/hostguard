@@ -20,6 +20,8 @@ static const struct {
     {"maxauthtries", HG_SSH_MAX_TRIES},
     {"logingracetime", HG_SSH_GRACE},
     {"clientaliveinterval", HG_SSH_ALIVE},
+    {"permituserenvironment", HG_SSH_ENVIRONMENT},
+    {"loglevel", HG_SSH_LOG_LEVEL},
     {"challengeresponseauthentication", HG_SSH_KBD_INTERACTIVE},
     {"skeyauthentication", HG_SSH_KBD_INTERACTIVE},
 };
@@ -221,6 +223,29 @@ static bool parse_time(const char *text, long *value)
     return true;
 }
 
+static const char *const LOG_LEVELS[] = {"QUIET", "FATAL", "ERROR", [HG_SSH_INFO] = "INFO",
+                                         [HG_SSH_VERBOSE] = "VERBOSE", "DEBUG", "DEBUG1",
+                                         "DEBUG2", "DEBUG3"};
+
+const char *hg_ssh_log_level(long value)
+{
+    return LOG_LEVELS[value];
+}
+
+static bool parse_log_level(const char *text, long *value)
+{
+    static const char *const LOWER[] = {"quiet", "fatal",  "error",  "info",  "verbose",
+                                        "debug", "debug1", "debug2", "debug3"};
+
+    for (size_t i = 0; i < sizeof(LOWER) / sizeof(LOWER[0]); i++) {
+        if (same_word(text, LOWER[i])) {
+            *value = (long)i;
+            return true;
+        }
+    }
+    return false;
+}
+
 /* False if sshd does not accept `text` for `key`. */
 static bool parse_value(enum hg_ssh_key key, const char *text, long *value)
 {
@@ -229,6 +254,13 @@ static bool parse_value(enum hg_ssh_key key, const char *text, long *value)
     }
     if (key == HG_SSH_GRACE || key == HG_SSH_ALIVE) {
         return parse_time(text, value);
+    }
+    if (key == HG_SSH_LOG_LEVEL) {
+        return parse_log_level(text, value);
+    }
+    if (key == HG_SSH_ENVIRONMENT) { /* only here, "YES" is not "yes" but the name of a variable */
+        *value = strcmp(text, "yes") == 0 ? 1 : (strcmp(text, "no") == 0 ? 0 : HG_SSH_LIST);
+        return *text != '\0';
     }
     *value = same_word(text, "yes") ? 1 : 0;
     if (*value == 1 || same_word(text, "no")) {
@@ -243,6 +275,21 @@ static bool parse_value(enum hg_ssh_key key, const char *text, long *value)
             same_word(text, "forced-commands-only"));
 }
 
+/* What is wrong with `key` inside a Match block, or NULL if sshd accepts it there. */
+static const char *match_problem(enum hg_ssh_key key)
+{
+    switch (key) {
+    case HG_SSH_USE_PAM:
+        return "sshd does not accept UsePAM inside a Match block";
+    case HG_SSH_GRACE:
+        return "sshd does not accept LoginGraceTime inside a Match block";
+    case HG_SSH_ENVIRONMENT:
+        return "sshd does not accept PermitUserEnvironment inside a Match block";
+    default:
+        return NULL;
+    }
+}
+
 static void set_option(struct hg_ssh *ssh, enum hg_ssh_key key, const struct hg_list *arguments,
                        const struct context *in)
 {
@@ -254,12 +301,9 @@ static void set_option(struct hg_ssh *ssh, enum hg_ssh_key key, const struct hg_
         hg_config_error(&ssh->errors, in->at, "sshd does not accept this value");
         return;
     }
-    if (key == HG_SSH_USE_PAM || key == HG_SSH_GRACE) {
+    if (match_problem(key) != NULL) {
         if (scope == HG_SSH_MATCH) {
-            hg_config_error(&ssh->errors, in->at,
-                            key == HG_SSH_GRACE
-                                ? "sshd does not accept LoginGraceTime inside a Match block"
-                                : "sshd does not accept UsePAM inside a Match block");
+            hg_config_error(&ssh->errors, in->at, match_problem(key));
             return;
         }
         scope = HG_SSH_GLOBAL; /* it is not set again for each connection */

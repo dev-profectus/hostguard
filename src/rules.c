@@ -292,6 +292,15 @@ const struct hg_rule hg_rules[HG_RULES] = {
                       "there.",
                       "5.1.2",
                       "CWE-732: Incorrect Permission Assignment for Critical Resource"},
+    [HG_SSH_SESSIONS] = {"HG034", HG_MEDIUM, "SSH user environment and log level",
+                         "Set PermitUserEnvironment no and LogLevel INFO or VERBOSE.",
+                         "With PermitUserEnvironment, a user sets variables such as LD_PRELOAD "
+                         "for the sessions of their account, also where a forced command should "
+                         "be all that runs. Below INFO, sshd does not log who logged in, and the "
+                         "DEBUG levels log private data of the users.",
+                         "5.1.14, 5.1.21",
+                         "CWE-15: External Control of System or Configuration Setting; CWE-778: "
+                         "Insufficient Logging"},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

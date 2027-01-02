@@ -21,8 +21,15 @@ enum hg_ssh_key {
     HG_SSH_MAX_TRIES,
     HG_SSH_GRACE,
     HG_SSH_ALIVE,
+    HG_SSH_ENVIRONMENT,
+    HG_SSH_LOG_LEVEL,
     HG_SSH_KEYS
 };
+
+#define HG_SSH_LIST 2
+/* LogLevel INFO and VERBOSE: the ones before log less, and the ones after private data. */
+#define HG_SSH_INFO 3
+#define HG_SSH_VERBOSE 4
 
 enum hg_ssh_scope {
     HG_SSH_GLOBAL,
@@ -34,7 +41,8 @@ struct hg_ssh_setting {
     enum hg_ssh_key key;
     enum hg_ssh_scope scope;
     long value; /* "yes" is 1, as is "all", and any other word 0. MaxAuthTries has a number,
-                * and LoginGraceTime and ClientAliveInterval have seconds */
+                * LoginGraceTime and ClientAliveInterval have seconds, LogLevel has the position
+                * of its name and a list in PermitUserEnvironment is HG_SSH_LIST */
     const char *match; /* what its Match block selects, as it is written, or NULL outside */
     const char *file;
     size_t line;
@@ -69,6 +77,8 @@ void hg_ssh_parse(struct hg_ssh *ssh, const char *file, const char *text, size_t
                   unsigned depth, enum hg_ssh_scope scope);
 /* The value for the connections that no Match block selects, or NULL. */
 const struct hg_ssh_setting *hg_ssh_find(const struct hg_ssh *ssh, enum hg_ssh_key key);
+/* The name of a value of LogLevel. */
+const char *hg_ssh_log_level(long value);
 void hg_ssh_free(struct hg_ssh *ssh);
 
 #endif

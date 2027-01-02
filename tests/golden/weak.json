@@ -6,7 +6,7 @@
   "profile": "server",
   "score": 0,
   "complete": true,
-  "summary": {"pass": 0, "fail": 33, "ignored": 0, "skipped": 0, "error": 0},
+  "summary": {"pass": 0, "fail": 34, "ignored": 0, "skipped": 0, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -489,6 +489,20 @@
         "/etc/ssh/ssh_host_rsa_key: open to every user (mode 0644, uid 0, gid 0)"
       ],
       "evidence_total": 1,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG034",
+      "severity": "medium",
+      "status": "fail",
+      "title": "SSH user environment and log level",
+      "fix": "Set PermitUserEnvironment no and LogLevel INFO or VERBOSE.",
+      "evidence": [
+        "/etc/ssh/sshd_config:8: PermitUserEnvironment yes",
+        "/etc/ssh/sshd_config:9: LogLevel QUIET"
+      ],
+      "evidence_total": 2,
       "errors": [],
       "errors_total": 0
     }

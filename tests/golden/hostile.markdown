@@ -2,7 +2,7 @@
 
 Profile: server
 
-Score: 0/100 | 2 passed, 8 failed, 0 ignored, 2 skipped, 21 with errors
+Score: 0/100 | 2 passed, 8 failed, 0 ignored, 2 skipped, 22 with errors
 
 Incomplete: something could not be read, so the score is not final. Was it run as root?
 
@@ -41,6 +41,7 @@ Incomplete: something could not be read, so the score is not final. Was it run a
 | HG031 | high | fail | System accounts with a login shell |
 | HG032 | medium | error | Bogus ICMP errors and IPv6 router advertisements |
 | HG033 | high | skipped | Permissions of the private SSH host keys |
+| HG034 | medium | error | SSH user environment and log level |
 
 ### HG001: TCP sockets on every interface
 
@@ -246,3 +247,14 @@ Give each account listed /usr/sbin/nologin as its shell, with usermod -s, or a U
 - Error: `/proc/sys/net/ipv6/conf/all/forwarding: not a number`
 - Error: `/proc/sys/net/ipv6/conf/default/accept_ra: not a number`
 - Error: `/proc/sys/net/ipv6/conf/eth0/disable_ipv6: not a number`
+
+### HG034: SSH user environment and log level
+
+- Error: `/etc/ssh/self.conf: too many nested Include levels`
+- Error: `/etc/ssh/self.conf:1: too many included files`
+- Error: `/etc/ssh/sshd_config:2: Include of a path that is not supported`
+- Error: `/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported`
+- Error: `/etc/ssh/sshd_config:3: unbalanced quotes`
+- Error: `/etc/ssh/sshd_config:4: sshd does not accept this value`
+- Error: `/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block`
+- Error: `/etc/ssh/sshd_config:7: sshd does not accept this value`

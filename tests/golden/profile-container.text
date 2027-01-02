@@ -122,5 +122,9 @@ SKIPPED  HG032  medium    Bogus ICMP errors and IPv6 router advertisements
 FAIL     HG033  high      Permissions of the private SSH host keys
            - /etc/ssh/ssh_host_rsa_key: open to every user (mode 0644, uid 0, gid 0)
            > chown root:root and chmod 600 each file listed. If other users could read one, delete it with its .pub file, run ssh-keygen -A and restart sshd, as a key that was seen is no longer secret.
+FAIL     HG034  medium    SSH user environment and log level
+           - /etc/ssh/sshd_config:8: PermitUserEnvironment yes
+           - /etc/ssh/sshd_config:9: LogLevel QUIET
+           > Set PermitUserEnvironment no and LogLevel INFO or VERBOSE.
 
-Score: 0/100 | 0 passed, 21 failed, 0 ignored, 12 skipped, 0 with errors
+Score: 0/100 | 0 passed, 22 failed, 0 ignored, 12 skipped, 0 with errors

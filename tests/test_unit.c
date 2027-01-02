@@ -140,7 +140,7 @@ static void check_ssh(const char *text, size_t len, const char *expected, int li
 {
     static const char *const NAMES[] = {"root", "password", "kbd",     "empty", "pam",
                                         "x11",  "tcp",      "disable", "tries",
-                                        "grace", "alive"};
+                                        "grace", "alive", "env", "log"};
     static const char *const SCOPES[] = {"", "@", "*"};
     struct hg_ssh ssh = {.include = include_memory};
     struct hg_buf got = {0};
@@ -221,6 +221,17 @@ static void test_ssh(void)
     SSH("MaxAuthTries \"\"\n", "!c:1: " REFUSED);
     SSH("MaxAuthTries yes\n", "!c:1: " REFUSED);
     SSH("PermitRootLogin 1\n", "!c:1: " REFUSED);
+    SSH("PermitUserEnvironment yes\nLogLevel quiet\n", "env+c:1 log-c:2");
+    SSH("PermitUserEnvironment no\nLogLevel FATAL\n", "env-c:1 log+c:2");
+    SSH("PermitUserEnvironment NO\nLogLevel Debug3\n", "env+c:1 log+c:2"); /* a list */
+    SSH("PermitUserEnvironment \"\"\nLogLevel \"\"\n", "!c:1: " REFUSED "|c:2: " REFUSED);
+    SSH("PermitUserEnvironment\nLogLevel\n", "!c:1: " REFUSED "|c:2: " REFUSED);
+    SSH("PermitUserEnvironment A B\nLogLevel INFO INFO\n", "!c:1: " REFUSED "|c:2: " REFUSED);
+    SSH("LogLevel DEBUG4\nLogLevel 3\nLogLevel yes\nLogLevel SILENT\n",
+        "!c:1: " REFUSED "|c:2: " REFUSED "|c:3: " REFUSED "|c:4: " REFUSED);
+    SSH("Match all\nPermitUserEnvironment yes\nLogLevel INFO\n", "env+c:2 log+@c:3");
+    SSH("Match User a\nLogLevel INFO\nPermitUserEnvironment no\n",
+        "log+*c:2!c:3: sshd does not accept PermitUserEnvironment inside a Match block");
     SSH("PermitEmptyPasswords yes\nUsePAM yes\nPasswordAuthentication no\n",
         "empty+c:1 pam+c:2 password-c:3");
 
@@ -289,6 +300,28 @@ static void check_time(const char *value, long expected, int line)
 }
 
 #define TIME(value, expected) check_time(value, expected, __LINE__)
+
+static void test_ssh_levels(void)
+{
+    static const char *const NAMES[] = {"QUIET", "FATAL",  "ERROR",  "INFO",  "VERBOSE",
+                                        "DEBUG", "DEBUG1", "DEBUG2", "DEBUG3"};
+
+    for (size_t i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]); i++) {
+        struct hg_ssh ssh = {.include = include_memory};
+        struct hg_buf text = {0};
+
+        hg_buf_str(&text, "LogLevel ");
+        hg_buf_str(&text, NAMES[i]);
+        hg_ssh_parse(&ssh, "c", text.data, text.len, 0, HG_SSH_GLOBAL);
+        CHECK_NUMBER(ssh.len, 1);
+        CHECK_NUMBER(ssh.items[0].value, (long)i);
+        CHECK_TEXT(hg_ssh_log_level(ssh.items[0].value), NAMES[i]);
+        hg_ssh_free(&ssh);
+        hg_buf_free(&text);
+    }
+    CHECK_TEXT(hg_ssh_log_level(HG_SSH_INFO), "INFO");
+    CHECK_TEXT(hg_ssh_log_level(HG_SSH_VERBOSE), "VERBOSE");
+}
 
 static void test_ssh_times(void)
 {
@@ -1391,6 +1424,7 @@ void test_unit(void)
     test_sockets();
     test_ssh();
     test_ssh_times();
+    test_ssh_levels();
     test_permissions();
     test_replaceable();
     test_passwd();

@@ -2,7 +2,7 @@
 
 Profile: server
 
-Score: 0/100 | 0 passed, 31 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
+Score: 0/100 | 0 passed, 32 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -39,6 +39,7 @@ Score: 0/100 | 0 passed, 31 failed, 0 ignored, 0 skipped, 0 with errors, 2 in th
 | HG031 | high | fail | System accounts with a login shell |
 | HG032 | medium | fail | Bogus ICMP errors and IPv6 router advertisements |
 | HG033 | high | fail | Permissions of the private SSH host keys |
+| HG034 | medium | fail | SSH user environment and log level |
 
 ### HG001: TCP sockets on every interface
 
@@ -288,3 +289,10 @@ Set net.ipv4.icmp_ignore_bogus_error_responses = 1, and net.ipv6.conf.all.accept
 - `/etc/ssh/ssh_host_rsa_key: open to every user (mode 0644, uid 0, gid 0)`
 
 chown root:root and chmod 600 each file listed. If other users could read one, delete it with its .pub file, run ssh-keygen -A and restart sshd, as a key that was seen is no longer secret.
+
+### HG034: SSH user environment and log level
+
+- `/etc/ssh/sshd_config:8: PermitUserEnvironment yes`
+- `/etc/ssh/sshd_config:9: LogLevel QUIET`
+
+Set PermitUserEnvironment no and LogLevel INFO or VERBOSE.
