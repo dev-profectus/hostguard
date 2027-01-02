@@ -5,7 +5,7 @@
   "root": "weak",
   "score": 0,
   "complete": true,
-  "summary": {"pass": 0, "fail": 28, "ignored": 0, "skipped": 0, "error": 0},
+  "summary": {"pass": 0, "fail": 29, "ignored": 0, "skipped": 0, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -412,6 +412,24 @@
         "net.ipv4.conf.default.send_redirects = 1"
       ],
       "evidence_total": 2,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG029",
+      "severity": "medium",
+      "status": "fail",
+      "title": "Kernel modules for old file systems",
+      "fix": "For each module listed, as cramfs, add the lines install cramfs /bin/false and blacklist cramfs to a file as /etc/modprobe.d/old-fs.conf. Keep udf if the host reads DVDs or runs on Azure.",
+      "evidence": [
+        "/etc/modprobe.d: cramfs is not disabled",
+        "/etc/modprobe.d: freevxfs is not disabled",
+        "/etc/modprobe.d: hfs is not disabled",
+        "/etc/modprobe.d: hfsplus is not disabled",
+        "/etc/modprobe.d: jffs2 is not disabled",
+        "/etc/modprobe.d: udf is not disabled"
+      ],
+      "evidence_total": 6,
       "errors": [],
       "errors_total": 0
     }

@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `weak`
 
-Score: 0/100 | 0 passed, 26 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
+Score: 0/100 | 0 passed, 27 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -32,6 +32,7 @@ Score: 0/100 | 0 passed, 26 failed, 0 ignored, 0 skipped, 0 with errors, 2 in th
 | HG026 | high | fail | Service units that others can change or that run from /tmp |
 | HG027 | high | fail | Account lock after too many failed passwords |
 | HG028 | medium | fail | ICMP redirects sent to other hosts |
+| HG029 | medium | fail | Kernel modules for old file systems |
 
 ### HG001: TCP sockets on every interface
 
@@ -240,3 +241,14 @@ Add pam_faillock to the auth lines of each service, with preauth before the modu
 - `net.ipv4.conf.default.send_redirects = 1`
 
 Set net.ipv4.conf.all.send_redirects and net.ipv4.conf.default.send_redirects to 0, and also the value of each interface listed, as sysctl.
+
+### HG029: Kernel modules for old file systems
+
+- `/etc/modprobe.d: cramfs is not disabled`
+- `/etc/modprobe.d: freevxfs is not disabled`
+- `/etc/modprobe.d: hfs is not disabled`
+- `/etc/modprobe.d: hfsplus is not disabled`
+- `/etc/modprobe.d: jffs2 is not disabled`
+- `/etc/modprobe.d: udf is not disabled`
+
+For each module listed, as cramfs, add the lines install cramfs /bin/false and blacklist cramfs to a file as /etc/modprobe.d/old-fs.conf. Keep udf if the host reads DVDs or runs on Azure.

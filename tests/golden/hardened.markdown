@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `hardened`
 
-Score: 100/100 | 28 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 100/100 | 29 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -32,3 +32,4 @@ Score: 100/100 | 28 passed, 0 failed, 0 ignored, 0 skipped, 0 with errors
 | HG026 | high | pass | Service units that others can change or that run from /tmp |
 | HG027 | high | pass | Account lock after too many failed passwords |
 | HG028 | medium | pass | ICMP redirects sent to other hosts |
+| HG029 | medium | pass | Kernel modules for old file systems |

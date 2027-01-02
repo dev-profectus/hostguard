@@ -5,7 +5,7 @@
   "root": "hostile",
   "score": 0,
   "complete": false,
-  "summary": {"pass": 2, "fail": 7, "ignored": 0, "skipped": 1, "error": 18},
+  "summary": {"pass": 2, "fail": 7, "ignored": 0, "skipped": 1, "error": 19},
   "rules": [
     {
       "id": "HG001",
@@ -433,6 +433,19 @@
       "evidence_total": 0,
       "errors": [
         "/proc/sys/net/ipv4/conf/all/send_redirects: not a number"
+      ],
+      "errors_total": 1
+    },
+    {
+      "id": "HG029",
+      "severity": "medium",
+      "status": "error",
+      "title": "Kernel modules for old file systems",
+      "fix": "For each module listed, as cramfs, add the lines install cramfs /bin/false and blacklist cramfs to a file as /etc/modprobe.d/old-fs.conf. Keep udf if the host reads DVDs or runs on Azure.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/etc/modprobe.d/a.conf: contains NUL bytes"
       ],
       "errors_total": 1
     }

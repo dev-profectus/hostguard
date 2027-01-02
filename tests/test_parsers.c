@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "modprobe.h"
 #include "pam.h"
 #include "test.h"
 
@@ -282,8 +283,78 @@ static void test_faillock(void)
     hg_buf_free(&text);
 }
 
+/* `expected` has an x for each file system that is disabled, in the order of hg_old_fs. */
+static void check_modprobe(const char *text, const char *expected, const char *wrong, int line)
+{
+    struct hg_modprobe state = {0};
+    struct hg_findings evidence = {0};
+    struct hg_findings errors = {0};
+    char got[HG_OLD_FS + 1] = {0};
+
+    hg_modprobe_parse(&state, "m", text, strlen(text), &errors);
+    for (size_t i = 0; i < HG_OLD_FS; i++) {
+        got[i] = hg_modprobe_disables(&state, i) ? 'x' : '-';
+    }
+    test_text(got, expected, __FILE__, line);
+    check_found(&evidence, &errors, wrong, line);
+}
+
+#define MODPROBE(text, expected) check_modprobe(text, expected, "", __LINE__)
+
+static void test_modprobe(void)
+{
+    struct hg_modprobe state = {0};
+    struct hg_findings evidence = {0};
+    struct hg_findings errors = {0};
+    struct hg_buf text = {0};
+
+    MODPROBE("", "------");
+    MODPROBE("blacklist cramfs\n", "x-----");
+    MODPROBE("\tblacklist\t hfs  # a\nblacklist hfsplus", "--xx--");
+    MODPROBE("#blacklist cramfs\n# blacklist cramfs\nblacklist\nBlacklist cramfs\n", "------");
+    MODPROBE("blacklist cramfs2\nblacklist cram\nblacklist cram*\nblacklist /cramfs\n",
+             "------");
+    MODPROBE("alias cramfs off\noptions udf a=1\nremove udf /bin/false\n", "------");
+
+    MODPROBE("install cramfs /bin/false\ninstall freevxfs /bin/true\n"
+             "install hfs /usr/bin/false\ninstall hfsplus  /usr/bin/true \t\n"
+             "install jffs2 /bin/false # a\ninstall udf /bin/false #a\n", "xxxxxx");
+    MODPROBE("install cramfs /bin/false; insmod cramfs\ninstall freevxfs /bin/false || insmod a\n"
+             "install hfs /bin/falsey\ninstall hfsplus bin/false\ninstall jffs2\n"
+             "install udf /bin/false#a\n", "------");
+    /* A command that loads it, in any place, can be the one that runs. */
+    MODPROBE("install udf /bin/false\ninstall u* /sbin/modprobe -i udf\n", "------");
+    MODPROBE("install udf /bin/false\ninstall udf \n", "-----x");
+    MODPROBE("install u* /sbin/modprobe -i udf\nblacklist udf\n", "-----x");
+    MODPROBE("install hfs* /bin/false\ninstall ?df /bin/false\ninstall [a-c]* /bin/false\n",
+             "x-xx-x");
+    /* A backslash joins two lines, and is nothing in the middle of one. */
+    MODPROBE("install \\\ncramfs\\\n /bin/false\nblack\\list u\\\ndf\nblacklist hfs\\", "x-x--x");
+    MODPROBE("# a \\\nblacklist udf\n", "------");
+
+    hg_modprobe_parse(&state, "m", "blacklist udf\n\0", 15, &errors);
+    check_found(&evidence, &errors, "!m: contains NUL bytes", __LINE__);
+    CHECK(!hg_modprobe_disables(&state, 5));
+    hg_modprobe_parse(&state, "m", NULL, 0, &errors);
+    hg_buf_str(&text, "\\\n\ninstall ");
+    for (size_t i = 0; i < 255; i++) {
+        hg_buf_str(&text, "*");
+    }
+    hg_buf_str(&text, " /bin/false\n");
+    check_modprobe(text.data, "xxxxxx", "", __LINE__);
+    hg_buf_free(&text);
+    hg_buf_str(&text, "\\\n\ninstall *");
+    for (size_t i = 0; i < 255; i++) {
+        hg_buf_str(&text, "*");
+    }
+    hg_buf_str(&text, " /bin/false\n");
+    check_modprobe(text.data, "------", "!m:3: install with a name that is too long", __LINE__);
+    hg_buf_free(&text);
+}
+
 void test_parsers(void)
 {
+    test_modprobe();
     test_pam_locks();
     test_pam_lines();
     test_pam_deny();

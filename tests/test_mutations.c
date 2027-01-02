@@ -4,6 +4,7 @@
 
 #include "baseline.h"
 #include "logindefs.h"
+#include "modprobe.h"
 #include "mounts.h"
 #include "netlisten.h"
 #include "pam.h"
@@ -170,6 +171,9 @@ void test_mutations(void)
         "auth\trequired \\\n pam_unix.so # b\nauth include b\n@include c\n"
         "auth [default=die] pam_tally2.so deny=5\nsession [a=\\]] b\n";
     static const char FAILLOCK[] = "# a\ndeny = 3\ndeny=10 # b\n deny 5\nunlock_time = 600\n";
+    static const char MODPROBE[] =
+        "# a\ninstall cramfs /bin/false\ninstall [a-h]* /bin/true # b\n"
+        "blacklist \\\nudf\ninstall j?f\\s2 \\ /usr/bin/false\n";
     size_t bad = 0;
 
     for (unsigned round = 0; round < ROUNDS; round++) {
@@ -184,6 +188,7 @@ void test_mutations(void)
         struct hg_buf json = {0};
         struct hg_baseline baseline = {0};
         struct hg_mount mount;
+        struct hg_modprobe modules = {0};
         struct hg_pam pam = {.evidence = &evidence, .errors = &errors};
         size_t line;
         uint32_t gid = 0;
@@ -270,6 +275,12 @@ void test_mutations(void)
         bad += evidence.len > 1 ? 1U : 0U;
         hg_findings_free(&errors);
         hg_findings_free(&evidence);
+        free(text);
+
+        text = mutate(MODPROBE, &len);
+        hg_modprobe_parse(&modules, "modprobe", text, len, &errors);
+        bad += misplaced(&errors, "modprobe");
+        hg_findings_free(&errors);
         free(text);
 
         text = mutate(GROUP, &len);

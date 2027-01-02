@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "logindefs.h"
+#include "modprobe.h"
 #include "mounts.h"
 #include "pam.h"
 #include "passwd.h"
@@ -1049,6 +1050,87 @@ static void audit_file(const struct audit *audit, enum hg_rule_index rule, const
     hg_settle(result, io != HG_IO_MISSING);
 }
 
+/* --- HG029 --- */
+
+/* In the order of kmod: a file hides the ones with its name in the next directories. */
+static const char *const MODPROBE_DIRS[] = {"/etc/modprobe.d/", "/run/modprobe.d/",
+                                            "/usr/local/lib/modprobe.d/",
+                                            "/usr/lib/modprobe.d/", "/lib/modprobe.d/"};
+
+#define MODPROBE_DIRS_LEN (sizeof(MODPROBE_DIRS) / sizeof(MODPROBE_DIRS[0]))
+
+static bool has_name(const struct hg_list *names, const char *name)
+{
+    for (size_t i = 0; i < names->len; i++) {
+        if (strcmp(names->items[i], name) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool read_modprobe(struct config *config, struct hg_modprobe *state)
+{
+    struct hg_list used = {0};
+    bool exists = false;
+
+    for (size_t i = 0; i < MODPROBE_DIRS_LEN; i++) {
+        struct hg_list names = {0};
+
+        exists = read_config_names(config, MODPROBE_DIRS[i], &names) != HG_IO_MISSING || exists;
+        for (size_t j = 0; j < names.len && !config->stopped; j++) {
+            const char *name = names.items[j];
+            struct hg_buf path = {0};
+            struct hg_buf text = {0};
+
+            if (name[0] == '.' || !ends_with(name, ".conf") || has_name(&used, name)) {
+                continue;
+            }
+            hg_list_add(&used, name, strlen(name));
+            if (hg_root_links_to(config->audit->root, MODPROBE_DIRS[i], name, "/dev/null")) {
+                continue; /* it is only there to hide the others */
+            }
+            hg_buf_str(&path, MODPROBE_DIRS[i]);
+            hg_buf_str(&path, name);
+            if (read_plain(config, path.data, &text) == HG_IO_OK) {
+                hg_modprobe_parse(state, path.data, text.data, text.len, config->errors);
+            }
+            hg_buf_free(&text);
+            hg_buf_free(&path);
+        }
+        hg_list_free(&names);
+    }
+    hg_list_free(&used);
+    return exists;
+}
+
+static void audit_old_fs(const struct audit *audit)
+{
+    static const char *const MODULES[] = {"/lib/modules", "/usr/lib/modules"};
+    const struct hg_place at = {"/etc/modprobe.d", 0};
+    struct hg_result *result = &audit->results[HG_OLD_FILE_SYSTEMS];
+    struct config config = {.audit = audit, .errors = &result->errors};
+    struct hg_modprobe state = {0};
+    bool applies = read_modprobe(&config, &state);
+
+    for (size_t i = 0; i < 2 && !applies; i++) { /* a system without modules has none to load */
+        struct hg_meta meta;
+
+        applies = hg_root_stat(audit->root, MODULES[i], &meta) != HG_IO_MISSING;
+    }
+    for (size_t i = 0; i < HG_OLD_FS && applies && result->errors.len == 0; i++) {
+        if (!hg_modprobe_disables(&state, i)) {
+            struct hg_buf text = {0};
+
+            hg_buf_str(&text, hg_old_fs[i]);
+            hg_buf_str(&text, " is not disabled");
+            hg_find_at(&result->evidence, at, text.data);
+            hg_buf_free(&text);
+        }
+    }
+    hg_settle(result, applies);
+}
+
 /* --- HG008 to HG011, HG013 to HG015, HG021, HG024 and HG028 --- */
 
 static bool parse_number(const char *text, size_t len, long *value)
@@ -1532,6 +1614,9 @@ static void audit_rule(const struct audit *audit, enum hg_rule_index rule)
         break;
     case HG_PAM_LOCK:
         audit_pam(audit);
+        break;
+    case HG_OLD_FILE_SYSTEMS:
+        audit_old_fs(audit);
         break;
     case HG_MOUNTS:
         audit_mounts(audit);

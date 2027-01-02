@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `hostile`
 
-Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 18 with errors
+Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 19 with errors
 
 Incomplete: something could not be read, so the score is not final. Was it run as root?
 
@@ -34,6 +34,7 @@ Incomplete: something could not be read, so the score is not final. Was it run a
 | HG026 | high | error | Service units that others can change or that run from /tmp |
 | HG027 | high | error | Account lock after too many failed passwords |
 | HG028 | medium | error | ICMP redirects sent to other hosts |
+| HG029 | medium | error | Kernel modules for old file systems |
 
 ### HG001: TCP sockets on every interface
 
@@ -213,3 +214,7 @@ Give another UID to each account with UID 0, or remove it. Move the passwords to
 ### HG028: ICMP redirects sent to other hosts
 
 - Error: `/proc/sys/net/ipv4/conf/all/send_redirects: not a number`
+
+### HG029: Kernel modules for old file systems
+
+- Error: `/etc/modprobe.d/a.conf: contains NUL bytes`

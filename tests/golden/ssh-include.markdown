@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `ssh-include`
 
-Score: 36/100 | 3 passed, 5 failed, 0 ignored, 20 skipped, 0 with errors
+Score: 36/100 | 3 passed, 5 failed, 0 ignored, 21 skipped, 0 with errors
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -32,6 +32,7 @@ Score: 36/100 | 3 passed, 5 failed, 0 ignored, 20 skipped, 0 with errors
 | HG026 | high | skipped | Service units that others can change or that run from /tmp |
 | HG027 | high | skipped | Account lock after too many failed passwords |
 | HG028 | medium | skipped | ICMP redirects sent to other hosts |
+| HG029 | medium | skipped | Kernel modules for old file systems |
 
 ### HG005: SSH root login
 

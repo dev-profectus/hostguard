@@ -238,6 +238,17 @@ const struct hg_rule hg_rules[HG_RULES] = {
                            "1 is its default.",
                            "3.3.1.4, 3.3.1.5",
                            "CWE-16: Configuration"},
+    [HG_OLD_FILE_SYSTEMS] = {"HG029", HG_MEDIUM, "Kernel modules for old file systems",
+                             "For each module listed, as cramfs, add the lines install cramfs "
+                             "/bin/false and blacklist cramfs to a file as "
+                             "/etc/modprobe.d/old-fs.conf. Keep udf if the host reads DVDs or "
+                             "runs on Azure.",
+                             "The kernel loads the module of a file system when somebody mounts "
+                             "it, and a USB stick or an image can be enough for that. These ones "
+                             "are hardly used or looked after, and a broken image can use an "
+                             "error in them to run code in the kernel.",
+                             "1.1.1.1, 1.1.1.2, 1.1.1.3, 1.1.1.4, 1.1.1.5, 1.1.1.8",
+                             "CWE-1188: Initialization of a Resource with an Insecure Default"},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

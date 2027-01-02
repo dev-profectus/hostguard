@@ -128,5 +128,13 @@ FAIL     HG028  medium    ICMP redirects sent to other hosts
            - net.ipv4.conf.all.send_redirects = 1
            - net.ipv4.conf.default.send_redirects = 1
            > Set net.ipv4.conf.all.send_redirects and net.ipv4.conf.default.send_redirects to 0, and also the value of each interface listed, as sysctl.
+FAIL     HG029  medium    Kernel modules for old file systems
+           - /etc/modprobe.d: cramfs is not disabled
+           - /etc/modprobe.d: freevxfs is not disabled
+           - /etc/modprobe.d: hfs is not disabled
+           - /etc/modprobe.d: hfsplus is not disabled
+           - /etc/modprobe.d: jffs2 is not disabled
+           - /etc/modprobe.d: udf is not disabled
+           > For each module listed, as cramfs, add the lines install cramfs /bin/false and blacklist cramfs to a file as /etc/modprobe.d/old-fs.conf. Keep udf if the host reads DVDs or runs on Azure.
 
-Score: 0/100 | 0 passed, 28 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 0/100 | 0 passed, 29 failed, 0 ignored, 0 skipped, 0 with errors

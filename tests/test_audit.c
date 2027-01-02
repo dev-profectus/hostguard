@@ -1570,6 +1570,57 @@ static void test_send_redirects(void)
     fs_file("hardened/" IPV4 "eth0/send_redirects", "0\n");
 }
 
+#define OLD_FS "etc/modprobe.d/old-fs.conf"
+#define NOT_OFF(name) "/etc/modprobe.d: " name " is not disabled"
+
+static void test_old_file_systems(void)
+{
+    char *good = fs_read("hardened/" OLD_FS);
+
+    TREE("weak", "F", HG_OLD_FILE_SYSTEMS,
+         NOT_OFF("cramfs") "|" NOT_OFF("freevxfs") "|" NOT_OFF("hfs") "|" NOT_OFF("hfsplus") "|"
+         NOT_OFF("jffs2") "|" NOT_OFF("udf"));
+    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P", HG_OLD_FILE_SYSTEMS,
+         "!/etc/modprobe.d/a.conf: contains NUL bytes");
+
+    /* What is missing in one file can be in another, but only in a .conf. */
+    CHANGE(OLD_FS, "install * /bin/false\n", "P", HG_OLD_FILE_SYSTEMS, "");
+    CHANGE(OLD_FS, "install [!u]* /bin/false\n", "P 29F", HG_OLD_FILE_SYSTEMS, NOT_OFF("udf"));
+    fs_file("hardened/etc/modprobe.d/b", "blacklist udf\n");
+    fs_file("hardened/etc/modprobe.d/.b.conf", "blacklist udf\n");
+    CHANGE(OLD_FS, "install [!u]* /bin/false\n", "P 29F", HG_OLD_FILE_SYSTEMS, NOT_OFF("udf"));
+    fs_remove("hardened/etc/modprobe.d/b");
+    fs_remove("hardened/etc/modprobe.d/.b.conf");
+
+    /* What the distribution brings, unless a file of /etc hides it. */
+    fs_dir("hardened/usr/lib");
+    fs_dir("hardened/usr/lib/modprobe.d");
+    fs_file("hardened/usr/lib/modprobe.d/a.conf", "blacklist udf\n");
+    CHANGE(OLD_FS, "install [!u]* /bin/false\n", "P", HG_OLD_FILE_SYSTEMS, "");
+    fs_link("/dev/null", "hardened/etc/modprobe.d/a.conf");
+    CHANGE(OLD_FS, "install [!u]* /bin/false\n", "P 29F", HG_OLD_FILE_SYSTEMS, NOT_OFF("udf"));
+    fs_remove("hardened/etc/modprobe.d/a.conf");
+    fs_link("none", "hardened/etc/modprobe.d/a.conf");
+    TREE("hardened", "P 29E", HG_OLD_FILE_SYSTEMS,
+         "!/etc/modprobe.d/a.conf: dangling symbolic link");
+    fs_remove("hardened/etc/modprobe.d/a.conf");
+
+    /* Without modules there is nothing to load. */
+    fs_remove("hardened/" OLD_FS);
+    fs_remove("hardened/etc/modprobe.d");
+    TREE("hardened", "P 29F", HG_RULES, "");
+    fs_remove("hardened/usr/lib/modprobe.d/a.conf");
+    fs_remove("hardened/usr/lib/modprobe.d");
+    TREE("hardened", "P 29S", HG_OLD_FILE_SYSTEMS, "");
+    fs_dir("hardened/usr/lib/modules");
+    TREE("hardened", "P 29F", HG_RULES, "");
+    fs_remove("hardened/usr/lib/modules");
+    fs_remove("hardened/usr/lib");
+    fs_dir("hardened/etc/modprobe.d");
+    fs_file("hardened/" OLD_FS, good);
+    free(good);
+}
+
 #define PAM "etc/pam.d/"
 #define LOCK "auth required pam_faillock.so "
 #define NO_LOCK ": pam_unix without a lock after too many failed passwords"
@@ -1725,6 +1776,7 @@ void test_audit(void)
     test_units();
     test_pam_files();
     test_send_redirects();
+    test_old_file_systems();
     test_permission_rules();
     test_critical_paths();
     test_ways();
