@@ -18,7 +18,7 @@ sudo ./build/hostguard
 ```
 
 ```text
-hostguard 0.3.0 - /
+hostguard 0.4.0 - /
 
 FAIL     HG001  medium    TCP sockets on every interface
            - tcp 0.0.0.0:22
@@ -209,7 +209,7 @@ Score: 85/100 | 24 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors, 1 in t
 {
   "schema_version": 1,
   "tool": "hostguard",
-  "tool_version": "0.3.0",
+  "tool_version": "0.4.0",
   "root": "/",
   "score": 92,
   "complete": true,
@@ -257,10 +257,10 @@ steps:
       ignore: HG001, HG002
 ```
 
-Instead of `<commit>`, put the full SHA of the commit of a release, so that what runs cannot change later. This prints the one of `v0.3.0`:
+Instead of `<commit>`, put the full SHA of the commit of a release, so that what runs cannot change later. This prints the one of `v0.4.0`:
 
 ```bash
-git ls-remote https://github.com/dev-profectus/hostguard 'refs/tags/v0.3.0^{}'
+git ls-remote https://github.com/dev-profectus/hostguard 'refs/tags/v0.4.0^{}'
 ```
 
 | Input | Default | |
