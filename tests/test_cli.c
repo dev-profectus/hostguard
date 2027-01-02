@@ -223,6 +223,24 @@ static void test_exit_codes(void)
     RUN(SOCKETS " --allow-listen udp/5353", 0, TEXT "sockets\n", "");
 }
 
+/* The reason of an incomplete audit, where no rule applied and where one could not look. */
+static void test_incomplete(void)
+{
+    static const char *const RUNS[][2] = {
+        {"--root void", "Incomplete: no rule applied."},
+        {"--root void --only HG005", "Incomplete: no rule applied."},
+        {"--root hostile --only HG006,HG012", "Incomplete: something could not be read,"},
+    };
+
+    for (size_t i = 0; i < sizeof(RUNS) / sizeof(RUNS[0]); i++) {
+        struct run result = run_program(RUNS[i][0], NULL);
+
+        CHECK_NUMBER(result.code, 3);
+        CHECK(strstr(result.out, RUNS[i][1]) != NULL);
+        free_run(&result);
+    }
+}
+
 /* `name` is the one of the reference, for the audit of `tree` with `more` arguments. */
 static void check_golden(const char *name, const char *tree, const char *more, const char *format)
 {
@@ -359,6 +377,7 @@ void test_cli(const char *binary)
     test_memory_limits();
     test_usage();
     test_exit_codes();
+    test_incomplete();
     for (size_t i = 0; i < sizeof(TREES) / sizeof(TREES[0]); i++) {
         for (size_t j = 0; j < sizeof(FORMATS) / sizeof(FORMATS[0]); j++) {
             check_golden(TREES[i], TREES[i], "", FORMATS[j]);
