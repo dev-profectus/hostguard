@@ -1,0 +1,9 @@
+# default: off
+service files
+{
+	type = UNLISTED
+	port = 6969
+	server = /usr/sbin/in.tftpd
+	server_args = -s /srv
+	disable = no
+}

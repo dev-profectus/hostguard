@@ -127,6 +127,11 @@ ERROR    HG028  medium    ICMP redirects sent to other hosts
            ! /proc/sys/net/ipv4/conf/all/send_redirects: not a number
 ERROR    HG029  medium    Kernel modules for old file systems
            ! /etc/modprobe.d/a.conf: contains NUL bytes
+ERROR    HG030  high      Services without encryption and /etc/hosts.equiv
+           ! /etc/inetd.conf: contains NUL bytes
+           ! /etc/xinetd.d/a:3: not an attribute of xinetd
+           ! /etc/xinetd.d/a:4: not an attribute of xinetd
+           ! /etc/xinetd.d/a:6: a section that does not end
 
-Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 19 with errors
+Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 20 with errors
 Incomplete: something could not be read, so the score is not final. Was it run as root?

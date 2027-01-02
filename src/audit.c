@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "inetd.h"
 #include "logindefs.h"
 #include "modprobe.h"
 #include "mounts.h"
@@ -1131,6 +1132,66 @@ static void audit_old_fs(const struct audit *audit)
     hg_settle(result, applies);
 }
 
+/* --- HG030 --- */
+
+static void check_services(struct config *config, const char *path, config_parser *parse,
+                           struct hg_result *result)
+{
+    struct hg_buf text = {0};
+
+    if (read_plain(config, path, &text) == HG_IO_OK) {
+        parse(path, text.data, text.len, &result->evidence, &result->errors);
+    }
+    hg_buf_free(&text);
+}
+
+/* xinetd leaves out the names with a dot or with `~` at the end, and inetd takes every file. */
+static void check_services_dir(struct config *config, const char *dir, bool copies,
+                               config_parser *parse, struct hg_result *result)
+{
+    struct hg_root *root = config->audit->root;
+    struct hg_list names = {0};
+
+    read_config_names(config, dir, &names);
+    for (size_t i = 0; i < names.len && !config->stopped; i++) {
+        const char *name = names.items[i];
+        struct hg_buf path = {0};
+        struct hg_meta meta;
+
+        if (!copies && (strchr(name, '.') != NULL || name[strlen(name) - 1] == '~')) {
+            continue;
+        }
+        hg_buf_str(&path, dir);
+        hg_buf_str(&path, name);
+        if (hg_root_stat(root, path.data, &meta) != HG_IO_OK || meta.type == HG_FILE) {
+            check_services(config, path.data, parse, result);
+        }
+        hg_buf_free(&path);
+    }
+    hg_list_free(&names);
+}
+
+static void audit_old_services(const struct audit *audit)
+{
+    const char *trust = "/etc/hosts.equiv";
+    struct hg_result *result = &audit->results[HG_OLD_SERVICES];
+    struct config config = {.audit = audit, .errors = &result->errors};
+    struct hg_meta meta;
+    enum hg_io io = hg_root_stat(audit->root, trust, &meta);
+
+    if (io == HG_IO_ERROR && !hg_root_links_to(audit->root, "/etc/", "hosts.equiv", "/dev/null")) {
+        add_error(result, trust, audit->root->why);
+    } else if (io == HG_IO_OK && meta.type == HG_FILE) { /* a directory or a device trust nobody */
+        hg_find_at(&result->evidence, (struct hg_place){trust, 0},
+                   "lets users of other hosts in without a password");
+    }
+    check_services(&config, "/etc/inetd.conf", hg_inetd_parse, result);
+    check_services_dir(&config, "/etc/inetd.d/", true, hg_inetd_parse, result);
+    check_services(&config, "/etc/xinetd.conf", hg_xinetd_parse, result);
+    check_services_dir(&config, "/etc/xinetd.d/", false, hg_xinetd_parse, result);
+    hg_settle(result, hg_root_stat(audit->root, "/etc", &meta) != HG_IO_MISSING);
+}
+
 /* --- HG008 to HG011, HG013 to HG015, HG021, HG024 and HG028 --- */
 
 static bool parse_number(const char *text, size_t len, long *value)
@@ -1617,6 +1678,9 @@ static void audit_rule(const struct audit *audit, enum hg_rule_index rule)
         break;
     case HG_OLD_FILE_SYSTEMS:
         audit_old_fs(audit);
+        break;
+    case HG_OLD_SERVICES:
+        audit_old_services(audit);
         break;
     case HG_MOUNTS:
         audit_mounts(audit);

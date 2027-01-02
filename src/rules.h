@@ -39,6 +39,7 @@ enum hg_rule_index {
     HG_PAM_LOCK,
     HG_SEND_REDIRECTS,
     HG_OLD_FILE_SYSTEMS,
+    HG_OLD_SERVICES,
     HG_RULES
 };
 

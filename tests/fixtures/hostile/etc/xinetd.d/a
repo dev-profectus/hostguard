@@ -1,0 +1,7 @@
+service time
+{
+	disable=yes
+	disable = [2J
+}
+service shell
+{

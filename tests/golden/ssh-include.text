@@ -42,5 +42,6 @@ SKIPPED  HG026  high      Service units that others can change or that run from 
 SKIPPED  HG027  high      Account lock after too many failed passwords
 SKIPPED  HG028  medium    ICMP redirects sent to other hosts
 SKIPPED  HG029  medium    Kernel modules for old file systems
+PASS     HG030  high      Services without encryption and /etc/hosts.equiv
 
-Score: 36/100 | 3 passed, 5 failed, 0 ignored, 21 skipped, 0 with errors
+Score: 36/100 | 4 passed, 5 failed, 0 ignored, 21 skipped, 0 with errors

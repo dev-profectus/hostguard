@@ -5,7 +5,7 @@
   "root": "weak",
   "score": 0,
   "complete": true,
-  "summary": {"pass": 0, "fail": 29, "ignored": 0, "skipped": 0, "error": 0},
+  "summary": {"pass": 0, "fail": 30, "ignored": 0, "skipped": 0, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -430,6 +430,22 @@
         "/etc/modprobe.d: udf is not disabled"
       ],
       "evidence_total": 6,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG030",
+      "severity": "high",
+      "status": "fail",
+      "title": "Services without encryption and /etc/hosts.equiv",
+      "fix": "Remove /etc/hosts.equiv and the packages of the services listed, or disable them in /etc/inetd.conf and with disable = yes in /etc/xinetd.d. Use SSH in their place.",
+      "evidence": [
+        "/etc/hosts.equiv: lets users of other hosts in without a password",
+        "/etc/inetd.conf:1: telnet is enabled",
+        "/etc/inetd.conf:2: rsh is enabled",
+        "/etc/xinetd.d/files:2: tftp is enabled"
+      ],
+      "evidence_total": 4,
       "errors": [],
       "errors_total": 0
     }

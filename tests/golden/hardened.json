@@ -5,7 +5,7 @@
   "root": "hardened",
   "score": 100,
   "complete": true,
-  "summary": {"pass": 29, "fail": 0, "ignored": 0, "skipped": 0, "error": 0},
+  "summary": {"pass": 30, "fail": 0, "ignored": 0, "skipped": 0, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -321,6 +321,17 @@
       "status": "pass",
       "title": "Kernel modules for old file systems",
       "fix": "For each module listed, as cramfs, add the lines install cramfs /bin/false and blacklist cramfs to a file as /etc/modprobe.d/old-fs.conf. Keep udf if the host reads DVDs or runs on Azure.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG030",
+      "severity": "high",
+      "status": "pass",
+      "title": "Services without encryption and /etc/hosts.equiv",
+      "fix": "Remove /etc/hosts.equiv and the packages of the services listed, or disable them in /etc/inetd.conf and with disable = yes in /etc/xinetd.d. Use SSH in their place.",
       "evidence": [],
       "evidence_total": 0,
       "errors": [],

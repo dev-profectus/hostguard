@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "baseline.h"
+#include "inetd.h"
 #include "logindefs.h"
 #include "modprobe.h"
 #include "mounts.h"
@@ -174,6 +175,11 @@ void test_mutations(void)
     static const char MODPROBE[] =
         "# a\ninstall cramfs /bin/false\ninstall [a-h]* /bin/true # b\n"
         "blacklist \\\nudf\ninstall j?f\\s2 \\ /usr/bin/false\n";
+    static const char INETD[] = "# a\n*:telnet stream tcp nowait root /a a\n"
+                                "b stream tcp nowait root /usr/sbin/tcpd 'in.rshd' -L\n";
+    static const char XINETD[] =
+        "defaults\n{\n\tinstances = 60\n}\nincludedir /etc/xinetd.d\nservice telnet\n{\n"
+        "\t# a\n\tflags += REUSE\n\tserver = /usr/sbin/in.tftpd\n\tdisable = no\n}\n";
     size_t bad = 0;
 
     for (unsigned round = 0; round < ROUNDS; round++) {
@@ -281,6 +287,15 @@ void test_mutations(void)
         hg_modprobe_parse(&modules, "modprobe", text, len, &errors);
         bad += misplaced(&errors, "modprobe");
         hg_findings_free(&errors);
+        free(text);
+
+        text = mutate(round % 2 == 0 ? INETD : XINETD, &len);
+        (round % 2 == 0 ? hg_inetd_parse : hg_xinetd_parse)("inetd", text, len, &evidence,
+                                                            &errors);
+        bad += misplaced(&errors, "inetd") + misplaced(&evidence, "inetd");
+        bad += evidence.len > len / 2 ? 1U : 0U;
+        hg_findings_free(&errors);
+        hg_findings_free(&evidence);
         free(text);
 
         text = mutate(GROUP, &len);

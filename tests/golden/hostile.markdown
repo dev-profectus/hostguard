@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `hostile`
 
-Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 19 with errors
+Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 20 with errors
 
 Incomplete: something could not be read, so the score is not final. Was it run as root?
 
@@ -35,6 +35,7 @@ Incomplete: something could not be read, so the score is not final. Was it run a
 | HG027 | high | error | Account lock after too many failed passwords |
 | HG028 | medium | error | ICMP redirects sent to other hosts |
 | HG029 | medium | error | Kernel modules for old file systems |
+| HG030 | high | error | Services without encryption and /etc/hosts.equiv |
 
 ### HG001: TCP sockets on every interface
 
@@ -218,3 +219,10 @@ Give another UID to each account with UID 0, or remove it. Move the passwords to
 ### HG029: Kernel modules for old file systems
 
 - Error: `/etc/modprobe.d/a.conf: contains NUL bytes`
+
+### HG030: Services without encryption and /etc/hosts.equiv
+
+- Error: `/etc/inetd.conf: contains NUL bytes`
+- Error: `/etc/xinetd.d/a:3: not an attribute of xinetd`
+- Error: `/etc/xinetd.d/a:4: not an attribute of xinetd`
+- Error: `/etc/xinetd.d/a:6: a section that does not end`

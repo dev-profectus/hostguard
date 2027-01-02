@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "inetd.h"
 #include "modprobe.h"
 #include "pam.h"
 #include "test.h"
@@ -352,8 +353,101 @@ static void test_modprobe(void)
     hg_buf_free(&text);
 }
 
+typedef void service_parser(const char *file, const char *text, size_t len,
+                            struct hg_findings *evidence, struct hg_findings *errors);
+
+static void check_services(service_parser *parse, const char *text, const char *expected, int line)
+{
+    struct hg_findings evidence = {0};
+    struct hg_findings errors = {0};
+
+    parse("i", text, strlen(text), &evidence, &errors);
+    check_found(&evidence, &errors, expected, line);
+}
+
+#define INETD(text, expected) check_services(hg_inetd_parse, text, expected, __LINE__)
+#define XINETD(text, expected) check_services(hg_xinetd_parse, text, expected, __LINE__)
+#define REST " stream tcp nowait root /a a\n"
+
+static void test_inetd(void)
+{
+    struct hg_findings evidence = {0};
+    struct hg_findings errors = {0};
+
+    INETD("", "");
+    INETD("\n \t\n#telnet" REST " # telnet" REST "#<off># telnet" REST, "");
+    INETD("telnet" REST "shell" REST "login" REST "exec" REST "tftp" REST,
+          "i:1: telnet is enabled|i:2: rsh is enabled|i:3: rlogin is enabled|"
+          "i:4: rexec is enabled|i:5: tftp is enabled");
+    INETD("23" REST "rsh" REST "rlogin" REST "512" REST "69",
+          "i:1: telnet is enabled|i:2: rsh is enabled|i:3: rlogin is enabled|"
+          "i:4: rexec is enabled|i:5: tftp is enabled");
+    INETD("\t*:telnet" REST "[::1]:login" REST "\"exec\"" REST "telnet:echo" REST,
+          "i:1: telnet is enabled|i:2: rlogin is enabled|i:3: rexec is enabled");
+    INETD("telnets" REST "telne" REST "TELNET" REST "2" REST "/telnet" REST ":" REST, "");
+    /* By the program, that can also be an argument or in the next line. */
+    INETD("a stream tcp nowait root /usr/sbin/tcpd in.telnetd\r\n"
+          "b stream tcp nowait root.adm /usr/sbin/in.rshd -L\n"
+          "c dgram udp wait nobody /usr/sbin/tcpd '/usr/sbin/in.tftpd' /srv\n"
+          "d stream tcp nowait\n root /bin/busybox telnetd",
+          "i:1: telnet is enabled|i:2: rsh is enabled|i:3: tftp is enabled|"
+          "i:5: telnet is enabled");
+    INETD("a stream tcp nowait root /in.telnetd/ /in.telnetd/a xin.telnetd telnetd.old\n", "");
+
+    hg_inetd_parse("i", "telnet a\n\0", 10, &evidence, &errors);
+    check_found(&evidence, &errors, "!i: contains NUL bytes", __LINE__);
+    hg_inetd_parse("i", NULL, 0, &evidence, &errors);
+    hg_xinetd_parse("i", NULL, 0, &evidence, &errors);
+    hg_xinetd_parse("i", "service a\n\0", 11, &evidence, &errors);
+    check_found(&evidence, &errors, "!i: contains NUL bytes", __LINE__);
+}
+
+#define ATTRIBUTE ": not an attribute of xinetd"
+
+static void test_xinetd(void)
+{
+    XINETD("", "");
+    XINETD("# a\nservice telnet\n{\n}\n", "i:2: telnet is enabled");
+    XINETD(" service  tftp \n\n # a\n\t{ \n disable = no\n } \n", "i:1: tftp is enabled");
+    XINETD("service telnet\n{\n\tdisable = yes\n}\nservice login\n{\n#disable = yes\n}",
+           "i:5: rlogin is enabled");
+    XINETD("service a\n{\nserver = /usr/sbin/in.telnetd\n}\n"
+           "service b\n{\nserver = /usr/sbin/tcpd\nserver_args = /usr/sbin/in.rshd -L\n}\n"
+           "service c\n{\nport = 69\n}\nservice d\n{\nport =23\nid = d\n}\n",
+           "i:10: tftp is enabled|i:14: telnet is enabled|i:1: telnet is enabled|"
+           "i:5: rsh is enabled");
+    XINETD("service a\n{\nport = 2\nid = telnet\nserver = /bin/telnet\n}\n"
+           "defaults\n{\nserver = in.telnetd\n}\n", "");
+
+    /* The first value that xinetd takes is the one that counts. */
+    XINETD("service telnet\n{\ndisable = yes\ndisable = no\n}\n", "");
+    XINETD("service telnet\n{\ndisable = no\ndisable = yes\n}\n", "i:1: telnet is enabled");
+    XINETD("service telnet\n{\ndisable += yes\n}\n", "i:1: telnet is enabled");
+    XINETD("service telnet\n{\ndisable = yes yes\n}\n", "i:1: telnet is enabled");
+    XINETD("service telnet\n{\ndisable =\ndisable =yes\n}\n", "");
+
+    /* What xinetd does not take is never a pass. */
+    XINETD("service telnet\n{\ndisable=yes\n}\n",
+           "i:1: telnet is enabled!i:3" ATTRIBUTE);
+    XINETD("service a\n{\ndisable = YES\nb\nc ? d\ne *= f\n+ +\n}\n",
+           "!i:3" ATTRIBUTE "|i:4" ATTRIBUTE "|i:5" ATTRIBUTE "|i:6" ATTRIBUTE "|i:7" ATTRIBUTE);
+    XINETD("service telnet\ndisable = yes\n}\n",
+           "i:1: telnet is enabled!i:2: a section without its {");
+    XINETD("service telnet {\n}\n", "!i:1: a section that does not end|"
+                                      "i:2: a section without its {");
+    XINETD("service telnet\n{\n} a\n", "!i:1: a section that does not end|i:3" ATTRIBUTE);
+    XINETD("service telnet\n", "!i:1: a section that does not end");
+    XINETD("includedir /etc/xinetd.d\nincludedir /etc/xinetd.d/\n", "");
+    XINETD("includedir /etc/other\ninclude /etc/xinetd.d\n}\n",
+           "!i:1: not a section of xinetd, or an include of another path|"
+           "i:2: not a section of xinetd, or an include of another path|"
+           "i:3: not a section of xinetd, or an include of another path");
+}
+
 void test_parsers(void)
 {
+    test_inetd();
+    test_xinetd();
     test_modprobe();
     test_pam_locks();
     test_pam_lines();

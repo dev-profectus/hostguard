@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `weak`
 
-Score: 0/100 | 0 passed, 27 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
+Score: 0/100 | 0 passed, 28 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -33,6 +33,7 @@ Score: 0/100 | 0 passed, 27 failed, 0 ignored, 0 skipped, 0 with errors, 2 in th
 | HG027 | high | fail | Account lock after too many failed passwords |
 | HG028 | medium | fail | ICMP redirects sent to other hosts |
 | HG029 | medium | fail | Kernel modules for old file systems |
+| HG030 | high | fail | Services without encryption and /etc/hosts.equiv |
 
 ### HG001: TCP sockets on every interface
 
@@ -252,3 +253,12 @@ Set net.ipv4.conf.all.send_redirects and net.ipv4.conf.default.send_redirects to
 - `/etc/modprobe.d: udf is not disabled`
 
 For each module listed, as cramfs, add the lines install cramfs /bin/false and blacklist cramfs to a file as /etc/modprobe.d/old-fs.conf. Keep udf if the host reads DVDs or runs on Azure.
+
+### HG030: Services without encryption and /etc/hosts.equiv
+
+- `/etc/hosts.equiv: lets users of other hosts in without a password`
+- `/etc/inetd.conf:1: telnet is enabled`
+- `/etc/inetd.conf:2: rsh is enabled`
+- `/etc/xinetd.d/files:2: tftp is enabled`
+
+Remove /etc/hosts.equiv and the packages of the services listed, or disable them in /etc/inetd.conf and with disable = yes in /etc/xinetd.d. Use SSH in their place.

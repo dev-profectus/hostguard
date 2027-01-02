@@ -249,6 +249,17 @@ const struct hg_rule hg_rules[HG_RULES] = {
                              "error in them to run code in the kernel.",
                              "1.1.1.1, 1.1.1.2, 1.1.1.3, 1.1.1.4, 1.1.1.5, 1.1.1.8",
                              "CWE-1188: Initialization of a Resource with an Insecure Default"},
+    [HG_OLD_SERVICES] = {"HG030", HG_HIGH, "Services without encryption and /etc/hosts.equiv",
+                         "Remove /etc/hosts.equiv and the packages of the services listed, or "
+                         "disable them in /etc/inetd.conf and with disable = yes in "
+                         "/etc/xinetd.d. Use SSH in their place.",
+                         "telnet, rsh, rlogin and rexec send passwords and commands that anybody "
+                         "on the way can read or change, and tftp has no login at all. "
+                         "/etc/hosts.equiv lets the users of other hosts in without a password, "
+                         "only for the name of the host, that an attacker can fake.",
+                         "2.1.19, 2.1.20, 2.1.22",
+                         "CWE-319: Cleartext Transmission of Sensitive Information; CWE-290: "
+                         "Authentication Bypass by Spoofing"},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};

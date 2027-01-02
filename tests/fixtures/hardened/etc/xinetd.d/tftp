@@ -1,0 +1,6 @@
+service tftp
+{
+	socket_type = dgram
+	server = /usr/sbin/in.tftpd
+	disable = yes
+}

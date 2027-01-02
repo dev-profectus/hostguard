@@ -5,7 +5,7 @@
   "root": "hostile",
   "score": 0,
   "complete": false,
-  "summary": {"pass": 2, "fail": 7, "ignored": 0, "skipped": 1, "error": 19},
+  "summary": {"pass": 2, "fail": 7, "ignored": 0, "skipped": 1, "error": 20},
   "rules": [
     {
       "id": "HG001",
@@ -448,6 +448,22 @@
         "/etc/modprobe.d/a.conf: contains NUL bytes"
       ],
       "errors_total": 1
+    },
+    {
+      "id": "HG030",
+      "severity": "high",
+      "status": "error",
+      "title": "Services without encryption and /etc/hosts.equiv",
+      "fix": "Remove /etc/hosts.equiv and the packages of the services listed, or disable them in /etc/inetd.conf and with disable = yes in /etc/xinetd.d. Use SSH in their place.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/etc/inetd.conf: contains NUL bytes",
+        "/etc/xinetd.d/a:3: not an attribute of xinetd",
+        "/etc/xinetd.d/a:4: not an attribute of xinetd",
+        "/etc/xinetd.d/a:6: a section that does not end"
+      ],
+      "errors_total": 4
     }
   ]
 }

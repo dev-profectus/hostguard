@@ -124,6 +124,8 @@ static void check_change(const char *path, const char *text, const char *letters
     hg_buf_free(&full);
 }
 
+/* What the tree "ssh-include" has. */
+#define INCLUDED "S 4P 5F 6F 7F 12P 16F 23P 25F 30P"
 #define CHANGE(path, text, letters, rule, detail)                                                 \
     check_change(path, text, letters, rule, detail, __LINE__)
 #define TREE(tree, letters, rule, detail) check_tree(tree, letters, rule, detail, __LINE__)
@@ -392,13 +394,13 @@ static void test_ssh_rules(void)
 
     /* As in Fedora, where one of the included files is a link. */
     fs_link("/etc/crypto/policy.config", "ssh-include/etc/ssh/sshd_config.d/15-link.conf");
-    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P 25F", HG_SSH_ROOT,
+    TREE("ssh-include", INCLUDED, HG_SSH_ROOT,
          "/etc/ssh/sshd_config.d/10-first.conf:3: PermitRootLogin yes, in Match Address "
          "192.0.2.0/24");
-    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P 25F", HG_SSH_PASSWORDS,
+    TREE("ssh-include", INCLUDED, HG_SSH_PASSWORDS,
          "/etc/ssh/sshd_config:9: PasswordAuthentication yes, in Match User backup|"
          "KbdInteractiveAuthentication is not set (default: yes), and UsePAM is yes");
-    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P 25F", HG_SSH_EMPTY,
+    TREE("ssh-include", INCLUDED, HG_SSH_EMPTY,
          "/etc/ssh/match.inc:1: PermitEmptyPasswords yes, in Match User backup|"
          "/etc/ssh/sshd_config:11: PermitEmptyPasswords yes");
 }
@@ -442,7 +444,7 @@ static void test_ssh_forwarding(void)
            TCP_DEFAULT);
     CHANGE(SSHD, FORWARD "DisableForwarding no\nMatch all\nDisableForwarding yes\n", "P",
            HG_SSH_FORWARDING, "");
-    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P 25F", HG_SSH_FORWARDING,
+    TREE("ssh-include", INCLUDED, HG_SSH_FORWARDING,
          "/etc/ssh/match.inc:2: AllowTcpForwarding yes, in Match User backup");
     fs_remove("hardened/etc/ssh/tries.conf");
 }
@@ -802,7 +804,7 @@ static void test_cron(void)
                                        "cron.weekly", "cron.yearly"};
     static const char *const FILES[] = {"job", "clean", "", "", "", ""};
 
-    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P 25F", HG_CRON, "");
+    TREE("ssh-include", INCLUDED, HG_CRON, "");
     CHANGE(CRONTAB, NULL, "P", CRON_RULE, "");
     CHECK(rename("hardened/etc/cron.daily", "hardened/etc/other") == 0);
     fs_link("nothing", "hardened/etc/cron.daily");
@@ -1163,7 +1165,7 @@ static void test_permission_rules(void)
              "/etc/ssh/sshd_config.d/: writable by its group (mode 0775, uid 0, gid 0)");
         fs_mode("hardened/etc/ssh/sshd_config.d", 0755);
         fs_mode("ssh-include/etc/crypto", 0775);
-        TREE("ssh-include", "S 4F 5F 6F 7F 12P 16F 23P 25F", HG_SSHD_FILE,
+        TREE("ssh-include", "S 4F 5F 6F 7F 12P 16F 23P 25F 30P", HG_SSHD_FILE,
              "/etc/crypto/: writable by its group (mode 0775, uid 0, gid 0)|"
              "/etc/ssh/sshd_config.d/15-link.conf: goes through a directory that others can "
              "write to (mode 0775, uid 0, gid 0)");
@@ -1250,7 +1252,7 @@ static void test_critical_paths(void)
     }
     fs_mode("paths/usr", 0777);
     fs_mode("paths/usr/local", 0777);
-    TREE("paths", "S 12F", HG_WORLD_WRITABLE,
+    TREE("paths", "S 12F 30P", HG_WORLD_WRITABLE,
          "/bin/file (mode 0666)|/boot/file (mode 0666)|/boot/sub/low (mode 0666)|"
          "/etc/file (mode 0666)|/etc/sub/low (mode 0666)|"
          "/lib/systemd/system/file (mode 0666)|/lib/systemd/system/sub/low (mode 0666)|"
@@ -1452,7 +1454,7 @@ static void test_units(void)
     static const char TEXT[] = "[Service]\nExecStart=/tmp/a\n";
     struct hg_buf big = {0};
 
-    TREE("ssh-include", "S 4P 5F 6F 7F 12P 16F 23P 25F", HG_UNITS, "");
+    TREE("ssh-include", INCLUDED, HG_UNITS, "");
     TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P", UNIT_RULE,
          "!/etc/systemd/system/app.service:1: not the name of a section|"
          "/etc/systemd/system/app.service:4: unbalanced quotes in a command|"
@@ -1621,6 +1623,65 @@ static void test_old_file_systems(void)
     free(good);
 }
 
+#define INETD "etc/inetd.conf"
+#define TELNET "telnet stream tcp nowait root /a a\n"
+
+static void test_old_services(void)
+{
+    const char *trust = "/etc/hosts.equiv: lets users of other hosts in without a password";
+
+    TREE("weak", "F", HG_OLD_SERVICES,
+         "/etc/hosts.equiv: lets users of other hosts in without a password|"
+         "/etc/inetd.conf:1: telnet is enabled|/etc/inetd.conf:2: rsh is enabled|"
+         "/etc/xinetd.d/files:2: tftp is enabled");
+    TREE("hostile", "E 1F 2F 3F 5F 12P 13F 17F 18F 19S 23P", HG_OLD_SERVICES,
+         "!/etc/inetd.conf: contains NUL bytes|"
+         "/etc/xinetd.d/a:3: not an attribute of xinetd|"
+         "/etc/xinetd.d/a:4: not an attribute of xinetd|"
+         "/etc/xinetd.d/a:6: a section that does not end");
+    TREE("ssh-include", INCLUDED, HG_OLD_SERVICES, "");
+
+    fs_file("hardened/etc/hosts.equiv", "");
+    TREE("hardened", "P 30F", HG_OLD_SERVICES, trust);
+    fs_remove("hardened/etc/hosts.equiv");
+    /* What nobody can write in, to be sure that the file does not come back. */
+    fs_dir("hardened/etc/hosts.equiv");
+    TREE("hardened", "P", HG_OLD_SERVICES, "");
+    fs_remove("hardened/etc/hosts.equiv");
+    fs_link("/dev/null", "hardened/etc/hosts.equiv");
+    TREE("hardened", "P", HG_OLD_SERVICES, "");
+    fs_remove("hardened/etc/hosts.equiv");
+    fs_link("none", "hardened/etc/hosts.equiv");
+    TREE("hardened", "P 30E", HG_OLD_SERVICES, "!/etc/hosts.equiv: dangling symbolic link");
+    fs_remove("hardened/etc/hosts.equiv");
+
+    CHANGE(INETD, TELNET, "P 30F", HG_OLD_SERVICES, "/etc/inetd.conf:1: telnet is enabled");
+    CHANGE(INETD, NULL, "P", HG_OLD_SERVICES, "");
+    CHANGE("etc/xinetd.conf", NULL, "P", HG_OLD_SERVICES, "");
+    CHANGE("etc/xinetd.conf", "service telnet\n{\n}\nincludedir /etc/xinetd.d/\n", "P 30F",
+           HG_OLD_SERVICES, "/etc/xinetd.conf:1: telnet is enabled");
+    CHANGE("etc/xinetd.conf", "include /opt/a\n", "P 30E", HG_OLD_SERVICES,
+           "!/etc/xinetd.conf:1: not a section of xinetd, or an include of another path");
+    /* xinetd does not read the copies, and inetd reads every file. */
+    fs_file("hardened/etc/xinetd.d/a.bak", "service telnet\n{\n}\n");
+    fs_file("hardened/etc/xinetd.d/a~", "service telnet\n{\n}\n");
+    fs_dir("hardened/etc/xinetd.d/old");
+    TREE("hardened", "P", HG_OLD_SERVICES, "");
+    fs_remove("hardened/etc/xinetd.d/old");
+    fs_remove("hardened/etc/xinetd.d/a~");
+    fs_remove("hardened/etc/xinetd.d/a.bak");
+    fs_dir("hardened/etc/inetd.d");
+    fs_dir("hardened/etc/inetd.d/old");
+    fs_file("hardened/etc/inetd.d/a.bak", TELNET);
+    TREE("hardened", "P 30F", HG_OLD_SERVICES, "/etc/inetd.d/a.bak:1: telnet is enabled");
+    fs_remove("hardened/etc/inetd.d/a.bak");
+    fs_link("none", "hardened/etc/inetd.d/a");
+    TREE("hardened", "P 30E", HG_OLD_SERVICES, "!/etc/inetd.d/a: dangling symbolic link");
+    fs_remove("hardened/etc/inetd.d/a");
+    fs_remove("hardened/etc/inetd.d/old");
+    fs_remove("hardened/etc/inetd.d");
+}
+
 #define PAM "etc/pam.d/"
 #define LOCK "auth required pam_faillock.so "
 #define NO_LOCK ": pam_unix without a lock after too many failed passwords"
@@ -1777,6 +1838,7 @@ void test_audit(void)
     test_pam_files();
     test_send_redirects();
     test_old_file_systems();
+    test_old_services();
     test_permission_rules();
     test_critical_paths();
     test_ways();
