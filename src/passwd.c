@@ -187,7 +187,7 @@ void hg_passwd_shells(const char *file, const char *text, size_t len, struct hg_
 
     while (next_account(&reader, &account)) {
         if ((account.uid >= FIRST_USER && account.uid != NOBODY) ||
-            is_text(account.name, "root") || !is_login_shell(&account)) {
+            (account.uid == 0 && is_text(account.name, "root")) || !is_login_shell(&account)) {
             continue;
         }
         if (account.shell.len == 0) {

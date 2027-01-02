@@ -564,6 +564,7 @@ static void test_shells(void)
            "p:1: a" SHELL "/bin/sh|p:2: b" SHELL "/usr/bin/zsh");
     SHELLS("toor:x:0:0::/root:/bin/sh\nRoot:x:0:0::/root:/bin/sh\n",
            "p:1: toor" SHELL "/bin/sh|p:2: Root" SHELL "/bin/sh");
+    SHELLS("root:x:0:0::/root:/bin/sh\nroot:x:5:5::/root:/bin/sh\n", "p:2: root" SHELL "/bin/sh");
     SHELLS("nobody:x:65534:65534::/:/bin/sh\na:x:65533:1::/:/bin/sh\nb:x:65535:1::/:/bin/sh\n",
            "p:1: nobody" SHELL "/bin/sh");
 
