@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hostguard @VERSION@: ssh-include</title>
+<style>
+:root { color-scheme: light dark; --text: #1f2328; --soft: #59636e; --line: #d1d9e0; --back: #ffffff; --code: #f3f5f7; --bad: #b42318; --warn: #8a4b00; --good: #1a6b35; }
+@media (prefers-color-scheme: dark) { :root { --text: #e6e9ec; --soft: #a3adb8; --line: #3a424b; --back: #14181d; --code: #20262d; --bad: #ff8f85; --warn: #f0b35a; --good: #6fcf8e; } }
+body { margin: 2rem auto; max-width: 60rem; padding: 0 1rem; color: var(--text); background: var(--back); font: 1rem/1.5 system-ui, sans-serif; }
+h1, h2, h3 { line-height: 1.25; }
+h2 { margin-top: 2.5rem; }
+a { color: inherit; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--soft); font-weight: 600; }
+code { padding: 0.1rem 0.3rem; border-radius: 3px; background: var(--code); font: 0.9em ui-monospace, monospace; overflow-wrap: anywhere; }
+li { margin: 0.25rem 0; }
+.facts { display: flex; flex-wrap: wrap; gap: 0.5rem 2.5rem; }
+.facts dt { color: var(--soft); }
+.facts dd { margin: 0; font-size: 1.4rem; font-weight: 600; }
+.fail { color: var(--bad); font-weight: 600; }
+.error { color: var(--warn); font-weight: 600; }
+.pass { color: var(--good); }
+</style>
+</head>
+<body>
+<h1>hostguard 0.5.0</h1>
+<p>Audit of <code>ssh-include</code></p>
+<dl class="facts">
+<div><dt>Score</dt><dd>36/100</dd></div>
+<div><dt>Profile</dt><dd>server</dd></div>
+<div><dt>Complete</dt><dd>yes</dd></div>
+</dl>
+<h2>Rules by severity</h2>
+<table>
+<thead><tr><th scope="col">Severity</th><th scope="col">pass</th><th scope="col">fail</th><th scope="col">ignored</th><th scope="col">skipped</th><th scope="col">error</th></tr></thead>
+<tbody>
+<tr><th scope="row">critical</th><td>0</td><td>1</td><td>0</td><td>3</td><td>0</td></tr>
+<tr><th scope="row">high</th><td>4</td><td>1</td><td>0</td><td>6</td><td>0</td></tr>
+<tr><th scope="row">medium</th><td>1</td><td>3</td><td>0</td><td>12</td><td>0</td></tr>
+<tr><th scope="row">low</th><td>0</td><td>0</td><td>0</td><td>3</td><td>0</td></tr>
+<tr><th scope="row">total</th><td>5</td><td>5</td><td>0</td><td>24</td><td>0</td></tr>
+</tbody>
+</table>
+<h2>Rules</h2>
+<table>
+<thead><tr><th scope="col">Rule</th><th scope="col">Severity</th><th scope="col">Status</th><th scope="col">Check</th></tr></thead>
+<tbody>
+<tr><td>HG001</td><td>medium</td><td class="skipped">skipped</td><td>TCP sockets on every interface</td></tr>
+<tr><td>HG002</td><td>low</td><td class="skipped">skipped</td><td>UDP sockets on every interface</td></tr>
+<tr><td>HG003</td><td>critical</td><td class="skipped">skipped</td><td>Permissions of /etc/shadow</td></tr>
+<tr><td>HG004</td><td>high</td><td class="pass">pass</td><td>Permissions of the SSH server configuration</td></tr>
+<tr><td><a href="#HG005">HG005</a></td><td>high</td><td class="fail">fail</td><td>SSH root login</td></tr>
+<tr><td><a href="#HG006">HG006</a></td><td>medium</td><td class="fail">fail</td><td>SSH password login</td></tr>
+<tr><td><a href="#HG007">HG007</a></td><td>critical</td><td class="fail">fail</td><td>SSH empty passwords</td></tr>
+<tr><td>HG008</td><td>medium</td><td class="skipped">skipped</td><td>Packet forwarding between interfaces</td></tr>
+<tr><td>HG009</td><td>medium</td><td class="skipped">skipped</td><td>Source address validation (rp_filter)</td></tr>
+<tr><td>HG010</td><td>low</td><td class="skipped">skipped</td><td>Kernel addresses and log hidden from users</td></tr>
+<tr><td>HG011</td><td>medium</td><td class="skipped">skipped</td><td>Restricted ptrace (Yama)</td></tr>
+<tr><td>HG012</td><td>high</td><td class="pass">pass</td><td>World-writable critical paths</td></tr>
+<tr><td>HG013</td><td>medium</td><td class="skipped">skipped</td><td>ICMP redirects and source routing</td></tr>
+<tr><td>HG014</td><td>medium</td><td class="skipped">skipped</td><td>Unprivileged BPF and kexec disabled</td></tr>
+<tr><td>HG015</td><td>high</td><td class="skipped">skipped</td><td>Protected links and SUID core dumps</td></tr>
+<tr><td><a href="#HG016">HG016</a></td><td>medium</td><td class="fail">fail</td><td>SSH forwarding and login attempts</td></tr>
+<tr><td>HG017</td><td>critical</td><td class="skipped">skipped</td><td>Sudo without a password and sudoers permissions</td></tr>
+<tr><td>HG018</td><td>critical</td><td class="skipped">skipped</td><td>Other accounts with UID 0 and passwords in /etc/passwd</td></tr>
+<tr><td>HG019</td><td>high</td><td class="skipped">skipped</td><td>Permissions of the cron jobs</td></tr>
+<tr><td>HG020</td><td>medium</td><td class="skipped">skipped</td><td>Mount options of /tmp and /dev/shm</td></tr>
+<tr><td>HG021</td><td>medium</td><td class="skipped">skipped</td><td>Random addresses (ASLR) and TCP SYN cookies</td></tr>
+<tr><td>HG022</td><td>low</td><td class="skipped">skipped</td><td>Default umask in /etc/login.defs</td></tr>
+<tr><td>HG023</td><td>high</td><td class="pass">pass</td><td>Permissions of the account files</td></tr>
+<tr><td>HG024</td><td>medium</td><td class="skipped">skipped</td><td>Answers to broadcast pings and resets in TIME-WAIT</td></tr>
+<tr><td><a href="#HG025">HG025</a></td><td>medium</td><td class="fail">fail</td><td>SSH time limits for logins and lost clients</td></tr>
+<tr><td>HG026</td><td>high</td><td class="skipped">skipped</td><td>Service units that others can change or that run from /tmp</td></tr>
+<tr><td>HG027</td><td>high</td><td class="skipped">skipped</td><td>Account lock after too many failed passwords</td></tr>
+<tr><td>HG028</td><td>medium</td><td class="skipped">skipped</td><td>ICMP redirects sent to other hosts</td></tr>
+<tr><td>HG029</td><td>medium</td><td class="skipped">skipped</td><td>Kernel modules for old file systems</td></tr>
+<tr><td>HG030</td><td>high</td><td class="pass">pass</td><td>Services without encryption and /etc/hosts.equiv</td></tr>
+<tr><td>HG031</td><td>high</td><td class="skipped">skipped</td><td>System accounts with a login shell</td></tr>
+<tr><td>HG032</td><td>medium</td><td class="skipped">skipped</td><td>Bogus ICMP errors and IPv6 router advertisements</td></tr>
+<tr><td>HG033</td><td>high</td><td class="skipped">skipped</td><td>Permissions of the private SSH host keys</td></tr>
+<tr><td>HG034</td><td>medium</td><td class="pass">pass</td><td>SSH user environment and log level</td></tr>
+</tbody>
+</table>
+<h2>Findings</h2>
+<section id="HG005">
+<h3>HG005: SSH root login</h3>
+<ul>
+<li><code>/etc/ssh/sshd_config.d/10-first.conf:3: PermitRootLogin yes, in Match Address 192.0.2.0/24</code></li>
+</ul>
+<p>How to fix it: Set PermitRootLogin to no or prohibit-password.</p>
+</section>
+<section id="HG006">
+<h3>HG006: SSH password login</h3>
+<ul>
+<li><code>/etc/ssh/sshd_config:9: PasswordAuthentication yes, in Match User backup</code></li>
+<li><code>KbdInteractiveAuthentication is not set (default: yes), and UsePAM is yes</code></li>
+</ul>
+<p>How to fix it: Set PasswordAuthentication and KbdInteractiveAuthentication to no, and log in with keys.</p>
+</section>
+<section id="HG007">
+<h3>HG007: SSH empty passwords</h3>
+<ul>
+<li><code>/etc/ssh/match.inc:1: PermitEmptyPasswords yes, in Match User backup</code></li>
+<li><code>/etc/ssh/sshd_config:11: PermitEmptyPasswords yes</code></li>
+</ul>
+<p>How to fix it: Set PermitEmptyPasswords to no.</p>
+</section>
+<section id="HG016">
+<h3>HG016: SSH forwarding and login attempts</h3>
+<ul>
+<li><code>/etc/ssh/match.inc:2: AllowTcpForwarding yes, in Match User backup</code></li>
+</ul>
+<p>How to fix it: Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes, and MaxAuthTries to 4 or less.</p>
+</section>
+<section id="HG025">
+<h3>HG025: SSH time limits for logins and lost clients</h3>
+<ul>
+<li><code>ClientAliveInterval is not set (default: 0)</code></li>
+<li><code>LoginGraceTime is not set (default: 120)</code></li>
+</ul>
+<p>How to fix it: Set LoginGraceTime to 60 or less, but not to 0, that means no limit, and ClientAliveInterval to a value from 1 to 300.</p>
+</section>
+</body>
+</html>

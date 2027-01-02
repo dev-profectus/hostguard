@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hostguard @VERSION@: weak</title>
+<style>
+:root { color-scheme: light dark; --text: #1f2328; --soft: #59636e; --line: #d1d9e0; --back: #ffffff; --code: #f3f5f7; --bad: #b42318; --warn: #8a4b00; --good: #1a6b35; }
+@media (prefers-color-scheme: dark) { :root { --text: #e6e9ec; --soft: #a3adb8; --line: #3a424b; --back: #14181d; --code: #20262d; --bad: #ff8f85; --warn: #f0b35a; --good: #6fcf8e; } }
+body { margin: 2rem auto; max-width: 60rem; padding: 0 1rem; color: var(--text); background: var(--back); font: 1rem/1.5 system-ui, sans-serif; }
+h1, h2, h3 { line-height: 1.25; }
+h2 { margin-top: 2.5rem; }
+a { color: inherit; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--soft); font-weight: 600; }
+code { padding: 0.1rem 0.3rem; border-radius: 3px; background: var(--code); font: 0.9em ui-monospace, monospace; overflow-wrap: anywhere; }
+li { margin: 0.25rem 0; }
+.facts { display: flex; flex-wrap: wrap; gap: 0.5rem 2.5rem; }
+.facts dt { color: var(--soft); }
+.facts dd { margin: 0; font-size: 1.4rem; font-weight: 600; }
+.fail { color: var(--bad); font-weight: 600; }
+.error { color: var(--warn); font-weight: 600; }
+.pass { color: var(--good); }
+</style>
+</head>
+<body>
+<h1>hostguard 0.5.0</h1>
+<p>Audit of <code>weak</code></p>
+<dl class="facts">
+<div><dt>Score</dt><dd>77/100</dd></div>
+<div><dt>Profile</dt><dd>server</dd></div>
+<div><dt>Complete</dt><dd>yes</dd></div>
+</dl>
+<h2>Rules by severity</h2>
+<table>
+<thead><tr><th scope="col">Severity</th><th scope="col">pass</th><th scope="col">fail</th><th scope="col">ignored</th><th scope="col">skipped</th><th scope="col">error</th><th scope="col">baseline</th><th scope="col">not_run</th></tr></thead>
+<tbody>
+<tr><th scope="row">critical</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>4</td></tr>
+<tr><th scope="row">high</th><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>1</td><td>9</td></tr>
+<tr><th scope="row">medium</th><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>15</td></tr>
+<tr><th scope="row">low</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>3</td></tr>
+<tr><th scope="row">total</th><td>0</td><td>2</td><td>0</td><td>0</td><td>0</td><td>1</td><td>31</td></tr>
+</tbody>
+</table>
+<h2>Rules</h2>
+<table>
+<thead><tr><th scope="col">Rule</th><th scope="col">Severity</th><th scope="col">Status</th><th scope="col">Check</th></tr></thead>
+<tbody>
+<tr><td><a href="#HG005">HG005</a></td><td>high</td><td class="baseline">baseline</td><td>SSH root login</td></tr>
+<tr><td><a href="#HG009">HG009</a></td><td>medium</td><td class="fail">fail</td><td>Source address validation (rp_filter)</td></tr>
+<tr><td><a href="#HG015">HG015</a></td><td>high</td><td class="fail">fail</td><td>Protected links and SUID core dumps</td></tr>
+</tbody>
+</table>
+<h2>Findings</h2>
+<section id="HG005">
+<h3>HG005: SSH root login</h3>
+<ul>
+<li>In the baseline: <code>/etc/ssh/sshd_config:1: PermitRootLogin yes</code></li>
+</ul>
+</section>
+<section id="HG009">
+<h3>HG009: Source address validation (rp_filter)</h3>
+<ul>
+<li><code>net.ipv4.conf.eth0.rp_filter = 0</code></li>
+<li><code>net.ipv4.conf.wlan0.rp_filter = 0</code></li>
+</ul>
+<p>How to fix it: Set net.ipv4.conf.all.rp_filter to 1, or to 2 with asymmetric routes.</p>
+</section>
+<section id="HG015">
+<h3>HG015: Protected links and SUID core dumps</h3>
+<ul>
+<li><code>fs.protected_symlinks = 0</code></li>
+<li><code>fs.suid_dumpable = 2</code></li>
+<li>In the baseline: <code>fs.protected_hardlinks = 0</code></li>
+</ul>
+<p>How to fix it: Set fs.protected_hardlinks and fs.protected_symlinks to 1, and fs.suid_dumpable to 0. systemd-coredump sets the last one to 2.</p>
+</section>
+</body>
+</html>

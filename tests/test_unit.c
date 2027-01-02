@@ -832,6 +832,138 @@ static void test_escaping(void)
     hg_report_free(&report);
 }
 
+/* `payload` everywhere that a name of the system can be. */
+static void render(struct hg_report *report, const char *payload, struct hg_buf *out)
+{
+    static const enum hg_status STATUS[] = {HG_FAIL, HG_BASELINE, HG_ERROR};
+
+    *report = (struct hg_report){.root = payload, .has_baseline = true};
+    for (size_t i = 0; i < 3; i++) {
+        struct hg_result *result = &report->results[i];
+
+        hg_find_at(i == 0 ? &result->evidence : (i == 1 ? &result->known : &result->errors),
+                   (struct hg_place){payload, 1}, payload);
+        result->status = STATUS[i];
+    }
+    hg_report_html(report, out);
+    hg_report_free(report);
+}
+
+static size_t count(const char *text, const char *piece)
+{
+    size_t found = 0;
+
+    while ((text = strstr(text, piece)) != NULL) {
+        found++;
+        text++;
+    }
+    return found;
+}
+
+/* Whatever the payload is, the page has the tags, quotes and entities of this program only. */
+static void check_payload(const char *payload, int line)
+{
+    static const char *const MARKS[] = {"<", ">", "\"", "'"};
+    static const char *const ENTITIES[] = {"&amp;", "&lt;", "&gt;", "&quot;", "&#39;"};
+    struct hg_report report;
+    struct hg_buf plain = {0};
+    struct hg_buf text = {0};
+    size_t entities = 0;
+    size_t bad = 0;
+
+    render(&report, "x", &plain);
+    render(&report, payload, &text);
+    for (size_t i = 0; i < sizeof(MARKS) / sizeof(MARKS[0]); i++) {
+        bad += count(text.data, MARKS[i]) == count(plain.data, MARKS[i]) ? 0U : 1U;
+    }
+    for (size_t i = 0; i < sizeof(ENTITIES) / sizeof(ENTITIES[0]); i++) {
+        entities += count(text.data, ENTITIES[i]);
+    }
+    bad += count(text.data, "&") == entities ? 0U : 1U;
+    for (const char *c = text.data; *c != '\0'; c++) {
+        bad += (*c >= ' ' && *c <= '~') || *c == '\n' ? 0U : 1U;
+    }
+    bad += count(text.data, "\n") == count(plain.data, "\n") ? 0U : 1U;
+    test_number((long)bad, 0, __FILE__, line);
+    hg_buf_free(&plain);
+    hg_buf_free(&text);
+}
+
+static void test_html(void)
+{
+    static const char *const PAYLOADS[] = {
+        "<script>alert(1)</script>", "</title><script>alert(1)</script>", "</style><svg onload=a>",
+        "\" autofocus onfocus=\"alert(1)", "' onmouseover='alert(1)", "--><img src=x onerror=a>",
+        "]]><script>", "<!--", "&lt;script&gt;", "&#60;script&#62;", "&amp", "&", "javascript:a",
+        "</code></li></ul><iframe src=//a>", "<\n/title>", "<\x01script>", "\\x3cscript>",
+        "\xC0\xBCscript\xC0\xBE", "\xE0\x80\xBC", "\xF0\x80\x80\xBC", "\xC3<b>", "\xE2\x80<b>",
+        "\xEF\xBC\x9Cscript\xEF\xBC\x9E", "+ADw-script+AD4-", "\x1B$B<b>\x1B(B", "\x0E<b>\x0F",
+        "\xE2\x80\xAEgnp.exe", "\xE2\x80\xA8<b>", "\xFF\xFE<\xFE\xFF", "\r\n\r\n<b>",
+        "\x7F\xC2\x80",
+        "{{a}} ${a} <%= a %> <?a ?>", "",
+    };
+    static const char *const ABSENT[] = {"<script", "<link", "<img", "<iframe", "<base", "<form",
+                                         "src=", "url(", "@import", "http:", "https:", "//",
+                                         " style=", "onload", "javascript"};
+    struct hg_report report;
+    struct hg_buf text = {0};
+
+    for (size_t i = 0; i < sizeof(PAYLOADS) / sizeof(PAYLOADS[0]); i++) {
+        check_payload(PAYLOADS[i], __LINE__);
+    }
+    for (unsigned byte = 1; byte < 256; byte++) {
+        const char payload[] = {'a', (char)byte, 'b', (char)byte, '\0'};
+
+        check_payload(payload, __LINE__);
+    }
+
+    render(&report, "<a b=\"c\" d='e'>&\\\x1b\xC3\xA9\n", &text);
+    CHECK_NUMBER((long)count(text.data, "&lt;a b=&quot;c&quot; d=&#39;e&#39;&gt;&amp;"
+                                        "\\\\\\x1b\\xc3\\xa9\\x0a"), 2 + 3 * 2);
+    hg_buf_free(&text);
+
+    /* The policy comes before anything that it has to rule, and nothing needs more than it. */
+    render(&report, "x", &text);
+    CHECK(strncmp(text.data, "<!DOCTYPE html>\n", 16) == 0);
+    CHECK(strstr(text.data, "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src "
+                            "'none'; style-src 'unsafe-inline'\">") != NULL);
+    CHECK(strstr(text.data, "Content-Security") < strstr(text.data, "<style>"));
+    CHECK_NUMBER((long)count(text.data, "<style>"), 1);
+    CHECK_NUMBER((long)count(text.data, "href="), (long)count(text.data, "href=\"#HG0"));
+    CHECK_NUMBER((long)count(text.data, "href="), (long)count(text.data, "<section id=\"HG0"));
+    for (size_t i = 0; i < sizeof(ABSENT) / sizeof(ABSENT[0]); i++) {
+        CHECK_NUMBER((long)count(text.data, ABSENT[i]), 0);
+    }
+    CHECK(strstr(text.data, "<dt>Complete</dt><dd>no</dd>") != NULL);
+    CHECK(strstr(text.data, "<li><code>x:1: x</code></li>") != NULL);
+    CHECK(strstr(text.data, "<li>In the baseline: <code>x:1: x</code></li>") != NULL);
+    CHECK(strstr(text.data, "<li>Error: <code>x:1: x</code></li>") != NULL);
+    CHECK(strstr(text.data, "Changed by the profile") == NULL);
+    hg_buf_free(&text);
+
+    /* Nothing found, and then a list that is cut. */
+    report = (struct hg_report){.root = "/", .profile = HG_WORKSTATION, .has_only = true};
+    report.results[HG_UDP_LISTEN].status = HG_NOT_RUN;
+    hg_report_html(&report, &text);
+    CHECK(strstr(text.data, "<dd>100/100</dd>") != NULL);
+    CHECK(strstr(text.data, "<dt>Complete</dt><dd>yes</dd>") != NULL);
+    CHECK(strstr(text.data, "<h2>Findings</h2>") == NULL && strstr(text.data, "HG002") == NULL);
+    CHECK(strstr(text.data, "<th scope=\"col\">not_run</th></tr>") != NULL);
+    CHECK(strstr(text.data, "<li>HG008, workstation: ") != NULL);
+    CHECK(strstr(text.data, "</li>\n</ul>\n</body>\n</html>\n") != NULL);
+    hg_buf_free(&text);
+    for (unsigned i = 0; i < 21; i++) {
+        hg_find_at(&report.results[0].evidence, (struct hg_place){"/f", 100 + i}, "a");
+    }
+    hg_settle(&report.results[0], true);
+    hg_report_html(&report, &text);
+    CHECK(strstr(text.data, "/f:119: a</code></li>\n<li>and 1 more</li>\n</ul>\n") != NULL);
+    CHECK(strstr(text.data, "/f:120: a") == NULL);
+    CHECK(strstr(text.data, "<dd>92/100</dd>") != NULL);
+    hg_buf_free(&text);
+    hg_report_free(&report);
+}
+
 static bool is_plain(const char *text)
 {
     for (; *text != '\0'; text++) {
@@ -1436,6 +1568,7 @@ void test_unit(void)
     test_full_lists();
     test_full_units();
     test_escaping();
+    test_html();
     test_profile();
     test_explain();
     test_sarif();

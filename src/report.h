@@ -18,6 +18,8 @@ void hg_report_text(const struct hg_report *report, struct hg_buf *out);
 void hg_report_json(const struct hg_report *report, struct hg_buf *out);
 void hg_report_markdown(const struct hg_report *report, struct hg_buf *out);
 void hg_report_sarif(const struct hg_report *report, struct hg_buf *out);
+/* One file that loads nothing and runs nothing, also by its own Content-Security-Policy. */
+void hg_report_html(const struct hg_report *report, struct hg_buf *out);
 
 /* What `--explain` shows: why the rule exists, where it comes from and how to fix it. */
 void hg_explain(const struct hg_rule *rule, struct hg_buf *out);

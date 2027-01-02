@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hostguard @VERSION@: hardened</title>
+<style>
+:root { color-scheme: light dark; --text: #1f2328; --soft: #59636e; --line: #d1d9e0; --back: #ffffff; --code: #f3f5f7; --bad: #b42318; --warn: #8a4b00; --good: #1a6b35; }
+@media (prefers-color-scheme: dark) { :root { --text: #e6e9ec; --soft: #a3adb8; --line: #3a424b; --back: #14181d; --code: #20262d; --bad: #ff8f85; --warn: #f0b35a; --good: #6fcf8e; } }
+body { margin: 2rem auto; max-width: 60rem; padding: 0 1rem; color: var(--text); background: var(--back); font: 1rem/1.5 system-ui, sans-serif; }
+h1, h2, h3 { line-height: 1.25; }
+h2 { margin-top: 2.5rem; }
+a { color: inherit; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--soft); font-weight: 600; }
+code { padding: 0.1rem 0.3rem; border-radius: 3px; background: var(--code); font: 0.9em ui-monospace, monospace; overflow-wrap: anywhere; }
+li { margin: 0.25rem 0; }
+.facts { display: flex; flex-wrap: wrap; gap: 0.5rem 2.5rem; }
+.facts dt { color: var(--soft); }
+.facts dd { margin: 0; font-size: 1.4rem; font-weight: 600; }
+.fail { color: var(--bad); font-weight: 600; }
+.error { color: var(--warn); font-weight: 600; }
+.pass { color: var(--good); }
+</style>
+</head>
+<body>
+<h1>hostguard 0.5.0</h1>
+<p>Audit of <code>hardened</code></p>
+<dl class="facts">
+<div><dt>Score</dt><dd>100/100</dd></div>
+<div><dt>Profile</dt><dd>server</dd></div>
+<div><dt>Complete</dt><dd>yes</dd></div>
+</dl>
+<h2>Rules by severity</h2>
+<table>
+<thead><tr><th scope="col">Severity</th><th scope="col">pass</th><th scope="col">fail</th><th scope="col">ignored</th><th scope="col">skipped</th><th scope="col">error</th></tr></thead>
+<tbody>
+<tr><th scope="row">critical</th><td>4</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><th scope="row">high</th><td>11</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><th scope="row">medium</th><td>16</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><th scope="row">low</th><td>3</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><th scope="row">total</th><td>34</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+</tbody>
+</table>
+<h2>Rules</h2>
+<table>
+<thead><tr><th scope="col">Rule</th><th scope="col">Severity</th><th scope="col">Status</th><th scope="col">Check</th></tr></thead>
+<tbody>
+<tr><td>HG001</td><td>medium</td><td class="pass">pass</td><td>TCP sockets on every interface</td></tr>
+<tr><td>HG002</td><td>low</td><td class="pass">pass</td><td>UDP sockets on every interface</td></tr>
+<tr><td>HG003</td><td>critical</td><td class="pass">pass</td><td>Permissions of /etc/shadow</td></tr>
+<tr><td>HG004</td><td>high</td><td class="pass">pass</td><td>Permissions of the SSH server configuration</td></tr>
+<tr><td>HG005</td><td>high</td><td class="pass">pass</td><td>SSH root login</td></tr>
+<tr><td>HG006</td><td>medium</td><td class="pass">pass</td><td>SSH password login</td></tr>
+<tr><td>HG007</td><td>critical</td><td class="pass">pass</td><td>SSH empty passwords</td></tr>
+<tr><td>HG008</td><td>medium</td><td class="pass">pass</td><td>Packet forwarding between interfaces</td></tr>
+<tr><td>HG009</td><td>medium</td><td class="pass">pass</td><td>Source address validation (rp_filter)</td></tr>
+<tr><td>HG010</td><td>low</td><td class="pass">pass</td><td>Kernel addresses and log hidden from users</td></tr>
+<tr><td>HG011</td><td>medium</td><td class="pass">pass</td><td>Restricted ptrace (Yama)</td></tr>
+<tr><td>HG012</td><td>high</td><td class="pass">pass</td><td>World-writable critical paths</td></tr>
+<tr><td>HG013</td><td>medium</td><td class="pass">pass</td><td>ICMP redirects and source routing</td></tr>
+<tr><td>HG014</td><td>medium</td><td class="pass">pass</td><td>Unprivileged BPF and kexec disabled</td></tr>
+<tr><td>HG015</td><td>high</td><td class="pass">pass</td><td>Protected links and SUID core dumps</td></tr>
+<tr><td>HG016</td><td>medium</td><td class="pass">pass</td><td>SSH forwarding and login attempts</td></tr>
+<tr><td>HG017</td><td>critical</td><td class="pass">pass</td><td>Sudo without a password and sudoers permissions</td></tr>
+<tr><td>HG018</td><td>critical</td><td class="pass">pass</td><td>Other accounts with UID 0 and passwords in /etc/passwd</td></tr>
+<tr><td>HG019</td><td>high</td><td class="pass">pass</td><td>Permissions of the cron jobs</td></tr>
+<tr><td>HG020</td><td>medium</td><td class="pass">pass</td><td>Mount options of /tmp and /dev/shm</td></tr>
+<tr><td>HG021</td><td>medium</td><td class="pass">pass</td><td>Random addresses (ASLR) and TCP SYN cookies</td></tr>
+<tr><td>HG022</td><td>low</td><td class="pass">pass</td><td>Default umask in /etc/login.defs</td></tr>
+<tr><td>HG023</td><td>high</td><td class="pass">pass</td><td>Permissions of the account files</td></tr>
+<tr><td>HG024</td><td>medium</td><td class="pass">pass</td><td>Answers to broadcast pings and resets in TIME-WAIT</td></tr>
+<tr><td>HG025</td><td>medium</td><td class="pass">pass</td><td>SSH time limits for logins and lost clients</td></tr>
+<tr><td>HG026</td><td>high</td><td class="pass">pass</td><td>Service units that others can change or that run from /tmp</td></tr>
+<tr><td>HG027</td><td>high</td><td class="pass">pass</td><td>Account lock after too many failed passwords</td></tr>
+<tr><td>HG028</td><td>medium</td><td class="pass">pass</td><td>ICMP redirects sent to other hosts</td></tr>
+<tr><td>HG029</td><td>medium</td><td class="pass">pass</td><td>Kernel modules for old file systems</td></tr>
+<tr><td>HG030</td><td>high</td><td class="pass">pass</td><td>Services without encryption and /etc/hosts.equiv</td></tr>
+<tr><td>HG031</td><td>high</td><td class="pass">pass</td><td>System accounts with a login shell</td></tr>
+<tr><td>HG032</td><td>medium</td><td class="pass">pass</td><td>Bogus ICMP errors and IPv6 router advertisements</td></tr>
+<tr><td>HG033</td><td>high</td><td class="pass">pass</td><td>Permissions of the private SSH host keys</td></tr>
+<tr><td>HG034</td><td>medium</td><td class="pass">pass</td><td>SSH user environment and log level</td></tr>
+</tbody>
+</table>
+</body>
+</html>

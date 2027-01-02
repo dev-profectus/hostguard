@@ -223,6 +223,11 @@ static void markdown_list(struct hg_buf *out, const char *mark, const struct hg_
     }
 }
 
+static bool has_details(const struct hg_result *result)
+{
+    return result->evidence.len + result->known.len + result->errors.len > 0;
+}
+
 /* What the profile changes, under the table. */
 static void markdown_notes(struct hg_buf *out, const struct hg_report *report)
 {
@@ -271,7 +276,7 @@ void hg_report_markdown(const struct hg_report *report, struct hg_buf *out)
     for (size_t i = 0; i < HG_RULES; i++) {
         const struct hg_result *result = &report->results[i];
 
-        if (result->evidence.len + result->known.len + result->errors.len == 0) {
+        if (!has_details(result)) {
             continue;
         }
         hg_buf_str(out, "\n### ");
@@ -288,6 +293,238 @@ void hg_report_markdown(const struct hg_report *report, struct hg_buf *out)
             hg_buf_str(out, "\n");
         }
     }
+}
+
+/* --- HTML --- */
+
+static const char HTML_HEAD[] =
+    "<!DOCTYPE html>\n"
+    "<html lang=\"en\">\n"
+    "<head>\n"
+    "<meta charset=\"utf-8\">\n"
+    "<meta http-equiv=\"Content-Security-Policy\" "
+    "content=\"default-src 'none'; style-src 'unsafe-inline'\">\n"
+    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+    "<title>hostguard " HG_VERSION ": ";
+
+static const char HTML_STYLE[] =
+    "</title>\n"
+    "<style>\n"
+    ":root { color-scheme: light dark; --text: #1f2328; --soft: #59636e; --line: #d1d9e0; "
+    "--back: #ffffff; --code: #f3f5f7; --bad: #b42318; --warn: #8a4b00; --good: #1a6b35; }\n"
+    "@media (prefers-color-scheme: dark) { :root { --text: #e6e9ec; --soft: #a3adb8; "
+    "--line: #3a424b; --back: #14181d; --code: #20262d; --bad: #ff8f85; --warn: #f0b35a; "
+    "--good: #6fcf8e; } }\n"
+    "body { margin: 2rem auto; max-width: 60rem; padding: 0 1rem; color: var(--text); "
+    "background: var(--back); font: 1rem/1.5 system-ui, sans-serif; }\n"
+    "h1, h2, h3 { line-height: 1.25; }\n"
+    "h2 { margin-top: 2.5rem; }\n"
+    "a { color: inherit; }\n"
+    "table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }\n"
+    "th, td { padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--line); text-align: left; "
+    "vertical-align: top; }\n"
+    "th { color: var(--soft); font-weight: 600; }\n"
+    "code { padding: 0.1rem 0.3rem; border-radius: 3px; background: var(--code); "
+    "font: 0.9em ui-monospace, monospace; overflow-wrap: anywhere; }\n"
+    "li { margin: 0.25rem 0; }\n"
+    ".facts { display: flex; flex-wrap: wrap; gap: 0.5rem 2.5rem; }\n"
+    ".facts dt { color: var(--soft); }\n"
+    ".facts dd { margin: 0; font-size: 1.4rem; font-weight: 600; }\n"
+    ".fail { color: var(--bad); font-weight: 600; }\n"
+    ".error { color: var(--warn); font-weight: 600; }\n"
+    ".pass { color: var(--good); }\n"
+    "</style>\n"
+    "</head>\n"
+    "<body>\n";
+
+/* ASCII without the five characters that mean something, for a text or a quoted attribute. */
+static void html_text(struct hg_buf *out, const char *text)
+{
+    struct hg_buf escaped = {0};
+
+    text_escaped(&escaped, text, "");
+    for (size_t i = 0; i < escaped.len; i++) {
+        switch (escaped.data[i]) {
+        case '&':
+            hg_buf_str(out, "&amp;");
+            break;
+        case '<':
+            hg_buf_str(out, "&lt;");
+            break;
+        case '>':
+            hg_buf_str(out, "&gt;");
+            break;
+        case '"':
+            hg_buf_str(out, "&quot;");
+            break;
+        case '\'':
+            hg_buf_str(out, "&#39;");
+            break;
+        default:
+            hg_buf_add(out, escaped.data + i, 1);
+            break;
+        }
+    }
+    hg_buf_free(&escaped);
+}
+
+/* `text` between two pieces of HTML. */
+static void html_between(struct hg_buf *out, const char *before, const char *text,
+                         const char *after)
+{
+    hg_buf_str(out, before);
+    html_text(out, text);
+    hg_buf_str(out, after);
+}
+
+static void html_list(struct hg_buf *out, const char *mark, const struct hg_findings *list)
+{
+    for (size_t i = 0; i < list->len && i < HG_SHOWN; i++) {
+        hg_buf_str(out, "<li>");
+        html_between(out, mark, list->items[i].text, "</code></li>\n");
+    }
+    if (list->len > HG_SHOWN) {
+        hg_buf_str(out, "<li>and ");
+        hg_buf_uint(out, list->len - HG_SHOWN);
+        hg_buf_str(out, " more</li>\n");
+    }
+}
+
+static void html_facts(struct hg_buf *out, const struct hg_report *report)
+{
+    hg_buf_str(out, "<dl class=\"facts\">\n<div><dt>Score</dt><dd>");
+    hg_buf_uint(out, hg_score(report));
+    hg_buf_str(out, "/100</dd></div>\n");
+    html_between(out, "<div><dt>Profile</dt><dd>", hg_profile_name(report->profile),
+                 "</dd></div>\n<div><dt>Complete</dt><dd>");
+    if (hg_complete(report)) {
+        hg_buf_str(out, "yes</dd></div>\n</dl>\n");
+    } else {
+        hg_buf_str(out, "no</dd></div>\n</dl>\n<p class=\"error\">");
+        hg_buf_str(out, text_incomplete(report));
+        hg_buf_str(out, "</p>\n");
+    }
+}
+
+/* One row of the summary: the rules of `severity`, or all of them for the last one. */
+static void html_count(struct hg_buf *out, const struct hg_report *report, size_t severity)
+{
+    size_t counts[HG_STATUSES] = {0};
+
+    for (size_t i = 0; i < HG_RULES; i++) {
+        if (severity > HG_CRITICAL || hg_rules[i].severity == severity) {
+            counts[report->results[i].status]++;
+        }
+    }
+    html_between(out, "<tr><th scope=\"row\">",
+                 severity > HG_CRITICAL ? "total" : hg_severity_name((enum hg_severity)severity),
+                 "</th>");
+    for (size_t i = 0; i < HG_STATUSES; i++) {
+        if (has_status(report, i)) {
+            hg_buf_str(out, "<td>");
+            hg_buf_uint(out, counts[i]);
+            hg_buf_str(out, "</td>");
+        }
+    }
+    hg_buf_str(out, "</tr>\n");
+}
+
+static void html_summary(struct hg_buf *out, const struct hg_report *report)
+{
+    hg_buf_str(out, "<h2>Rules by severity</h2>\n<table>\n<thead><tr><th scope=\"col\">"
+                    "Severity</th>");
+    for (size_t i = 0; i < HG_STATUSES; i++) {
+        if (has_status(report, i)) {
+            html_between(out, "<th scope=\"col\">", hg_status_name((enum hg_status)i), "</th>");
+        }
+    }
+    hg_buf_str(out, "</tr></thead>\n<tbody>\n");
+    for (size_t i = HG_CRITICAL + 1; i > HG_LOW; i--) {
+        html_count(out, report, i - 1);
+    }
+    html_count(out, report, HG_CRITICAL + 1);
+    hg_buf_str(out, "</tbody>\n</table>\n");
+}
+
+static void html_rules(struct hg_buf *out, const struct hg_report *report)
+{
+    hg_buf_str(out, "<h2>Rules</h2>\n<table>\n<thead><tr><th scope=\"col\">Rule</th>"
+                    "<th scope=\"col\">Severity</th><th scope=\"col\">Status</th>"
+                    "<th scope=\"col\">Check</th></tr></thead>\n<tbody>\n");
+    for (size_t i = 0; i < HG_RULES; i++) {
+        const struct hg_result *result = &report->results[i];
+        const char *status = hg_status_name(result->status);
+
+        if (result->status == HG_NOT_RUN) { /* the summary says how many */
+            continue;
+        }
+        hg_buf_str(out, "<tr><td>");
+        if (has_details(result)) {
+            html_between(out, "<a href=\"#", hg_rules[i].id, "\">");
+            html_between(out, "", hg_rules[i].id, "</a>");
+        } else {
+            html_text(out, hg_rules[i].id);
+        }
+        html_between(out, "</td><td>", hg_severity_name(hg_rules[i].severity), "</td>");
+        html_between(out, "<td class=\"", status, "\">");
+        html_between(out, "", status, "</td>");
+        html_between(out, "<td>", hg_rules[i].title, "</td></tr>\n");
+    }
+    hg_buf_str(out, "</tbody>\n</table>\n");
+}
+
+static void html_notes(struct hg_buf *out, const struct hg_report *report)
+{
+    const char *before = "<h2>Changed by the profile</h2>\n<ul>\n<li>";
+
+    for (size_t i = 0; i < HG_RULES; i++) {
+        const char *note = profile_note(report, i);
+
+        if (note != NULL) {
+            html_between(out, before, hg_rules[i].id, ", ");
+            html_between(out, "", note, "</li>\n");
+            before = "<li>";
+        }
+    }
+    hg_buf_str(out, strcmp(before, "<li>") == 0 ? "</ul>\n" : "");
+}
+
+static void html_details(struct hg_buf *out, const struct hg_report *report)
+{
+    const char *before = "<h2>Findings</h2>\n<section id=\"";
+
+    for (size_t i = 0; i < HG_RULES; i++) {
+        const struct hg_result *result = &report->results[i];
+
+        if (!has_details(result)) {
+            continue;
+        }
+        html_between(out, before, hg_rules[i].id, "\">\n");
+        html_between(out, "<h3>", hg_rules[i].id, ": ");
+        html_between(out, "", hg_rules[i].title, "</h3>\n<ul>\n");
+        html_list(out, "<code>", &result->evidence);
+        html_list(out, "In the baseline: <code>", &result->known);
+        html_list(out, "Error: <code>", &result->errors);
+        hg_buf_str(out, "</ul>\n");
+        if (result->status == HG_FAIL) {
+            html_between(out, "<p>How to fix it: ", hg_rules[i].fix, "</p>\n");
+        }
+        hg_buf_str(out, "</section>\n");
+        before = "<section id=\"";
+    }
+}
+
+void hg_report_html(const struct hg_report *report, struct hg_buf *out)
+{
+    html_between(out, HTML_HEAD, report->root, HTML_STYLE);
+    html_between(out, "<h1>hostguard " HG_VERSION "</h1>\n<p>Audit of <code>", report->root,
+                 "</code></p>\n");
+    html_facts(out, report);
+    html_summary(out, report);
+    html_rules(out, report);
+    html_notes(out, report);
+    html_details(out, report);
+    hg_buf_str(out, "</body>\n</html>\n");
 }
 
 /* --- JSON --- */

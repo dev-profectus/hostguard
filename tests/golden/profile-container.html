@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hostguard @VERSION@: weak</title>
+<style>
+:root { color-scheme: light dark; --text: #1f2328; --soft: #59636e; --line: #d1d9e0; --back: #ffffff; --code: #f3f5f7; --bad: #b42318; --warn: #8a4b00; --good: #1a6b35; }
+@media (prefers-color-scheme: dark) { :root { --text: #e6e9ec; --soft: #a3adb8; --line: #3a424b; --back: #14181d; --code: #20262d; --bad: #ff8f85; --warn: #f0b35a; --good: #6fcf8e; } }
+body { margin: 2rem auto; max-width: 60rem; padding: 0 1rem; color: var(--text); background: var(--back); font: 1rem/1.5 system-ui, sans-serif; }
+h1, h2, h3 { line-height: 1.25; }
+h2 { margin-top: 2.5rem; }
+a { color: inherit; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--soft); font-weight: 600; }
+code { padding: 0.1rem 0.3rem; border-radius: 3px; background: var(--code); font: 0.9em ui-monospace, monospace; overflow-wrap: anywhere; }
+li { margin: 0.25rem 0; }
+.facts { display: flex; flex-wrap: wrap; gap: 0.5rem 2.5rem; }
+.facts dt { color: var(--soft); }
+.facts dd { margin: 0; font-size: 1.4rem; font-weight: 600; }
+.fail { color: var(--bad); font-weight: 600; }
+.error { color: var(--warn); font-weight: 600; }
+.pass { color: var(--good); }
+</style>
+</head>
+<body>
+<h1>hostguard 0.5.0</h1>
+<p>Audit of <code>weak</code></p>
+<dl class="facts">
+<div><dt>Score</dt><dd>0/100</dd></div>
+<div><dt>Profile</dt><dd>container</dd></div>
+<div><dt>Complete</dt><dd>yes</dd></div>
+</dl>
+<h2>Rules by severity</h2>
+<table>
+<thead><tr><th scope="col">Severity</th><th scope="col">pass</th><th scope="col">fail</th><th scope="col">ignored</th><th scope="col">skipped</th><th scope="col">error</th></tr></thead>
+<tbody>
+<tr><th scope="row">critical</th><td>0</td><td>4</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><th scope="row">high</th><td>0</td><td>10</td><td>0</td><td>1</td><td>0</td></tr>
+<tr><th scope="row">medium</th><td>0</td><td>6</td><td>0</td><td>10</td><td>0</td></tr>
+<tr><th scope="row">low</th><td>0</td><td>2</td><td>0</td><td>1</td><td>0</td></tr>
+<tr><th scope="row">total</th><td>0</td><td>22</td><td>0</td><td>12</td><td>0</td></tr>
+</tbody>
+</table>
+<h2>Rules</h2>
+<table>
+<thead><tr><th scope="col">Rule</th><th scope="col">Severity</th><th scope="col">Status</th><th scope="col">Check</th></tr></thead>
+<tbody>
+<tr><td><a href="#HG001">HG001</a></td><td>medium</td><td class="fail">fail</td><td>TCP sockets on every interface</td></tr>
+<tr><td><a href="#HG002">HG002</a></td><td>low</td><td class="fail">fail</td><td>UDP sockets on every interface</td></tr>
+<tr><td><a href="#HG003">HG003</a></td><td>critical</td><td class="fail">fail</td><td>Permissions of /etc/shadow</td></tr>
+<tr><td><a href="#HG004">HG004</a></td><td>high</td><td class="fail">fail</td><td>Permissions of the SSH server configuration</td></tr>
+<tr><td><a href="#HG005">HG005</a></td><td>high</td><td class="fail">fail</td><td>SSH root login</td></tr>
+<tr><td><a href="#HG006">HG006</a></td><td>medium</td><td class="fail">fail</td><td>SSH password login</td></tr>
+<tr><td><a href="#HG007">HG007</a></td><td>critical</td><td class="fail">fail</td><td>SSH empty passwords</td></tr>
+<tr><td>HG008</td><td>medium</td><td class="skipped">skipped</td><td>Packet forwarding between interfaces</td></tr>
+<tr><td>HG009</td><td>medium</td><td class="skipped">skipped</td><td>Source address validation (rp_filter)</td></tr>
+<tr><td>HG010</td><td>low</td><td class="skipped">skipped</td><td>Kernel addresses and log hidden from users</td></tr>
+<tr><td>HG011</td><td>medium</td><td class="skipped">skipped</td><td>Restricted ptrace (Yama)</td></tr>
+<tr><td><a href="#HG012">HG012</a></td><td>high</td><td class="fail">fail</td><td>World-writable critical paths</td></tr>
+<tr><td>HG013</td><td>medium</td><td class="skipped">skipped</td><td>ICMP redirects and source routing</td></tr>
+<tr><td>HG014</td><td>medium</td><td class="skipped">skipped</td><td>Unprivileged BPF and kexec disabled</td></tr>
+<tr><td>HG015</td><td>high</td><td class="skipped">skipped</td><td>Protected links and SUID core dumps</td></tr>
+<tr><td><a href="#HG016">HG016</a></td><td>medium</td><td class="fail">fail</td><td>SSH forwarding and login attempts</td></tr>
+<tr><td><a href="#HG017">HG017</a></td><td>critical</td><td class="fail">fail</td><td>Sudo without a password and sudoers permissions</td></tr>
+<tr><td><a href="#HG018">HG018</a></td><td>critical</td><td class="fail">fail</td><td>Other accounts with UID 0 and passwords in /etc/passwd</td></tr>
+<tr><td><a href="#HG019">HG019</a></td><td>high</td><td class="fail">fail</td><td>Permissions of the cron jobs</td></tr>
+<tr><td><a href="#HG020">HG020</a></td><td>medium</td><td class="fail">fail</td><td>Mount options of /tmp and /dev/shm</td></tr>
+<tr><td>HG021</td><td>medium</td><td class="skipped">skipped</td><td>Random addresses (ASLR) and TCP SYN cookies</td></tr>
+<tr><td><a href="#HG022">HG022</a></td><td>low</td><td class="fail">fail</td><td>Default umask in /etc/login.defs</td></tr>
+<tr><td><a href="#HG023">HG023</a></td><td>high</td><td class="fail">fail</td><td>Permissions of the account files</td></tr>
+<tr><td>HG024</td><td>medium</td><td class="skipped">skipped</td><td>Answers to broadcast pings and resets in TIME-WAIT</td></tr>
+<tr><td><a href="#HG025">HG025</a></td><td>medium</td><td class="fail">fail</td><td>SSH time limits for logins and lost clients</td></tr>
+<tr><td><a href="#HG026">HG026</a></td><td>high</td><td class="fail">fail</td><td>Service units that others can change or that run from /tmp</td></tr>
+<tr><td><a href="#HG027">HG027</a></td><td>high</td><td class="fail">fail</td><td>Account lock after too many failed passwords</td></tr>
+<tr><td>HG028</td><td>medium</td><td class="skipped">skipped</td><td>ICMP redirects sent to other hosts</td></tr>
+<tr><td>HG029</td><td>medium</td><td class="skipped">skipped</td><td>Kernel modules for old file systems</td></tr>
+<tr><td><a href="#HG030">HG030</a></td><td>high</td><td class="fail">fail</td><td>Services without encryption and /etc/hosts.equiv</td></tr>
+<tr><td><a href="#HG031">HG031</a></td><td>high</td><td class="fail">fail</td><td>System accounts with a login shell</td></tr>
+<tr><td>HG032</td><td>medium</td><td class="skipped">skipped</td><td>Bogus ICMP errors and IPv6 router advertisements</td></tr>
+<tr><td><a href="#HG033">HG033</a></td><td>high</td><td class="fail">fail</td><td>Permissions of the private SSH host keys</td></tr>
+<tr><td><a href="#HG034">HG034</a></td><td>medium</td><td class="fail">fail</td><td>SSH user environment and log level</td></tr>
+</tbody>
+</table>
+<h2>Changed by the profile</h2>
+<ul>
+<li>HG008, container: the kernel is the one of the host, so audit the host for this</li>
+<li>HG009, container: the kernel is the one of the host, so audit the host for this</li>
+<li>HG010, container: the kernel is the one of the host, so audit the host for this</li>
+<li>HG011, container: the kernel is the one of the host, so audit the host for this</li>
+<li>HG013, container: the kernel is the one of the host, so audit the host for this</li>
+<li>HG014, container: the kernel is the one of the host, so audit the host for this</li>
+<li>HG015, container: the kernel is the one of the host, so audit the host for this</li>
+<li>HG021, container: the kernel is the one of the host, so audit the host for this</li>
+<li>HG024, container: the kernel is the one of the host, so audit the host for this</li>
+<li>HG028, container: the kernel is the one of the host, so audit the host for this</li>
+<li>HG029, container: the kernel is the one of the host, so audit the host for this</li>
+<li>HG032, container: the kernel is the one of the host, so audit the host for this</li>
+</ul>
+<h2>Findings</h2>
+<section id="HG001">
+<h3>HG001: TCP sockets on every interface</h3>
+<ul>
+<li><code>tcp 0.0.0.0:22</code></li>
+<li><code>tcp 0.0.0.0:8080</code></li>
+<li><code>tcp [::]:22</code></li>
+<li><code>tcp [::]:3000</code></li>
+</ul>
+<p>How to fix it: Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen.</p>
+</section>
+<section id="HG002">
+<h3>HG002: UDP sockets on every interface</h3>
+<ul>
+<li><code>udp 0.0.0.0:111</code></li>
+<li><code>udp [::]:5353</code></li>
+</ul>
+<p>How to fix it: Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen.</p>
+</section>
+<section id="HG003">
+<h3>HG003: Permissions of /etc/shadow</h3>
+<ul>
+<li><code>/etc/shadow: not owned by root (mode 0666, uid 1000, gid 1000)</code></li>
+<li><code>/etc/shadow: open to every user (mode 0666, uid 1000, gid 1000)</code></li>
+<li><code>/etc/shadow: readable by a group other than root or shadow (mode 0666, uid 1000, gid 1000)</code></li>
+<li><code>/etc/shadow: writable by its group (mode 0666, uid 1000, gid 1000)</code></li>
+</ul>
+<p>How to fix it: chown root:shadow /etc/shadow &amp;&amp; chmod 0640 /etc/shadow (root:root and 0600 where there is no shadow group).</p>
+</section>
+<section id="HG004">
+<h3>HG004: Permissions of the SSH server configuration</h3>
+<ul>
+<li><code>/etc/ssh/sshd_config: writable by every user (mode 0666, uid 0, gid 0)</code></li>
+<li><code>/etc/ssh/sshd_config: writable by its group (mode 0666, uid 0, gid 0)</code></li>
+</ul>
+<p>How to fix it: chown root:root and chmod go-w each file listed.</p>
+</section>
+<section id="HG005">
+<h3>HG005: SSH root login</h3>
+<ul>
+<li><code>/etc/ssh/sshd_config:1: PermitRootLogin yes</code></li>
+</ul>
+<p>How to fix it: Set PermitRootLogin to no or prohibit-password.</p>
+</section>
+<section id="HG006">
+<h3>HG006: SSH password login</h3>
+<ul>
+<li><code>/etc/ssh/sshd_config:2: PasswordAuthentication yes</code></li>
+<li><code>KbdInteractiveAuthentication is not set (default: yes), and UsePAM is yes</code></li>
+</ul>
+<p>How to fix it: Set PasswordAuthentication and KbdInteractiveAuthentication to no, and log in with keys.</p>
+</section>
+<section id="HG007">
+<h3>HG007: SSH empty passwords</h3>
+<ul>
+<li><code>/etc/ssh/sshd_config:3: PermitEmptyPasswords yes</code></li>
+</ul>
+<p>How to fix it: Set PermitEmptyPasswords to no.</p>
+</section>
+<section id="HG012">
+<h3>HG012: World-writable critical paths</h3>
+<ul>
+<li><code>/etc/cron.d (mode 0777)</code></li>
+<li><code>/etc/cron.d/job (mode 0666)</code></li>
+<li><code>/etc/shadow (mode 0666)</code></li>
+<li><code>/etc/ssh/sshd_config (mode 0666)</code></li>
+<li><code>/usr/bin/tool (mode 0777)</code></li>
+</ul>
+<p>How to fix it: chmod o-w each path listed.</p>
+</section>
+<section id="HG016">
+<h3>HG016: SSH forwarding and login attempts</h3>
+<ul>
+<li><code>/etc/ssh/sshd_config:5: X11Forwarding yes</code></li>
+<li><code>/etc/ssh/sshd_config:6: MaxAuthTries 10</code></li>
+<li><code>AllowTcpForwarding is not set (default: yes)</code></li>
+</ul>
+<p>How to fix it: Set X11Forwarding and AllowTcpForwarding to no, or DisableForwarding to yes, and MaxAuthTries to 4 or less.</p>
+</section>
+<section id="HG017">
+<h3>HG017: Sudo without a password and sudoers permissions</h3>
+<ul>
+<li><code>/etc/sudoers: writable by its group (mode 0664, uid 0, gid 0)</code></li>
+<li><code>/etc/sudoers:1: Defaults:operator !authenticate</code></li>
+<li><code>/etc/sudoers:2: %sudo ALL = (ALL:ALL) NOPASSWD: ALL</code></li>
+</ul>
+<p>How to fix it: Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the commands that need it. chown root:root and chmod go-w each path listed.</p>
+</section>
+<section id="HG018">
+<h3>HG018: Other accounts with UID 0 and passwords in /etc/passwd</h3>
+<ul>
+<li><code>/etc/passwd:2: toor has UID 0</code></li>
+<li><code>/etc/passwd:3: guest has no password</code></li>
+<li><code>/etc/passwd:4: old has a password field that is not x</code></li>
+</ul>
+<p>How to fix it: Give another UID to each account with UID 0, or remove it. Move the passwords to /etc/shadow with pwconv, and lock the accounts without one.</p>
+</section>
+<section id="HG019">
+<h3>HG019: Permissions of the cron jobs</h3>
+<ul>
+<li><code>/etc/cron.d/: writable by every user (mode 0777, uid 0, gid 0)</code></li>
+<li><code>/etc/cron.d/: writable by its group (mode 0777, uid 0, gid 0)</code></li>
+<li><code>/etc/cron.d/job: writable by every user (mode 0666, uid 0, gid 0)</code></li>
+<li><code>/etc/cron.d/job: writable by its group (mode 0666, uid 0, gid 0)</code></li>
+</ul>
+<p>How to fix it: chown root:root and chmod go-w each path listed: cron runs them as root.</p>
+</section>
+<section id="HG020">
+<h3>HG020: Mount options of /tmp and /dev/shm</h3>
+<ul>
+<li><code>/dev/shm: mounted without noexec</code></li>
+<li><code>/tmp: mounted without noexec, nosuid, nodev</code></li>
+</ul>
+<p>How to fix it: Add noexec, nosuid and nodev to the options of each one, in /etc/fstab or in tmp.mount of systemd. Some installers run programs from /tmp, and need another TMPDIR.</p>
+</section>
+<section id="HG022">
+<h3>HG022: Default umask in /etc/login.defs</h3>
+<ul>
+<li><code>/etc/login.defs:2: UMASK 022</code></li>
+</ul>
+<p>How to fix it: Set UMASK to 027 or 077, with the 0. Files that already exist keep their mode.</p>
+</section>
+<section id="HG023">
+<h3>HG023: Permissions of the account files</h3>
+<ul>
+<li><code>/etc/group: writable by its group (mode 0664, uid 0, gid 0)</code></li>
+<li><code>/etc/gshadow: open to every user (mode 0644, uid 0, gid 0)</code></li>
+</ul>
+<p>How to fix it: chown root:root and chmod 0644 /etc/passwd and /etc/group, and chown root:shadow and chmod 0640 /etc/gshadow (root:root and 0600 where there is no shadow group).</p>
+</section>
+<section id="HG025">
+<h3>HG025: SSH time limits for logins and lost clients</h3>
+<ul>
+<li><code>/etc/ssh/sshd_config:7: LoginGraceTime 120</code></li>
+<li><code>ClientAliveInterval is not set (default: 0)</code></li>
+</ul>
+<p>How to fix it: Set LoginGraceTime to 60 or less, but not to 0, that means no limit, and ClientAliveInterval to a value from 1 to 300.</p>
+</section>
+<section id="HG026">
+<h3>HG026: Service units that others can change or that run from /tmp</h3>
+<ul>
+<li><code>/etc/systemd/system/app.service.d/override.conf:4: ExecStartPre runs /tmp/pre</code></li>
+<li><code>/etc/systemd/system/app.service: writable by its group (mode 0664, uid 0, gid 0)</code></li>
+<li><code>/etc/systemd/system/app.service:7: ExecStart runs /tmp/app/run</code></li>
+<li><code>/etc/systemd/system/app.service:8: ExecStart runs /dev/shm/x y</code></li>
+</ul>
+<p>How to fix it: Move the program to a directory of root, as /usr/local/sbin, and change the unit. chown root:root and chmod go-w each path listed.</p>
+</section>
+<section id="HG027">
+<h3>HG027: Account lock after too many failed passwords</h3>
+<ul>
+<li><code>/etc/pam.d/common-auth:1: pam_unix without a lock after too many failed passwords</code></li>
+<li><code>/etc/pam.d/login:1: pam_faillock with deny=0</code></li>
+<li><code>/etc/security/faillock.conf:1: deny = 20</code></li>
+</ul>
+<p>How to fix it: Add pam_faillock to the auth lines of each service, with preauth before the module that checks the password and authfail after it, and set deny in /etc/security/faillock.conf to a value from 1 to 5. On Debian and Ubuntu, a profile of pam-auth-update does it for all the services.</p>
+</section>
+<section id="HG030">
+<h3>HG030: Services without encryption and /etc/hosts.equiv</h3>
+<ul>
+<li><code>/etc/hosts.equiv: lets users of other hosts in without a password</code></li>
+<li><code>/etc/inetd.conf:1: telnet is enabled</code></li>
+<li><code>/etc/inetd.conf:2: rsh is enabled</code></li>
+<li><code>/etc/xinetd.d/files:2: tftp is enabled</code></li>
+</ul>
+<p>How to fix it: Remove /etc/hosts.equiv and the packages of the services listed, or disable them in /etc/inetd.conf and with disable = yes in /etc/xinetd.d. Use SSH in their place.</p>
+</section>
+<section id="HG031">
+<h3>HG031: System accounts with a login shell</h3>
+<ul>
+<li><code>/etc/passwd:2: toor has the login shell /bin/sh</code></li>
+<li><code>/etc/passwd:6: backup has the login shell /bin/bash</code></li>
+</ul>
+<p>How to fix it: Give each account listed /usr/sbin/nologin as its shell, with usermod -s, or a UID from 1000 on if a person uses it.</p>
+</section>
+<section id="HG033">
+<h3>HG033: Permissions of the private SSH host keys</h3>
+<ul>
+<li><code>/etc/ssh/ssh_host_rsa_key: open to every user (mode 0644, uid 0, gid 0)</code></li>
+</ul>
+<p>How to fix it: chown root:root and chmod 600 each file listed. If other users could read one, delete it with its .pub file, run ssh-keygen -A and restart sshd, as a key that was seen is no longer secret.</p>
+</section>
+<section id="HG034">
+<h3>HG034: SSH user environment and log level</h3>
+<ul>
+<li><code>/etc/ssh/sshd_config:8: PermitUserEnvironment yes</code></li>
+<li><code>/etc/ssh/sshd_config:9: LogLevel QUIET</code></li>
+</ul>
+<p>How to fix it: Set PermitUserEnvironment no and LogLevel INFO or VERBOSE.</p>
+</section>
+</body>
+</html>

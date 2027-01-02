@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hostguard @VERSION@: hostile</title>
+<style>
+:root { color-scheme: light dark; --text: #1f2328; --soft: #59636e; --line: #d1d9e0; --back: #ffffff; --code: #f3f5f7; --bad: #b42318; --warn: #8a4b00; --good: #1a6b35; }
+@media (prefers-color-scheme: dark) { :root { --text: #e6e9ec; --soft: #a3adb8; --line: #3a424b; --back: #14181d; --code: #20262d; --bad: #ff8f85; --warn: #f0b35a; --good: #6fcf8e; } }
+body { margin: 2rem auto; max-width: 60rem; padding: 0 1rem; color: var(--text); background: var(--back); font: 1rem/1.5 system-ui, sans-serif; }
+h1, h2, h3 { line-height: 1.25; }
+h2 { margin-top: 2.5rem; }
+a { color: inherit; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--soft); font-weight: 600; }
+code { padding: 0.1rem 0.3rem; border-radius: 3px; background: var(--code); font: 0.9em ui-monospace, monospace; overflow-wrap: anywhere; }
+li { margin: 0.25rem 0; }
+.facts { display: flex; flex-wrap: wrap; gap: 0.5rem 2.5rem; }
+.facts dt { color: var(--soft); }
+.facts dd { margin: 0; font-size: 1.4rem; font-weight: 600; }
+.fail { color: var(--bad); font-weight: 600; }
+.error { color: var(--warn); font-weight: 600; }
+.pass { color: var(--good); }
+</style>
+</head>
+<body>
+<h1>hostguard 0.5.0</h1>
+<p>Audit of <code>hostile</code></p>
+<dl class="facts">
+<div><dt>Score</dt><dd>0/100</dd></div>
+<div><dt>Profile</dt><dd>server</dd></div>
+<div><dt>Complete</dt><dd>no</dd></div>
+</dl>
+<p class="error">Incomplete: something could not be read, so the score is not final. Was it run as root?
+</p>
+<h2>Rules by severity</h2>
+<table>
+<thead><tr><th scope="col">Severity</th><th scope="col">pass</th><th scope="col">fail</th><th scope="col">ignored</th><th scope="col">skipped</th><th scope="col">error</th></tr></thead>
+<tbody>
+<tr><th scope="row">critical</th><td>0</td><td>3</td><td>0</td><td>0</td><td>1</td></tr>
+<tr><th scope="row">high</th><td>2</td><td>2</td><td>0</td><td>2</td><td>5</td></tr>
+<tr><th scope="row">medium</th><td>0</td><td>2</td><td>0</td><td>0</td><td>14</td></tr>
+<tr><th scope="row">low</th><td>0</td><td>1</td><td>0</td><td>0</td><td>2</td></tr>
+<tr><th scope="row">total</th><td>2</td><td>8</td><td>0</td><td>2</td><td>22</td></tr>
+</tbody>
+</table>
+<h2>Rules</h2>
+<table>
+<thead><tr><th scope="col">Rule</th><th scope="col">Severity</th><th scope="col">Status</th><th scope="col">Check</th></tr></thead>
+<tbody>
+<tr><td><a href="#HG001">HG001</a></td><td>medium</td><td class="fail">fail</td><td>TCP sockets on every interface</td></tr>
+<tr><td><a href="#HG002">HG002</a></td><td>low</td><td class="fail">fail</td><td>UDP sockets on every interface</td></tr>
+<tr><td><a href="#HG003">HG003</a></td><td>critical</td><td class="fail">fail</td><td>Permissions of /etc/shadow</td></tr>
+<tr><td><a href="#HG004">HG004</a></td><td>high</td><td class="error">error</td><td>Permissions of the SSH server configuration</td></tr>
+<tr><td><a href="#HG005">HG005</a></td><td>high</td><td class="fail">fail</td><td>SSH root login</td></tr>
+<tr><td><a href="#HG006">HG006</a></td><td>medium</td><td class="error">error</td><td>SSH password login</td></tr>
+<tr><td><a href="#HG007">HG007</a></td><td>critical</td><td class="error">error</td><td>SSH empty passwords</td></tr>
+<tr><td><a href="#HG008">HG008</a></td><td>medium</td><td class="error">error</td><td>Packet forwarding between interfaces</td></tr>
+<tr><td><a href="#HG009">HG009</a></td><td>medium</td><td class="error">error</td><td>Source address validation (rp_filter)</td></tr>
+<tr><td><a href="#HG010">HG010</a></td><td>low</td><td class="error">error</td><td>Kernel addresses and log hidden from users</td></tr>
+<tr><td><a href="#HG011">HG011</a></td><td>medium</td><td class="error">error</td><td>Restricted ptrace (Yama)</td></tr>
+<tr><td>HG012</td><td>high</td><td class="pass">pass</td><td>World-writable critical paths</td></tr>
+<tr><td><a href="#HG013">HG013</a></td><td>medium</td><td class="fail">fail</td><td>ICMP redirects and source routing</td></tr>
+<tr><td><a href="#HG014">HG014</a></td><td>medium</td><td class="error">error</td><td>Unprivileged BPF and kexec disabled</td></tr>
+<tr><td><a href="#HG015">HG015</a></td><td>high</td><td class="error">error</td><td>Protected links and SUID core dumps</td></tr>
+<tr><td><a href="#HG016">HG016</a></td><td>medium</td><td class="error">error</td><td>SSH forwarding and login attempts</td></tr>
+<tr><td><a href="#HG017">HG017</a></td><td>critical</td><td class="fail">fail</td><td>Sudo without a password and sudoers permissions</td></tr>
+<tr><td><a href="#HG018">HG018</a></td><td>critical</td><td class="fail">fail</td><td>Other accounts with UID 0 and passwords in /etc/passwd</td></tr>
+<tr><td>HG019</td><td>high</td><td class="skipped">skipped</td><td>Permissions of the cron jobs</td></tr>
+<tr><td><a href="#HG020">HG020</a></td><td>medium</td><td class="error">error</td><td>Mount options of /tmp and /dev/shm</td></tr>
+<tr><td><a href="#HG021">HG021</a></td><td>medium</td><td class="error">error</td><td>Random addresses (ASLR) and TCP SYN cookies</td></tr>
+<tr><td><a href="#HG022">HG022</a></td><td>low</td><td class="error">error</td><td>Default umask in /etc/login.defs</td></tr>
+<tr><td>HG023</td><td>high</td><td class="pass">pass</td><td>Permissions of the account files</td></tr>
+<tr><td><a href="#HG024">HG024</a></td><td>medium</td><td class="error">error</td><td>Answers to broadcast pings and resets in TIME-WAIT</td></tr>
+<tr><td><a href="#HG025">HG025</a></td><td>medium</td><td class="error">error</td><td>SSH time limits for logins and lost clients</td></tr>
+<tr><td><a href="#HG026">HG026</a></td><td>high</td><td class="error">error</td><td>Service units that others can change or that run from /tmp</td></tr>
+<tr><td><a href="#HG027">HG027</a></td><td>high</td><td class="error">error</td><td>Account lock after too many failed passwords</td></tr>
+<tr><td><a href="#HG028">HG028</a></td><td>medium</td><td class="error">error</td><td>ICMP redirects sent to other hosts</td></tr>
+<tr><td><a href="#HG029">HG029</a></td><td>medium</td><td class="error">error</td><td>Kernel modules for old file systems</td></tr>
+<tr><td><a href="#HG030">HG030</a></td><td>high</td><td class="error">error</td><td>Services without encryption and /etc/hosts.equiv</td></tr>
+<tr><td><a href="#HG031">HG031</a></td><td>high</td><td class="fail">fail</td><td>System accounts with a login shell</td></tr>
+<tr><td><a href="#HG032">HG032</a></td><td>medium</td><td class="error">error</td><td>Bogus ICMP errors and IPv6 router advertisements</td></tr>
+<tr><td>HG033</td><td>high</td><td class="skipped">skipped</td><td>Permissions of the private SSH host keys</td></tr>
+<tr><td><a href="#HG034">HG034</a></td><td>medium</td><td class="error">error</td><td>SSH user environment and log level</td></tr>
+</tbody>
+</table>
+<h2>Findings</h2>
+<section id="HG001">
+<h3>HG001: TCP sockets on every interface</h3>
+<ul>
+<li><code>tcp 0.0.0.0:22</code></li>
+<li>Error: <code>/proc/net/tcp6:1: not in the format of the kernel</code></li>
+<li>Error: <code>/proc/net/tcp:3: not in the format of the kernel</code></li>
+</ul>
+<p>How to fix it: Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen.</p>
+</section>
+<section id="HG002">
+<h3>HG002: UDP sockets on every interface</h3>
+<ul>
+<li><code>udp [::]:53</code></li>
+<li>Error: <code>/proc/net/udp:1: not in the format of the kernel</code></li>
+</ul>
+<p>How to fix it: Bind the service to 127.0.0.1 or to one address, or declare the port with --allow-listen.</p>
+</section>
+<section id="HG003">
+<h3>HG003: Permissions of /etc/shadow</h3>
+<ul>
+<li><code>/etc/shadow: open to every user (mode 0644, uid 0, gid 0)</code></li>
+</ul>
+<p>How to fix it: chown root:shadow /etc/shadow &amp;&amp; chmod 0640 /etc/shadow (root:root and 0600 where there is no shadow group).</p>
+</section>
+<section id="HG004">
+<h3>HG004: Permissions of the SSH server configuration</h3>
+<ul>
+<li>Error: <code>/etc/ssh/self.conf: too many nested Include levels</code></li>
+<li>Error: <code>/etc/ssh/self.conf:1: too many included files</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:2: Include of a path that is not supported</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:3: unbalanced quotes</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:4: sshd does not accept this value</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:7: sshd does not accept this value</code></li>
+</ul>
+</section>
+<section id="HG005">
+<h3>HG005: SSH root login</h3>
+<ul>
+<li><code>/etc/ssh/sshd_config:1: PermitRootLogin yes</code></li>
+<li>Error: <code>/etc/ssh/self.conf: too many nested Include levels</code></li>
+<li>Error: <code>/etc/ssh/self.conf:1: too many included files</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:2: Include of a path that is not supported</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:3: unbalanced quotes</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:4: sshd does not accept this value</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:7: sshd does not accept this value</code></li>
+</ul>
+<p>How to fix it: Set PermitRootLogin to no or prohibit-password.</p>
+</section>
+<section id="HG006">
+<h3>HG006: SSH password login</h3>
+<ul>
+<li>Error: <code>/etc/ssh/self.conf: too many nested Include levels</code></li>
+<li>Error: <code>/etc/ssh/self.conf:1: too many included files</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:2: Include of a path that is not supported</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:3: unbalanced quotes</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:4: sshd does not accept this value</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:7: sshd does not accept this value</code></li>
+</ul>
+</section>
+<section id="HG007">
+<h3>HG007: SSH empty passwords</h3>
+<ul>
+<li>Error: <code>/etc/ssh/self.conf: too many nested Include levels</code></li>
+<li>Error: <code>/etc/ssh/self.conf:1: too many included files</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:2: Include of a path that is not supported</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:3: unbalanced quotes</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:4: sshd does not accept this value</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:7: sshd does not accept this value</code></li>
+</ul>
+</section>
+<section id="HG008">
+<h3>HG008: Packet forwarding between interfaces</h3>
+<ul>
+<li>Error: <code>/proc/sys/net/ipv4/ip_forward: not a number</code></li>
+<li>Error: <code>/proc/sys/net/ipv6/conf/all/forwarding: not a number</code></li>
+</ul>
+</section>
+<section id="HG009">
+<h3>HG009: Source address validation (rp_filter)</h3>
+<ul>
+<li>Error: <code>/proc/sys/net/ipv4/conf/all/rp_filter: not a number</code></li>
+</ul>
+</section>
+<section id="HG010">
+<h3>HG010: Kernel addresses and log hidden from users</h3>
+<ul>
+<li>Error: <code>/proc/sys/kernel/kptr_restrict: not a number</code></li>
+</ul>
+</section>
+<section id="HG011">
+<h3>HG011: Restricted ptrace (Yama)</h3>
+<ul>
+<li>Error: <code>/proc/sys/kernel/yama/ptrace_scope: not a number</code></li>
+</ul>
+</section>
+<section id="HG013">
+<h3>HG013: ICMP redirects and source routing</h3>
+<ul>
+<li><code>net.ipv4.conf.eth0.accept_redirects = 1</code></li>
+<li>Error: <code>/proc/sys/net/ipv4/conf/all/accept_redirects: not a number</code></li>
+<li>Error: <code>/proc/sys/net/ipv4/conf/all/accept_source_route: not a number</code></li>
+<li>Error: <code>/proc/sys/net/ipv6/conf/eth0/disable_ipv6: not a number</code></li>
+</ul>
+<p>How to fix it: Set accept_redirects and accept_source_route to 0 in net.ipv4.conf.all and net.ipv6.conf.all, and in each interface listed: IPv6 does not look at net.ipv6.conf.all.accept_redirects.</p>
+</section>
+<section id="HG014">
+<h3>HG014: Unprivileged BPF and kexec disabled</h3>
+<ul>
+<li>Error: <code>/proc/sys/kernel/kexec_load_disabled: not a number</code></li>
+<li>Error: <code>/proc/sys/kernel/unprivileged_bpf_disabled: not a number</code></li>
+</ul>
+</section>
+<section id="HG015">
+<h3>HG015: Protected links and SUID core dumps</h3>
+<ul>
+<li>Error: <code>/proc/sys/fs/suid_dumpable: not a number</code></li>
+</ul>
+</section>
+<section id="HG016">
+<h3>HG016: SSH forwarding and login attempts</h3>
+<ul>
+<li>Error: <code>/etc/ssh/self.conf: too many nested Include levels</code></li>
+<li>Error: <code>/etc/ssh/self.conf:1: too many included files</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:2: Include of a path that is not supported</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:3: unbalanced quotes</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:4: sshd does not accept this value</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:7: sshd does not accept this value</code></li>
+</ul>
+</section>
+<section id="HG017">
+<h3>HG017: Sudo without a password and sudoers permissions</h3>
+<ul>
+<li><code>/etc/sudoers:1: %wheel ALL = (ALL) NOPASSWD: ALL</code></li>
+<li>Error: <code>/etc/self: too many nested include levels</code></li>
+<li>Error: <code>/etc/self:1: too many included files</code></li>
+<li>Error: <code>/etc/sudoers:1: syntax that is not supported</code></li>
+<li>Error: <code>/etc/sudoers:2: an include with the host name is not supported</code></li>
+<li>Error: <code>/etc/sudoers:3: syntax that is not supported</code></li>
+</ul>
+<p>How to fix it: Take out !authenticate and the NOPASSWD of ALL, or give NOPASSWD only to the commands that need it. chown root:root and chmod go-w each path listed.</p>
+</section>
+<section id="HG018">
+<h3>HG018: Other accounts with UID 0 and passwords in /etc/passwd</h3>
+<ul>
+<li><code>/etc/passwd:2: `|&lt;img src=x&gt;@admin [a](b)#1\x1b[2J has UID 0</code></li>
+<li>Error: <code>/etc/passwd:3: NIS entries are not supported</code></li>
+<li>Error: <code>/etc/passwd:4: not in the format of passwd(5)</code></li>
+</ul>
+<p>How to fix it: Give another UID to each account with UID 0, or remove it. Move the passwords to /etc/shadow with pwconv, and lock the accounts without one.</p>
+</section>
+<section id="HG020">
+<h3>HG020: Mount options of /tmp and /dev/shm</h3>
+<ul>
+<li>Error: <code>/proc/mounts:2: not in the format of the kernel</code></li>
+</ul>
+</section>
+<section id="HG021">
+<h3>HG021: Random addresses (ASLR) and TCP SYN cookies</h3>
+<ul>
+<li>Error: <code>/proc/sys/kernel/randomize_va_space: not a number</code></li>
+<li>Error: <code>/proc/sys/net/ipv4/tcp_syncookies: not a number</code></li>
+</ul>
+</section>
+<section id="HG022">
+<h3>HG022: Default umask in /etc/login.defs</h3>
+<ul>
+<li>Error: <code>/etc/login.defs:2: UMASK is not an octal number up to 0777</code></li>
+</ul>
+</section>
+<section id="HG024">
+<h3>HG024: Answers to broadcast pings and resets in TIME-WAIT</h3>
+<ul>
+<li>Error: <code>/proc/sys/net/ipv4/icmp_echo_ignore_broadcasts: not a number</code></li>
+<li>Error: <code>/proc/sys/net/ipv4/tcp_rfc1337: not a number</code></li>
+</ul>
+</section>
+<section id="HG025">
+<h3>HG025: SSH time limits for logins and lost clients</h3>
+<ul>
+<li>Error: <code>/etc/ssh/self.conf: too many nested Include levels</code></li>
+<li>Error: <code>/etc/ssh/self.conf:1: too many included files</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:2: Include of a path that is not supported</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:3: unbalanced quotes</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:4: sshd does not accept this value</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:7: sshd does not accept this value</code></li>
+</ul>
+</section>
+<section id="HG026">
+<h3>HG026: Service units that others can change or that run from /tmp</h3>
+<ul>
+<li>Error: <code>/etc/systemd/system/app.service:1: not the name of a section</code></li>
+<li>Error: <code>/etc/systemd/system/app.service:4: unbalanced quotes in a command</code></li>
+<li>Error: <code>/etc/systemd/system/app.service:5: an escape in the path of a program is not supported</code></li>
+</ul>
+</section>
+<section id="HG027">
+<h3>HG027: Account lock after too many failed passwords</h3>
+<ul>
+<li>Error: <code>/etc/pam.d/sshd: includes ../../../../etc/none, that does not exist</code></li>
+<li>Error: <code>/etc/pam.d/sshd:2: deny is not a number up to 65535</code></li>
+<li>Error: <code>/etc/pam.d/sshd:2: the control of this lock is not supported</code></li>
+<li>Error: <code>/etc/pam.d/sshd:5: the file ends in the middle of a line</code></li>
+</ul>
+</section>
+<section id="HG028">
+<h3>HG028: ICMP redirects sent to other hosts</h3>
+<ul>
+<li>Error: <code>/proc/sys/net/ipv4/conf/all/send_redirects: not a number</code></li>
+</ul>
+</section>
+<section id="HG029">
+<h3>HG029: Kernel modules for old file systems</h3>
+<ul>
+<li>Error: <code>/etc/modprobe.d/a.conf: contains NUL bytes</code></li>
+</ul>
+</section>
+<section id="HG030">
+<h3>HG030: Services without encryption and /etc/hosts.equiv</h3>
+<ul>
+<li>Error: <code>/etc/inetd.conf: contains NUL bytes</code></li>
+<li>Error: <code>/etc/xinetd.d/a:3: not an attribute of xinetd</code></li>
+<li>Error: <code>/etc/xinetd.d/a:4: not an attribute of xinetd</code></li>
+<li>Error: <code>/etc/xinetd.d/a:6: a section that does not end</code></li>
+</ul>
+</section>
+<section id="HG031">
+<h3>HG031: System accounts with a login shell</h3>
+<ul>
+<li><code>/etc/passwd:2: `|&lt;img src=x&gt;@admin [a](b)#1\x1b[2J has the login shell /bin/sh</code></li>
+<li>Error: <code>/etc/passwd:3: NIS entries are not supported</code></li>
+<li>Error: <code>/etc/passwd:4: not in the format of passwd(5)</code></li>
+</ul>
+<p>How to fix it: Give each account listed /usr/sbin/nologin as its shell, with usermod -s, or a UID from 1000 on if a person uses it.</p>
+</section>
+<section id="HG032">
+<h3>HG032: Bogus ICMP errors and IPv6 router advertisements</h3>
+<ul>
+<li>Error: <code>/proc/sys/net/ipv4/icmp_ignore_bogus_error_responses: not a number</code></li>
+<li>Error: <code>/proc/sys/net/ipv6/conf/all/forwarding: not a number</code></li>
+<li>Error: <code>/proc/sys/net/ipv6/conf/default/accept_ra: not a number</code></li>
+<li>Error: <code>/proc/sys/net/ipv6/conf/eth0/disable_ipv6: not a number</code></li>
+</ul>
+</section>
+<section id="HG034">
+<h3>HG034: SSH user environment and log level</h3>
+<ul>
+<li>Error: <code>/etc/ssh/self.conf: too many nested Include levels</code></li>
+<li>Error: <code>/etc/ssh/self.conf:1: too many included files</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:2: Include of a path that is not supported</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:2: Include with a wildcard in a directory is not supported</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:3: unbalanced quotes</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:4: sshd does not accept this value</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:6: sshd does not accept UsePAM inside a Match block</code></li>
+<li>Error: <code>/etc/ssh/sshd_config:7: sshd does not accept this value</code></li>
+</ul>
+</section>
+</body>
+</html>
