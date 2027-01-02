@@ -245,8 +245,10 @@ static void read_lines(struct unit *unit, const char *text, size_t len)
     size_t number = 0;
     size_t first = 0; /* line where `joined` starts */
     bool pending = false;
+    bool marked = false;
 
     while (len > 0) {
+        size_t start = 0;
         size_t size = 0;
         size_t skipped = 0;
         size_t next;
@@ -263,9 +265,14 @@ static void read_lines(struct unit *unit, const char *text, size_t len)
             skipped++;
         }
         if (skipped == size || strchr("#;", text[skipped]) == NULL) {
+            /* The first byte order mark goes away, also if it is not in the first line. */
+            if (!marked && size >= 3 && memcmp(text, "\xEF\xBB\xBF", 3) == 0) {
+                marked = true;
+                start = 3;
+            }
             first = pending ? first : number;
-            hg_buf_add(&joined, text + skipped, size - skipped);
-            pending = goes_on(text + skipped, size - skipped);
+            hg_buf_add(&joined, text + start, size - start);
+            pending = goes_on(text + start, size - start);
             if (pending) {
                 joined.data[joined.len - 1] = ' ';
             } else {
@@ -293,10 +300,6 @@ void hg_unit_parse(const char *file, const char *text, size_t len, struct hg_fin
     if (memchr(text, '\0', len) != NULL) {
         hg_config_error(errors, (struct hg_place){file, 0}, "contains NUL bytes");
         return;
-    }
-    if (len >= 3 && memcmp(text, "\xEF\xBB\xBF", 3) == 0) { /* systemd does not mind it */
-        text += 3;
-        len -= 3;
     }
     read_lines(&unit, text, len);
     for (size_t i = 0; i < COMMAND_LISTS; i++) {

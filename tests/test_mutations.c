@@ -162,7 +162,7 @@ void test_mutations(void)
     static const char LOGIN[] = "# UMASK 0\n\tUMASK \"027\" \nMAIL_DIR /a\nUMASK 22\nUMASK\n";
     static const char GROUP[] = "root:x:0:\nadm:x:4:a,b\nshadow:x:42:\n";
     static const char UNIT[] =
-        "[Unit]\n# a \\\n[Service]\nExecStop=\nExecStart=-@/tmp/a \"b c\" \\\n"
+        "[Unit]\n# a \\\n\xEF\xBB\xBF[Service]\nExecStop=\nExecStart=-@/tmp/a \"b c\" \\\n"
         "  ; comment\n  'd' ; \"/dev/../%T/e\" \\x41 ;\r\nExecStart=!/usr/bin/f\n";
     size_t bad = 0;
 

@@ -1183,6 +1183,14 @@ static void test_units(void)
          "f:2: ExecStartPre runs /tmp/a");
     TEXT("[Service]\nExecStop='/a\n", QUOTES);
 
+    /* systemd takes away one byte order mark, the first at the start of a line. */
+    TEXT("[Unit]\n\xEF\xBB\xBF[Service]\nExecStart=/tmp/a\n", "f:3: ExecStart runs /tmp/a");
+    TEXT("#\n\xEF\xBB\xBF \t[Service]\nExecStart=/tmp/a\n", "f:3: ExecStart runs /tmp/a");
+    START("\\\n\xEF\xBB\xBF/tmp/a\n", RUNS "/tmp/a");
+    START("/a\n\xEF\xBB\xBF#\\\n[Unit]\nExecStart=/tmp/a\n", "f:5: ExecStart runs /tmp/a");
+    TEXT("\xEF\xBB\xBF[Unit]\n\xEF\xBB\xBF[Service]\nExecStart=/tmp/a\n", "");
+    TEXT(" \xEF\xBB\xBF[Service]\nExecStart=/tmp/a\n", "");
+
     /* Lines that go on. */
     START("\\\n /tmp/a", RUNS "/tmp/a");
     START("\\\r\n/tmp/a\r\n", RUNS "/tmp/a");
