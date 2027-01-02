@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased]
+A host that passed with `0.4.0` can now fail with the same options: `HG027` and `HG030` are high, and `HG028` and `HG029` count with `--fail-on medium`. `HG027` fails with the PAM configuration that Debian and Ubuntu bring, `HG028` with the default of the kernel, and `HG029` where nobody has disabled those modules. Use `--baseline` or `--ignore` for what you accept.
+
+### Added
+- `--profile`: `server`, `container` or `workstation`. `container` skips the 11 rules about the kernel of the host, and `workstation` accepts IPv4 forwarding in `HG008` and `suid_dumpable = 2` in `HG015`. Every format names the profile and each rule that it changes. The GitHub Action has it as the input `profile`.
+- Logins without a lock after too many failed passwords, or with a limit of `0` or above 5 (`HG027`).
+- ICMP redirects sent to other hosts (`HG028`).
+- Kernel modules of old file systems that can be loaded (`HG029`).
+- `/etc/hosts.equiv`, and telnet, rsh, rlogin, rexec and tftp in inetd or xinetd (`HG030`).
+- `docs/SECURITY_AUDIT.md` has a fourth review, and `docs/ARCHITECTURE_DEEP_DIVE.md` explains the code, in Portuguese.
+
+### Changed
+- The text report has a line with the profile after the first one, and the Markdown one before the score.
+
 ## [0.4.0] - 2027-01-02
 A host that passed with `0.3.0` can now fail with the same options: `HG023` and `HG026` are high, and `HG024` and `HG025` count with `--fail-on medium` or `low`. `HG024` fails with the default of the kernel, and `HG025` with the ones of OpenSSH. Use `--baseline` or `--ignore` for what you accept.
 

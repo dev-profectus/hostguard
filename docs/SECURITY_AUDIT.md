@@ -1,10 +1,11 @@
 # Security audit
 
-Three reviews of hostguard, done as an attacker would, on 2027-01-01. They are by the project itself, and not by an independent third party.
+Four reviews of hostguard, done as an attacker would, on 2027-01-01 and 2027-01-02. They are by the project itself, and not by an independent third party.
 
 - **[First](#findings):** all the C code after `0.1.0` (`128fd16`), with 18 rules. The fixes are in `0.2.0`.
 - **[Second](#second-review-030):** what came after `0.2.0` (`556cc02`): `--baseline`, HG019 to HG022 and the input `baseline` of the GitHub Action, and what they share with the rest. The fixes are in `0.3.0`.
 - **[Third](#third-review-040):** what came after `0.3.0`, up to `834acef`: `--only`, `--explain` and HG023 to HG026, and what they share with the rest. The fixes are in `0.4.0`.
+- **[Fourth](#fourth-review-unreleased):** what came after `0.4.0` (`51e8e81`): `--profile`, HG027 to HG030 and the input `profile` of the GitHub Action, and what they share with the rest. The fixes are in no release yet.
 
 ## Who the attacker is
 
@@ -310,3 +311,47 @@ These checks ran on Windows, over an emulation of the file system of POSIX in me
 - HG023 does not look at the copies that end in `-`, as `/etc/gshadow-`.
 - `LoginGraceTime -0` is valid for sshd, and here it is an error.
 - A mask has to be a link to `/dev/null` by its full path. Another one that leads there is an error.
+
+## Fourth review (Unreleased)
+
+No `P0`, `P1` or `P2` was found. The two below are in rules that were in no release yet, and are fixed with tests that fail without each fix.
+
+| | Severity | Where | Problem |
+| :--- | :--- | :--- | :--- |
+| [H24](#h24) | `P3` | `audit.c` | HG029 does not read the `.alias` files of `modprobe.d` |
+| [H25](#h25) | `P3` | `inetd.c` | HG030 reports a service that xinetd does not start |
+
+### H24
+**HG029 does not read the `.alias` files of `modprobe.d`.** kmod reads the names that end in `.conf` and also the ones that end in `.alias`, with the same syntax.
+
+- **Proof:** `install cramfs /bin/false` in `a.conf`, and `install cramfs /sbin/modprobe -i cramfs` in `b.alias`. The second one can be the command that runs, and HG029 passed.
+- **Fix:** it reads both.
+- **Test:** `test_old_file_systems()`.
+
+### H25
+**HG030 reports a service that xinetd does not start.** With a line that it does not understand, as `disable=yes` without spaces or `disable = YES`, xinetd does not start the service. HG030 had the error, and also said that the service was enabled.
+
+- **Proof:** in 120 of 400 random files, hostguard named a service that the real xinetd did not start.
+- **Fix:** a section with such a line only has the error. The result is never a `pass`.
+- **Test:** `test_xinetd()` of `test_parsers.c`.
+
+### What was looked for and not found
+
+| Area | How |
+| :--- | :--- |
+| A `pass` that the real program contradicts | 4000 random PAM services with the real libpam, where test modules play an account that is locked and a wrong password; 4000 random `modprobe.d` directories with `modprobe --showconfig`; and 400 random files with `xinetd -d`. None after the fixes, and no finding too many in a service where a login works |
+| Overflows, crashes and results that change | libFuzzer with AddressSanitizer and UndefinedBehaviorSanitizer over the five new parsers: 6 million inputs, each one read twice |
+| A tree that never ends | 256 services of PAM that include each other, 4 MiB of patterns for `fnmatch()` and 4 MiB of lines for inetd: less than two seconds each |
+| A profile that hides something | It comes only from the command line, and every format names it. A rule that is skipped is never a `pass`, and with nothing else to judge the code is `3`. A baseline made with one profile accepts nothing that only another one sees |
+| An input of the action that is another option | `profile: container --fail-on=none` is an unknown profile, with the code `2` |
+| Text of the files in the report | The findings of the new rules have the names of hostguard for services and modules, and a number for `deny`. The name that an `include` has goes through the same escapes as any other |
+| A file swapped while it is read | The new rules read through `rootfs.c`, and judge nothing that came from another look |
+
+623 small faults were put in the new code, one at a time, and the suite ran with each one, as root. Eight showed a case without a test, and now have one. Eleven are still not noticed, and none of them changes a result: they only repeat work, or change a value that nothing reads.
+
+### Limits
+
+- HG027 was compared with libpam with the lines in their usual order. It does not judge the order, nor the jumps over some lines, and a lock in the wrong place passes.
+- HG027 does not know every module that checks a password, nor if `unlock_time` is so short that the lock has no effect.
+- HG029 does not read the command line of the kernel. HG030 does not read the sockets of systemd or the `.rhosts` of each user, and its reading of `inetd.conf` was compared only with the code of GNU inetd, not with the program.
+- The values of a container with its own network can be different from the ones of the host, and the profile `container` skips them.

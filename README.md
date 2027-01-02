@@ -1,6 +1,6 @@
 # hostguard
 
-> Read-only hardening audit for Linux hosts, written in C11 with no dependencies: 26 rules (`HG001–HG026`) on listening sockets, accounts, sudo, cron, systemd services, the SSH server, kernel settings, mount options and world-writable paths, with a 0–100 score, a baseline for what is already known, and text, JSON, SARIF or Markdown output.
+> Read-only hardening audit for Linux hosts, written in C11 with no dependencies: 30 rules (`HG001–HG030`) on listening sockets, accounts, PAM, sudo, cron, systemd and inetd services, the SSH server, kernel settings and modules, mount options and world-writable paths, with profiles for servers, containers and workstations, a 0–100 score, a baseline for what is already known, and text, JSON, SARIF or Markdown output.
 
 [![CI & Security](https://github.com/dev-profectus/hostguard/actions/workflows/ci.yml/badge.svg)](https://github.com/dev-profectus/hostguard/actions/workflows/ci.yml)
 [![C11](https://img.shields.io/badge/C11-POSIX%20%2F%20Linux-A8B9CC?style=flat-square&logo=c&logoColor=white)](Makefile)
@@ -19,6 +19,7 @@ sudo ./build/hostguard
 
 ```text
 hostguard 0.4.0 - /
+Profile: server
 
 FAIL     HG001  medium    TCP sockets on every interface
            - tcp 0.0.0.0:22
@@ -27,7 +28,7 @@ FAIL     HG001  medium    TCP sockets on every interface
 PASS     HG002  low       UDP sockets on every interface
 PASS     HG003  critical  Permissions of /etc/shadow
 ...
-Score: 92/100 | 25 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors
+Score: 92/100 | 29 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors
 ```
 
 Run it as root. Without root some files cannot be read; the rules that need them end in `ERROR`, never in `PASS`.
@@ -41,6 +42,9 @@ sudo ./build/hostguard --format json --fail-on none > report.json
 
 # A mounted disk or an unpacked image, instead of the running system
 sudo ./build/hostguard --root /mnt/disk
+
+# The image of a container, without the rules about the kernel of its host
+sudo ./build/hostguard --root image --profile container
 
 # Fail only on what is not in an earlier report
 sudo ./build/hostguard --baseline report.json
@@ -57,6 +61,7 @@ In a workflow, see [GitHub Action](#github-action).
 | `--root <dir>` | | Audit the system tree in this directory instead of the running one |
 | `--format <format>` | `text` | `text`, `json`, `markdown` or `sarif` |
 | `--fail-on <severity>` | `high` | `none`, `low`, `medium`, `high` or `critical` |
+| `--profile <profile>` | `server` | `server`, `container` or `workstation`. See [Profiles](#profiles) |
 | `--allow-listen <port>` | | Port that may listen on every interface (`tcp/22`, `udp/53`); can be repeated |
 | `--ignore <rule>` | | Accept the risk of a rule; can be repeated, and the report shows it as `IGNORED` |
 | `--baseline <file>` | | Accept the findings of an earlier report in JSON. See [Baseline](#baseline) |
@@ -68,7 +73,7 @@ In a workflow, see [GitHub Action](#github-action).
 | :--- | :--- |
 | `0` | Nothing at the `--fail-on` severity or above |
 | `1` | Something at that severity or above. It wins over `3` |
-| `2` | Wrong usage, an unknown rule, a `--root` that cannot be opened, or a `--baseline` that cannot be read or is not a report |
+| `2` | Wrong usage, an unknown rule or profile, a `--root` that cannot be opened, or a `--baseline` that cannot be read or is not a report |
 | `3` | The audit is incomplete: something could not be read or understood, or no rule applied |
 
 ---
@@ -103,6 +108,10 @@ In a workflow, see [GitHub Action](#github-action).
 | **`HG024`** | `MEDIUM` | `icmp_echo_ignore_broadcasts` or `tcp_rfc1337` is `0` |
 | **`HG025`** | `MEDIUM` | `LoginGraceTime` is above 60 seconds or `0`, that is no limit, or `ClientAliveInterval` is above 300 seconds, `0` or not set |
 | **`HG026`** | `HIGH` | The program of an `ExecStart`, or of another command such as `ExecStartPre` or `ExecStop`, in `/etc/systemd/system/*.service` or in a drop-in (`*.service.d/*.conf`) is in `/tmp` or `/dev/shm`; or one of those files, or a directory on the way to it, is not owned by root or is writable by its group or by every user |
+| **`HG027`** | `HIGH` | A PAM service checks passwords without `pam_faillock` or `pam_tally2` to lock the account, or `deny` is `0` or above 5, in a line of PAM or in `/etc/security/faillock.conf` |
+| **`HG028`** | `MEDIUM` | The host sends ICMP redirects: `send_redirects` is `1` in `all`, `default` or an interface |
+| **`HG029`** | `MEDIUM` | `cramfs`, `freevxfs`, `hfs`, `hfsplus`, `jffs2` or `udf` has neither `install <module> /bin/false` (or `/bin/true`) nor `blacklist` in the `modprobe.d` directories |
+| **`HG030`** | `HIGH` | `/etc/hosts.equiv` exists, or `telnet`, `rsh`, `rlogin`, `rexec` or `tftp` is enabled in `/etc/inetd.conf`, `/etc/inetd.d`, `/etc/xinetd.conf` or `/etc/xinetd.d` |
 
 **Score:** 100 minus 25, 15, 8 or 3 for each rule that fails (critical, high, medium, low), and never below 0. A rule counts once, however many findings it has.
 
@@ -126,6 +135,34 @@ In a workflow, see [GitHub Action](#github-action).
 - **HG024 fails on almost every host**, as the default of the kernel for `tcp_rfc1337` is `0`. Its documentation describes the setting the other way around: in the code, `1` is the value that protects connections in TIME-WAIT from a reset.
 - **HG025 also fails when nothing is set**, as HG006 does: OpenSSH waits 120 seconds for a login and never looks for lost clients. `LoginGraceTime 0` is the mitigation of CVE-2024-6387 for an sshd that cannot be updated: there, use `--ignore HG025`.
 - **HG026 looks at the program, not at its arguments.** `/bin/sh -c /tmp/job` passes. A path is judged as it is written, after `.` and `%T`, without following its links. With a `..` that does not lead to `/tmp` or `/dev/shm` by itself it is an error, as a link before it can lead there. The report has the path and never the arguments, that can have a password.
+- **HG027 fails on most hosts that nobody has hardened**, as Debian and Ubuntu come without a lock. It needs a part that counts the failures (`authfail`) and one that refuses, in the service or in what it includes. Without `deny` the limit is 3, as in pam_faillock. Services that never ask for a password, as `cron`, do not count.
+- **HG028 also fails with the defaults of the kernel.** One of `all` and the interface is enough to send them.
+- **HG029 asks for the configuration, not for the module.** It also fails if the kernel does not have that module, and is skipped where there are neither modules nor `modprobe.d`. An `install` with another command does not count, as it can load the module. Azure needs `udf`: there, use `--ignore HG029`.
+- **HG030 reports `/etc/hosts.equiv` also when it is empty**, as nothing should need it. A link to `/dev/null` passes. A service counts by its name, its port or its program, also behind `tcpd`, and whether inetd is running or not.
+
+---
+
+## Profiles
+
+Not every rule fits every system. `--profile` says which kind it is, and only you can say it: nothing in the audited tree can change it.
+
+| Profile | What changes |
+| :--- | :--- |
+| `server` | Nothing. It is the default |
+| `container` | `HG008`, `HG009`, `HG010`, `HG011`, `HG013`, `HG014`, `HG015`, `HG021`, `HG024`, `HG028` and `HG029` are `SKIPPED`, and nothing is read for them: the kernel, its settings and its modules belong to the host |
+| `workstation` | `HG008` accepts IPv4 forwarding, that containers and virtual machines need, and still fails with IPv6. `HG015` accepts `suid_dumpable` at `2`, that systemd-coredump sets, and still fails with `1` |
+
+- **Every format says it.** The report has the profile, and a note in each rule that the profile skips or changes:
+
+```text
+SKIPPED  HG008  medium    Packet forwarding between interfaces
+           ~ container: the kernel is the one of the host, so audit the host for this
+```
+
+- **A rule that is skipped is not a `PASS`**, and takes nothing from the score. If the profile skips everything that `--only` names, the code is `3`.
+- **Audit the host too.** A container with its own network can have other values than the host in `HG008`, `HG009`, `HG013` and `HG028`. To see them, use the default profile inside it.
+- **The other rules stay as they are.** For an image without logins, `--ignore HG027` may also make sense.
+- **A SARIF report with `container` closes the alerts of the rules that it skips** in GitHub code scanning, unless it has a `category` of its own.
 
 ---
 
@@ -157,7 +194,7 @@ FAIL     HG015  high      Protected links and SUID core dumps
            = fs.protected_hardlinks = 0
            > Set fs.protected_hardlinks and fs.protected_symlinks to 1, and fs.suid_dumpable to 0. systemd-coredump sets the last one to 2.
 ...
-Score: 85/100 | 24 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors, 1 in the baseline
+Score: 85/100 | 28 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors, 1 in the baseline
 ```
 
 - **Nothing is hidden.** Every format still shows what is in the baseline, marked as such. It only stops counting for `--fail-on` and for the score.
@@ -198,6 +235,9 @@ Score: 85/100 | 24 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors, 1 in t
 - HG024 reads IPv4 settings. Linux has no such setting for IPv6.
 - HG025 does not look at `ClientAliveCountMax`: with `0` there, OpenSSH 8.2 and later never close a lost connection.
 - HG026 reads the commands in the `.service` files of `/etc/systemd/system` and in their drop-ins, each file by itself: what a drop-in takes away with an empty `ExecStart=` is still reported in the unit. It does not read the units of packages in `/usr/lib/systemd`, the ones in `/run` or of each user, nor the commands of other types of unit, as sockets. `/var/tmp` does not count, and neither does a path that a specifier chooses, as `%h/job`. An escape (`\x2f`) in the path of a program and a link to a unit that does not exist are reported as errors. Units and drop-ins masked with a link to `/dev/null` are left out.
+- HG027 does not look at the order of the lines of PAM, nor at the jumps over some of them: a lock in the wrong place passes. It knows the usual modules that check passwords, as `pam_unix` and `pam_sss`, and not others. A file with a dot or a `~` in its name only counts if another includes it, and the old `/etc/pam.conf` is an error.
+- HG029 does not read `modprobe.blacklist` of the command line of the kernel, and cannot see a module that is built into it.
+- HG030 does not read the sockets of systemd, nor the `.rhosts` of each user. A service that only `disabled` in the `defaults` of xinetd turns off is still reported, and an `include` of another path is an error.
 - HG018 cannot see an empty password inside `/etc/shadow`, that is never opened, nor the accounts that are not in `/etc/passwd`.
 - `Include` with a wildcard in a directory (`/etc/*/x.conf`) and the options in the command line of `sshd` are not followed. The first is reported as an error; the second is not.
 
@@ -211,9 +251,10 @@ Score: 85/100 | 24 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors, 1 in t
   "tool": "hostguard",
   "tool_version": "0.4.0",
   "root": "/",
+  "profile": "server",
   "score": 92,
   "complete": true,
-  "summary": {"pass": 25, "fail": 1, "ignored": 0, "skipped": 0, "error": 0},
+  "summary": {"pass": 29, "fail": 1, "ignored": 0, "skipped": 0, "error": 0},
   "rules": [
     {
       "id": "HG001",
@@ -235,6 +276,7 @@ Score: 85/100 | 24 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors, 1 in t
 
 - `rules` always has every rule, in order. New versions can add rules without a new `schema_version`.
 - `status` is `pass`, `fail`, `ignored`, `skipped` (it does not apply, as with no SSH server) or `error` (it applies, but something could not be read). With `--baseline` it can also be `baseline`, and with `--only`, `not_run`.
+- `profile` is the one of `--profile`. A rule that it skips or changes also has `profile_note`, that says how.
 - `complete` is `false` when any rule has errors, also one that failed. Check it before you trust the score.
 - `evidence` and `errors` hold 1000 items at most; the `_total` fields count all of them.
 - With `--baseline`, each rule also has `baseline` and `baseline_total`, with what was accepted, and `evidence` only has what is new. A rule where nothing is new has the status `baseline`, that `summary` counts.
@@ -253,9 +295,12 @@ steps:
   - uses: dev-profectus/hostguard@<commit>
     with:
       root: image
+      profile: container
       fail-on: high
-      ignore: HG001, HG002
+      ignore: HG027
 ```
+
+`profile` is not in `v0.4.0` yet: until the next release, it needs a later commit.
 
 Instead of `<commit>`, put the full SHA of the commit of a release, so that what runs cannot change later. This prints the one of `v0.4.0`:
 
@@ -268,6 +313,7 @@ git ls-remote https://github.com/dev-profectus/hostguard 'refs/tags/v0.4.0^{}'
 | `root` | | Directory to audit, instead of the runner |
 | `fail-on` | `high` | The step fails from this severity on. An audit that is not complete fails always |
 | `format` | `text` | Format of the report in the log. With `markdown`, it is also in the summary of the job |
+| `profile` | `server` | `server`, `container` or `workstation`. See [Profiles](#profiles) |
 | `ignore` | | Rules, separated by spaces, commas or new lines |
 | `allow-listen` | | Ports such as `tcp/22`, separated in the same way |
 | `baseline` | | Earlier report in JSON. The step fails only on what is not in it. It cannot be the `report-file` or the `sarif-file` |
@@ -315,7 +361,7 @@ Without the action, `hostguard --format sarif --fail-on none > hostguard.sarif` 
 
 With `--baseline`, what is in it has a suppression (`suppressions`), and what is new comes first. Not every viewer hides a result with one.
 
-An alert closes when its finding is not in the next report. A report that is not complete says so in `executionSuccessful` and in one notification for each error, and `properties` has the score and the status of each rule.
+An alert closes when its finding is not in the next report. A report that is not complete says so in `executionSuccessful` and in one notification for each error, and `properties` has the profile with its notes, the score and the status of each rule.
 
 `--format markdown` writes a table with every rule and the findings below it, for an issue or for the summary of a job:
 
@@ -338,7 +384,7 @@ The tests change only a copy of `tests/fixtures` in a temporary directory; on th
 
 ## Security
 
-See [SECURITY.md](SECURITY.md) for how to report a problem, and [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) for the last review.
+See [SECURITY.md](SECURITY.md) for how to report a problem, and [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) for the last review. [docs/ARCHITECTURE_DEEP_DIVE.md](docs/ARCHITECTURE_DEEP_DIVE.md), in Portuguese, explains how the code works and why.
 
 ## License
 
