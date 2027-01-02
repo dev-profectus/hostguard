@@ -18,7 +18,7 @@ sudo ./build/hostguard
 ```
 
 ```text
-hostguard 0.4.0 - /
+hostguard 0.5.0 - /
 Profile: server
 
 FAIL     HG001  medium    TCP sockets on every interface
@@ -249,7 +249,7 @@ Score: 85/100 | 28 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors, 1 in t
 {
   "schema_version": 1,
   "tool": "hostguard",
-  "tool_version": "0.4.0",
+  "tool_version": "0.5.0",
   "root": "/",
   "profile": "server",
   "score": 92,
@@ -300,12 +300,10 @@ steps:
       ignore: HG027
 ```
 
-`profile` is not in `v0.4.0` yet: until the next release, it needs a later commit.
-
-Instead of `<commit>`, put the full SHA of the commit of a release, so that what runs cannot change later. This prints the one of `v0.4.0`:
+Instead of `<commit>`, put the full SHA of the commit of a release, so that what runs cannot change later. This prints the one of `v0.5.0`:
 
 ```bash
-git ls-remote https://github.com/dev-profectus/hostguard 'refs/tags/v0.4.0^{}'
+git ls-remote https://github.com/dev-profectus/hostguard 'refs/tags/v0.5.0^{}'
 ```
 
 | Input | Default | |

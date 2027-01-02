@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.0] - 2027-01-02
 A host that passed with `0.4.0` can now fail with the same options: `HG027` and `HG030` are high, and `HG028` and `HG029` count with `--fail-on medium`. `HG027` fails with the PAM configuration that Debian and Ubuntu bring, `HG028` with the default of the kernel, and `HG029` where nobody has disabled those modules. Use `--baseline` or `--ignore` for what you accept.
 
 ### Added

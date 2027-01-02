@@ -5,7 +5,7 @@ Four reviews of hostguard, done as an attacker would, on 2027-01-01 and 2027-01-
 - **[First](#findings):** all the C code after `0.1.0` (`128fd16`), with 18 rules. The fixes are in `0.2.0`.
 - **[Second](#second-review-030):** what came after `0.2.0` (`556cc02`): `--baseline`, HG019 to HG022 and the input `baseline` of the GitHub Action, and what they share with the rest. The fixes are in `0.3.0`.
 - **[Third](#third-review-040):** what came after `0.3.0`, up to `834acef`: `--only`, `--explain` and HG023 to HG026, and what they share with the rest. The fixes are in `0.4.0`.
-- **[Fourth](#fourth-review-unreleased):** what came after `0.4.0` (`51e8e81`): `--profile`, HG027 to HG030 and the input `profile` of the GitHub Action, and what they share with the rest. The fixes are in no release yet.
+- **[Fourth](#fourth-review-050):** what came after `0.4.0` (`51e8e81`): `--profile`, HG027 to HG030 and the input `profile` of the GitHub Action, and what they share with the rest. The fixes are in `0.5.0`.
 
 ## Who the attacker is
 
@@ -312,7 +312,7 @@ These checks ran on Windows, over an emulation of the file system of POSIX in me
 - `LoginGraceTime -0` is valid for sshd, and here it is an error.
 - A mask has to be a link to `/dev/null` by its full path. Another one that leads there is an error.
 
-## Fourth review (Unreleased)
+## Fourth review (`0.5.0`)
 
 No `P0`, `P1` or `P2` was found. The two below are in rules that were in no release yet, and are fixed with tests that fail without each fix.
 
