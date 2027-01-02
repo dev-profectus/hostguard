@@ -227,8 +227,9 @@ static void test_ssh(void)
     SSH("PermitUserEnvironment \"\"\nLogLevel \"\"\n", "!c:1: " REFUSED "|c:2: " REFUSED);
     SSH("PermitUserEnvironment\nLogLevel\n", "!c:1: " REFUSED "|c:2: " REFUSED);
     SSH("PermitUserEnvironment A B\nLogLevel INFO INFO\n", "!c:1: " REFUSED "|c:2: " REFUSED);
-    SSH("LogLevel DEBUG4\nLogLevel 3\nLogLevel yes\nLogLevel SILENT\n",
+    SSH("LogLevel DEBUG4\nLogLevel 3\nLogLevel yes\nLogLevel SILENT2\n",
         "!c:1: " REFUSED "|c:2: " REFUSED "|c:3: " REFUSED "|c:4: " REFUSED);
+    SSH("LogLevel Silent\n", "log-c:1");
     SSH("Match all\nPermitUserEnvironment yes\nLogLevel INFO\n", "env+c:2 log+@c:3");
     SSH("Match User a\nLogLevel INFO\nPermitUserEnvironment no\n",
         "log+*c:2!c:3: sshd does not accept PermitUserEnvironment inside a Match block");

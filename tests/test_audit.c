@@ -518,6 +518,8 @@ static void test_ssh_sessions(void)
     CHANGE(SSHD, SAFE "LogLevel verbose\nLogLevel QUIET\n", "P", HG_SSH_SESSIONS, "");
     CHANGE(SSHD, SAFE "LogLevel error\n", "P 34F", HG_SSH_SESSIONS,
            "/etc/ssh/sshd_config:2: LogLevel ERROR");
+    CHANGE(SSHD, SAFE "LogLevel SILENT\n", "P 34F", HG_SSH_SESSIONS,
+           "/etc/ssh/sshd_config:2: LogLevel QUIET");
     CHANGE(SSHD, SAFE "LogLevel DEBUG\n", "P 34F", HG_SSH_SESSIONS,
            "/etc/ssh/sshd_config:2: LogLevel DEBUG");
     CHANGE(SSHD, SAFE "LogLevel INFO\nMatch User a\nLogLevel DEBUG3\nMatch User b\n"

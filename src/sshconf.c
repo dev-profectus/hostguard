@@ -243,7 +243,8 @@ static bool parse_log_level(const char *text, long *value)
             return true;
         }
     }
-    return false;
+    *value = 0;
+    return same_word(text, "silent"); /* Debian and Ubuntu keep this old name of QUIET */
 }
 
 /* False if sshd does not accept `text` for `key`. */
