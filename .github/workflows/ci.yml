@@ -71,7 +71,7 @@ jobs:
       # Without the sockets, that can change from one run to the next.
       - name: The other formats say the same as the JSON
         run: |
-          for format in json sarif markdown; do
+          for format in json sarif markdown html; do
             sudo ./build/hostguard --format $format --fail-on none --ignore HG001 --ignore HG002 > report.$format
           done
           jq -e --slurpfile json report.json '
@@ -86,6 +86,40 @@ jobs:
           jq -r '.rules[] | "| \(.id) | \(.severity) | \(.status) | \(.title) |"' report.json > expected
           grep '^| HG' report.markdown | diff expected -
           cat report.markdown >> "$GITHUB_STEP_SUMMARY"
+          python3 -I - report.json report.html << 'EOF'
+          import html.parser, json, sys
+
+          class Page(html.parser.HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.open, self.tags, self.rows, self.codes, self.attributes = [], set(), [], [], set()
+              def handle_starttag(self, tag, attributes):
+                  self.tags.add(tag)
+                  self.attributes |= {name for name, _ in attributes}
+                  self.open += [] if tag == "meta" else [tag]
+                  if tag in ("tr", "td", "code"):
+                      {"tr": self.rows, "td": self.rows[-1] if self.rows else [], "code": self.codes}[tag].append(
+                          [] if tag == "tr" else "")
+              def handle_endtag(self, tag):
+                  assert self.open.pop() == tag
+              def handle_data(self, data):
+                  if "td" in self.open:
+                      self.rows[-1][-1] += data
+                  if "code" in self.open:
+                      self.codes[-1] += data
+
+          report, page = json.load(open(sys.argv[1])), Page()
+          page.feed(open(sys.argv[2], encoding="ascii").read())
+          page.close()
+          assert page.open == []
+          assert page.tags <= set("html head meta title style body h1 h2 h3 p code dl dt dd div table thead "
+                                  "tbody tr th td a ul li section".split()), page.tags
+          assert page.attributes <= set("lang charset http-equiv content name class scope href id".split())
+          rows = [row for row in page.rows if row and row[0].startswith("HG")]
+          assert rows == [[rule[key] for key in ("id", "severity", "status", "title")] for rule in report["rules"]]
+          shown = [text for rule in report["rules"] for name in ("evidence", "errors") for text in rule[name][:20]]
+          assert len(page.codes) == len(shown) + 1
+          EOF
 
       - name: Each rule says the same on its own
         run: |
@@ -198,6 +232,14 @@ jobs:
           report-file: container.json
           sarif-file: container.sarif
 
+      - name: A page with the same tree
+        uses: ./
+        with:
+          root: ${{ runner.temp }}/weak
+          format: html
+          fail-on: none
+          report-file: weak.html
+
       - name: A profile with something more
         id: profile
         continue-on-error: true
@@ -274,8 +316,9 @@ jobs:
           jq -e '.runs[0].results | length > 0 and all(.[]; .suppressions | length == 1)' known.sarif
           jq -e '[.rules[] | select(.status == "fail") | .id, .evidence] == ["HG012", ["/etc/new (mode 0666)"]]' new.json
           grep -F '##[set-output name=code]0' weak.md
+          head -n 1 weak.html | grep -Fx '<!DOCTYPE html>'
           test "$(git status --porcelain --untracked-files=all | sort | tr -d '\n')" = \
-            '?? baseline.json?? clean.json?? clean.sarif?? container.json?? container.sarif?? known.json?? known.sarif?? new.json?? runner.json?? weak.md?? weak.sarif'
+            '?? baseline.json?? clean.json?? clean.sarif?? container.json?? container.sarif?? known.json?? known.sarif?? new.json?? runner.json?? weak.html?? weak.md?? weak.sarif'
 
       - name: No command of a report reaches the runner
         env:

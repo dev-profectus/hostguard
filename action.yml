@@ -13,7 +13,7 @@ inputs:
     description: "Lowest severity that fails the step: none, low, medium, high or critical"
     default: high
   format:
-    description: "Format of the report in the log: text, json, markdown or sarif. With markdown, it also goes to the summary of the job"
+    description: "Format of the report in the log: text, json, markdown, sarif or html. With markdown, it also goes to the summary of the job"
     default: text
   profile:
     description: "Kind of system: server, container or workstation. Use container for the tree of an image"
