@@ -1,9 +1,10 @@
 # Security audit
 
-Two reviews of hostguard, done as an attacker would, on 2027-01-01. They are by the project itself, and not by an independent third party.
+Three reviews of hostguard, done as an attacker would, on 2027-01-01. They are by the project itself, and not by an independent third party.
 
 - **[First](#findings):** all the C code after `0.1.0` (`128fd16`), with 18 rules. The fixes are in `0.2.0`.
 - **[Second](#second-review-030):** what came after `0.2.0` (`556cc02`): `--baseline`, HG019 to HG022 and the input `baseline` of the GitHub Action, and what they share with the rest. The fixes are in `0.3.0`.
+- **[Third](#third-review-040):** what came after `0.3.0`, up to `834acef`: `--only`, `--explain` and HG023 to HG026, and what they share with the rest. The fixes are in `0.4.0`.
 
 ## Who the attacker is
 
@@ -244,3 +245,68 @@ HG020 and HG021 were compared with `findmnt` and the running kernel, and HG022 w
 - HG021 does not ask for SYN cookies in a kernel that was built without them.
 - HG022 does not read `/etc/login.defs.d` of openSUSE, nor the options of `pam_umask`. With `USERGROUPS_ENAB yes`, PAM gives the group the same access as the user when it is their own group.
 - `/proc/mounts` is read in pieces: a file system mounted at that moment may not be there.
+
+## Third review (`0.4.0`)
+
+No `P0` or `P1` was found. The four below are all in HG026, that was in no release yet, and are fixed with tests that fail without each fix.
+
+| | Severity | Where | Problem |
+| :--- | :--- | :--- | :--- |
+| [H20](#h20) | `P2` | `audit.c` | HG026 does not read the drop-ins of the services |
+| [H21](#h21) | `P2` | `units.c` | HG026 only looks at `ExecStart` |
+| [H22](#h22) | `P3` | `units.c` | A `..` after a link leads to `/tmp`, and HG026 passes |
+| [H23](#h23) | `P3` | `units.c` | A byte order mark that is not at the start hides a section |
+
+### H20
+**HG026 does not read the drop-ins of the services.** `systemctl edit` writes in `/etc/systemd/system/<unit>.service.d/`, and what is there changes the unit as much as its own file. It was a known limit, but it is the usual way to change the unit of a package.
+
+- **Proof:** `ExecStart=` and `ExecStart=/tmp/a` in `app.service.d/override.conf`, or that directory with mode `0777`. HG026 passed.
+- **Fix:** it reads the `.conf` files of each `*.service.d`, also of a prefix (`app-.service.d`) and of all the services (`service.d`), and checks who can change them. The limits of 10,000 names and 16 MiB are for all the directories together.
+- **Test:** `test_unit_drop_ins()`.
+
+### H21
+**HG026 only looks at `ExecStart`.** The other commands of a service run in the same way, and with a `+` as root also when the service has another user.
+
+- **Proof:** `ExecStartPre=+/tmp/a` passed.
+- **Fix:** `ExecCondition`, `ExecStartPre`, `ExecStartPost`, `ExecReload`, `ExecStop` and `ExecStopPost` count too. An empty value only takes away the commands of its own list, as in systemd.
+- **Test:** `test_units()` of `test_unit.c`.
+
+### H22
+**A `..` after a link leads to `/tmp`, and HG026 passes.** The path was made shorter as text. The kernel follows the link first, and systemd does not change a `..`.
+
+- **Proof:** `ExecStart=/var/run/../tmp/a` was read as `/var/tmp/a`. `/var/run` is a link to `/run`, so what runs is `/tmp/a`.
+- **Fix:** if the text does not lead to `/tmp` or `/dev/shm` by itself, a `..` in the path of a program is an error.
+- **Test:** `test_units()` of `test_unit.c`.
+
+### H23
+**A byte order mark that is not at the start hides a section.** systemd skips the first one that is at the start of any line, and not only of the first line.
+
+- **Proof:** `[Unit]`, and then a mark and `[Service]` in the next line, with `ExecStart=/tmp/a`. For hostguard it was not a section, and HG026 passed.
+- **Fix:** the same as in systemd.
+- **Test:** `test_units()` of `test_unit.c`.
+
+### What was looked for and not found
+
+| Area | How |
+| :--- | :--- |
+| Another way to hide a command | The code of systemd 255 that reads a unit was written again as a second parser, and libFuzzer compared both: 190,000 inputs without a difference. With the code before the fixes, the same program finds H21, H22 and H23 |
+| Overflows and crashes | The same inputs, and the whole suite, with AddressSanitizer. The values of `LoginGraceTime` too: 60 times the largest number is an error, and never a negative one |
+| A directory or a file swapped while it is read | The owner, the mode and the text come from one descriptor. A drop-in that becomes a link to `/dev/null` between two looks needs someone who can write to the directory, and that is a finding |
+| A tree that never ends | 16 MiB of commands, and 4990 directories with one drop-in each: two seconds at most |
+| `--only` and `--explain` | Empty, unknown and repeated rules, all of them ignored, and no rule that applies: none of these is a success. A rule that did not run is never a `pass`, in any of the four formats |
+| A baseline made with `--only` | The rules that did not run have no findings in it, so they are new in the next report |
+| Permissions in HG023 | Read again for links, sticky directories, lines of `/etc/group` that are not valid and a file that is not there |
+
+The code was broken on purpose in 74 ways. Three of them were not noticed, each one showed a case without a test, and now all are.
+
+These checks ran on Windows, over an emulation of the file system of POSIX in memory, as root and as another user. The sanitizer of undefined behaviour and the comparison with a real systemd did not run over these fixes.
+
+### Limits
+
+- HG026 judges each file by itself. A drop-in that takes away the command of a unit does not take away its finding.
+- The program can be a link into `/tmp`, or its path can come from a specifier as `%h`. Neither is followed.
+- The commands of `.socket`, `.mount` and `.swap` units, the arguments of a shell and `RootDirectory=` are not looked at.
+- The units in `/etc/systemd/system.control` and `/etc/systemd/system.attached`, that `systemctl` and `portablectl` write, are not read.
+- HG023 does not look at the copies that end in `-`, as `/etc/gshadow-`.
+- `LoginGraceTime -0` is valid for sshd, and here it is an error.
+- A mask has to be a link to `/dev/null` by its full path. Another one that leads there is an error.

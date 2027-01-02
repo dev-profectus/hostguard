@@ -102,7 +102,7 @@ In a workflow, see [GitHub Action](#github-action).
 | **`HG023`** | `HIGH` | `/etc/passwd` or `/etc/group` is not owned by root, or is writable by its group or by every user; the same for `/etc/gshadow`, that also fails if it is open to every user or readable by a group other than `root` or `shadow`. So does a directory on the way to one of them |
 | **`HG024`** | `MEDIUM` | `icmp_echo_ignore_broadcasts` or `tcp_rfc1337` is `0` |
 | **`HG025`** | `MEDIUM` | `LoginGraceTime` is above 60 seconds or `0`, that is no limit, or `ClientAliveInterval` is above 300 seconds, `0` or not set |
-| **`HG026`** | `HIGH` | The program of an `ExecStart` in `/etc/systemd/system/*.service` is in `/tmp` or `/dev/shm`, or one of those files, or a directory on the way to it, is not owned by root or is writable by its group or by every user |
+| **`HG026`** | `HIGH` | The program of an `ExecStart`, or of another command such as `ExecStartPre` or `ExecStop`, in `/etc/systemd/system/*.service` or in a drop-in (`*.service.d/*.conf`) is in `/tmp` or `/dev/shm`; or one of those files, or a directory on the way to it, is not owned by root or is writable by its group or by every user |
 
 **Score:** 100 minus 25, 15, 8 or 3 for each rule that fails (critical, high, medium, low), and never below 0. A rule counts once, however many findings it has.
 
@@ -125,7 +125,7 @@ In a workflow, see [GitHub Action](#github-action).
 - **HG022 fails on most hosts that nobody has hardened**, as the default of Debian and Ubuntu is `022`. `27`, without the `0`, also fails: PAM reads it as octal, and useradd as decimal. Every `UMASK` of the file counts, as PAM uses the first one and useradd the last.
 - **HG024 fails on almost every host**, as the default of the kernel for `tcp_rfc1337` is `0`. Its documentation describes the setting the other way around: in the code, `1` is the value that protects connections in TIME-WAIT from a reset.
 - **HG025 also fails when nothing is set**, as HG006 does: OpenSSH waits 120 seconds for a login and never looks for lost clients. `LoginGraceTime 0` is the mitigation of CVE-2024-6387 for an sshd that cannot be updated: there, use `--ignore HG025`.
-- **HG026 looks at the program, not at its arguments.** `/bin/sh -c /tmp/job` passes. A path is judged as it is written, after `.`, `..` and `%T`, without following its links. The report has the path and never the arguments, that can have a password.
+- **HG026 looks at the program, not at its arguments.** `/bin/sh -c /tmp/job` passes. A path is judged as it is written, after `.` and `%T`, without following its links. With a `..` that does not lead to `/tmp` or `/dev/shm` by itself it is an error, as a link before it can lead there. The report has the path and never the arguments, that can have a password.
 
 ---
 
@@ -162,7 +162,7 @@ Score: 85/100 | 24 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors, 1 in t
 
 - **Nothing is hidden.** Every format still shows what is in the baseline, marked as such. It only stops counting for `--fail-on` and for the score.
 - **A finding is the same with the same rule and the same text.** Only the number of its line can change, and each finding of the baseline counts once: a second line with the same problem is new. A file with another mode or owner is also new. The same with the users, the hosts or the runas of a line of `sudoers`, and with what a `Match` block of sshd selects.
-- **What a finding does not say can change:** which program listens on a port of HG001, who is in a group or an alias of HG017, or the `Match` block around an `Include` of another one.
+- **What a finding does not say can change:** which program listens on a port of HG001, who is in a group or an alias of HG017, the `Match` block around an `Include` of another one, or the arguments of a program of HG026.
 - **Errors are never accepted.** What could not be read then is not read now either, so the audit is incomplete and ends with code `3`.
 - **The file has to be a report of hostguard in JSON**, of 16 MiB at most. Anything else ends with code `2`, also with `--fail-on none`. A report made with `--baseline` is a valid one too, with everything that it shows.
 - **Some findings cannot be in one:** the ones after the first 1000 of a rule, that are not in the report, and the ones with a name that is not valid UTF-8, where two names can look the same.
@@ -197,7 +197,7 @@ Score: 85/100 | 24 passed, 1 failed, 0 ignored, 0 skipped, 0 with errors, 1 in t
 - HG022 reads `/etc/login.defs`, or `/usr/etc/login.defs` without it, but not `/etc/login.defs.d`. A shell, PAM or a service can set another umask.
 - HG024 reads IPv4 settings. Linux has no such setting for IPv6.
 - HG025 does not look at `ClientAliveCountMax`: with `0` there, OpenSSH 8.2 and later never close a lost connection.
-- HG026 reads `ExecStart` in the `.service` files of `/etc/systemd/system`. It does not read the drop-ins (`*.service.d`), the units of packages in `/usr/lib/systemd`, the ones in `/run` or of each user, nor `ExecStartPre` and the like. `/var/tmp` does not count. An escape (`\x2f`) in the path of a program, a specifier together with `..` and a link to a unit that does not exist are reported as errors. Units masked with a link to `/dev/null` are left out.
+- HG026 reads the commands in the `.service` files of `/etc/systemd/system` and in their drop-ins, each file by itself: what a drop-in takes away with an empty `ExecStart=` is still reported in the unit. It does not read the units of packages in `/usr/lib/systemd`, the ones in `/run` or of each user, nor the commands of other types of unit, as sockets. `/var/tmp` does not count, and neither does a path that a specifier chooses, as `%h/job`. An escape (`\x2f`) in the path of a program and a link to a unit that does not exist are reported as errors. Units and drop-ins masked with a link to `/dev/null` are left out.
 - HG018 cannot see an empty password inside `/etc/shadow`, that is never opened, nor the accounts that are not in `/etc/passwd`.
 - `Include` with a wildcard in a directory (`/etc/*/x.conf`) and the options in the command line of `sshd` are not followed. The first is reported as an error; the second is not.
 
