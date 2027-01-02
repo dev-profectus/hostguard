@@ -1,6 +1,6 @@
 ## hostguard @VERSION@: `weak`
 
-Score: 0/100 | 0 passed, 25 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
+Score: 0/100 | 0 passed, 26 failed, 0 ignored, 0 skipped, 0 with errors, 2 in the baseline
 
 | Rule | Severity | Status | Check |
 | --- | --- | --- | --- |
@@ -31,6 +31,7 @@ Score: 0/100 | 0 passed, 25 failed, 0 ignored, 0 skipped, 0 with errors, 2 in th
 | HG025 | medium | fail | SSH time limits for logins and lost clients |
 | HG026 | high | fail | Service units that others can change or that run from /tmp |
 | HG027 | high | fail | Account lock after too many failed passwords |
+| HG028 | medium | fail | ICMP redirects sent to other hosts |
 
 ### HG001: TCP sockets on every interface
 
@@ -232,3 +233,10 @@ Move the program to a directory of root, as /usr/local/sbin, and change the unit
 - `/etc/security/faillock.conf:1: deny = 20`
 
 Add pam_faillock to the auth lines of each service, with preauth before the module that checks the password and authfail after it, and set deny in /etc/security/faillock.conf to a value from 1 to 5. On Debian and Ubuntu, a profile of pam-auth-update does it for all the services.
+
+### HG028: ICMP redirects sent to other hosts
+
+- `net.ipv4.conf.all.send_redirects = 1`
+- `net.ipv4.conf.default.send_redirects = 1`
+
+Set net.ipv4.conf.all.send_redirects and net.ipv4.conf.default.send_redirects to 0, and also the value of each interface listed, as sysctl.

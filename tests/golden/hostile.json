@@ -5,7 +5,7 @@
   "root": "hostile",
   "score": 0,
   "complete": false,
-  "summary": {"pass": 2, "fail": 7, "ignored": 0, "skipped": 1, "error": 17},
+  "summary": {"pass": 2, "fail": 7, "ignored": 0, "skipped": 1, "error": 18},
   "rules": [
     {
       "id": "HG001",
@@ -422,6 +422,19 @@
         "/etc/pam.d/sshd:5: the file ends in the middle of a line"
       ],
       "errors_total": 4
+    },
+    {
+      "id": "HG028",
+      "severity": "medium",
+      "status": "error",
+      "title": "ICMP redirects sent to other hosts",
+      "fix": "Set net.ipv4.conf.all.send_redirects and net.ipv4.conf.default.send_redirects to 0, and also the value of each interface listed, as sysctl.",
+      "evidence": [],
+      "evidence_total": 0,
+      "errors": [
+        "/proc/sys/net/ipv4/conf/all/send_redirects: not a number"
+      ],
+      "errors_total": 1
     }
   ]
 }

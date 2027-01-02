@@ -40,5 +40,6 @@ FAIL     HG025  medium    SSH time limits for logins and lost clients
            > Set LoginGraceTime to 60 or less, but not to 0, that means no limit, and ClientAliveInterval to a value from 1 to 300.
 SKIPPED  HG026  high      Service units that others can change or that run from /tmp
 SKIPPED  HG027  high      Account lock after too many failed passwords
+SKIPPED  HG028  medium    ICMP redirects sent to other hosts
 
-Score: 36/100 | 3 passed, 5 failed, 0 ignored, 19 skipped, 0 with errors
+Score: 36/100 | 3 passed, 5 failed, 0 ignored, 20 skipped, 0 with errors

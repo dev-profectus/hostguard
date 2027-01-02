@@ -5,7 +5,7 @@
   "root": "weak",
   "score": 0,
   "complete": true,
-  "summary": {"pass": 0, "fail": 25, "ignored": 0, "skipped": 0, "error": 0, "baseline": 2},
+  "summary": {"pass": 0, "fail": 26, "ignored": 0, "skipped": 0, "error": 0, "baseline": 2},
   "rules": [
     {
       "id": "HG001",
@@ -452,6 +452,22 @@
         "/etc/security/faillock.conf:1: deny = 20"
       ],
       "evidence_total": 3,
+      "baseline": [],
+      "baseline_total": 0,
+      "errors": [],
+      "errors_total": 0
+    },
+    {
+      "id": "HG028",
+      "severity": "medium",
+      "status": "fail",
+      "title": "ICMP redirects sent to other hosts",
+      "fix": "Set net.ipv4.conf.all.send_redirects and net.ipv4.conf.default.send_redirects to 0, and also the value of each interface listed, as sysctl.",
+      "evidence": [
+        "net.ipv4.conf.all.send_redirects = 1",
+        "net.ipv4.conf.default.send_redirects = 1"
+      ],
+      "evidence_total": 2,
       "baseline": [],
       "baseline_total": 0,
       "errors": [],

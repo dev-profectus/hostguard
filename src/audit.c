@@ -1049,7 +1049,7 @@ static void audit_file(const struct audit *audit, enum hg_rule_index rule, const
     hg_settle(result, io != HG_IO_MISSING);
 }
 
-/* --- HG008 to HG011, HG013 to HG015, HG021 and HG024 --- */
+/* --- HG008 to HG011, HG013 to HG015, HG021, HG024 and HG028 --- */
 
 static bool parse_number(const char *text, size_t len, long *value)
 {
@@ -1121,6 +1121,8 @@ static const struct {
     {HG_ASLR_COOKIES, ZERO, "/proc/sys/net/ipv4/tcp_syncookies"},
     {HG_BROADCASTS, ZERO, "/proc/sys/net/ipv4/icmp_echo_ignore_broadcasts"},
     {HG_BROADCASTS, ZERO, "/proc/sys/net/ipv4/tcp_rfc1337"},
+    {HG_SEND_REDIRECTS, NOT_ZERO, "/proc/sys/net/ipv4/conf/all/send_redirects"},
+    {HG_SEND_REDIRECTS, NOT_ZERO, "/proc/sys/net/ipv4/conf/default/send_redirects"},
 };
 
 static bool is_bad_value(size_t i, long value)
@@ -1359,6 +1361,28 @@ static void audit_forwarding(const struct audit *audit)
     audit_sysctls(audit, HG_FORWARDING);
 }
 
+static void judge_send_redirects(const struct conf *conf, const char *name)
+{
+    long own = 0;
+
+    read_conf(conf, name, "send_redirects", &own);
+    add_conf(conf, name, "send_redirects", own);
+}
+
+/* IN_DEV_TX_REDIRECTS() of the kernel: one of the two values is enough, "all" or its own. */
+static void audit_send_redirects(const struct audit *audit)
+{
+    struct hg_result *result = &audit->results[HG_SEND_REDIRECTS];
+    const struct conf ipv4 = {audit, result, "/proc/sys/net/ipv4/conf"};
+    long all = 0;
+
+    if (read_sysctl(audit, result, "/proc/sys/net/ipv4/conf/all/send_redirects", &all) ==
+            HG_IO_OK && all == 0) {
+        each_interface(&ipv4, judge_send_redirects);
+    }
+    audit_sysctls(audit, HG_SEND_REDIRECTS);
+}
+
 static void audit_ptrace(const struct audit *audit)
 {
     const char *path = "/proc/sys/kernel/yama/ptrace_scope";
@@ -1480,6 +1504,9 @@ static void audit_rule(const struct audit *audit, enum hg_rule_index rule)
         break;
     case HG_REDIRECTS:
         audit_redirects(audit);
+        break;
+    case HG_SEND_REDIRECTS:
+        audit_send_redirects(audit);
         break;
     case HG_KERNEL_LEAKS:
     case HG_BPF_KEXEC:

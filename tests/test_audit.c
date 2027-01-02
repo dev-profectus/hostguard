@@ -1281,7 +1281,7 @@ static void test_whole_trees(void)
     fs_dir("void");
     TREE("void", "S", HG_RULES, "");
     options.live = true;
-    TREE("void", "S 1E 2E 8E 9E 10E 11E 13E 14E 15E 20E 21E 24E", HG_TCP_LISTEN,
+    TREE("void", "S 1E 2E 8E 9E 10E 11E 13E 14E 15E 20E 21E 24E 28E", HG_TCP_LISTEN,
          "!/proc/net/tcp: not found; is /proc mounted?");
     options.live = false;
 
@@ -1550,6 +1550,26 @@ static void test_units(void)
     fs_remove("hardened/opt");
 }
 
+static void test_send_redirects(void)
+{
+    CHANGE(IPV4 "all/send_redirects", "1\n", "P 28F", HG_SEND_REDIRECTS,
+           "net.ipv4.conf.all.send_redirects = 1");
+    CHANGE(IPV4 "default/send_redirects", "1\n", "P 28F", HG_SEND_REDIRECTS,
+           "net.ipv4.conf.default.send_redirects = 1");
+    CHANGE(IPV4 "default/send_redirects", NULL, "P", HG_SEND_REDIRECTS, "");
+    CHANGE(IPV4 "eth0/send_redirects", "1\n", "P 28F", HG_SEND_REDIRECTS,
+           "net.ipv4.conf.eth0.send_redirects = 1");
+    CHANGE(IPV4 "eth0/send_redirects", NULL, "P", HG_SEND_REDIRECTS, ""); /* it went away */
+    CHANGE(IPV4 "eth0/send_redirects", "x\n", "P 28E", HG_SEND_REDIRECTS,
+           "!/proc/sys/net/ipv4/conf/eth0/send_redirects: not a number");
+    fs_file("hardened/" IPV4 "eth0/send_redirects", "1\n");
+    CHANGE(IPV4 "all/send_redirects", "1\n", "P 28F", HG_SEND_REDIRECTS,
+           "net.ipv4.conf.all.send_redirects = 1"); /* it says it for all of them */
+    CHANGE(IPV4 "all/send_redirects", "x\n", "P 28E", HG_SEND_REDIRECTS,
+           "!/proc/sys/net/ipv4/conf/all/send_redirects: not a number");
+    fs_file("hardened/" IPV4 "eth0/send_redirects", "0\n");
+}
+
 #define PAM "etc/pam.d/"
 #define LOCK "auth required pam_faillock.so "
 #define NO_LOCK ": pam_unix without a lock after too many failed passwords"
@@ -1704,6 +1724,7 @@ void test_audit(void)
     test_umask();
     test_units();
     test_pam_files();
+    test_send_redirects();
     test_permission_rules();
     test_critical_paths();
     test_ways();

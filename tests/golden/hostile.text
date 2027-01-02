@@ -123,6 +123,8 @@ ERROR    HG027  high      Account lock after too many failed passwords
            ! /etc/pam.d/sshd:2: deny is not a number up to 65535
            ! /etc/pam.d/sshd:2: the control of this lock is not supported
            ! /etc/pam.d/sshd:5: the file ends in the middle of a line
+ERROR    HG028  medium    ICMP redirects sent to other hosts
+           ! /proc/sys/net/ipv4/conf/all/send_redirects: not a number
 
-Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 17 with errors
+Score: 0/100 | 2 passed, 7 failed, 0 ignored, 1 skipped, 18 with errors
 Incomplete: something could not be read, so the score is not final. Was it run as root?

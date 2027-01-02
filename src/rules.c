@@ -227,6 +227,17 @@ const struct hg_rule hg_rules[HG_RULES] = {
                      "lock, a few failures close the account for some minutes.",
                      "5.3.2.2, 5.3.3.1.1",
                      "CWE-307: Improper Restriction of Excessive Authentication Attempts"},
+    [HG_SEND_REDIRECTS] = {"HG028", HG_MEDIUM, "ICMP redirects sent to other hosts",
+                           "Set net.ipv4.conf.all.send_redirects and "
+                           "net.ipv4.conf.default.send_redirects to 0, and also the value of "
+                           "each interface listed, as sysctl.",
+                           "Only a router has a reason to tell another host to use a different "
+                           "way. Somebody who controls a host that sends redirects can move the "
+                           "traffic of the neighbours through any machine, and read or change "
+                           "it. The kernel sends them if either all or the interface is 1, and "
+                           "1 is its default.",
+                           "3.3.1.4, 3.3.1.5",
+                           "CWE-16: Configuration"},
 };
 
 static const char *const SEVERITIES[] = {"low", "medium", "high", "critical"};
