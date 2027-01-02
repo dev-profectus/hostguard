@@ -73,11 +73,9 @@ static bool read_word(struct span *in, struct hg_buf *out, bool *escaped)
     return quote == '\0';
 }
 
-/* %T is the directory for temporary files. False if there are others, that stay as they are. */
-static bool expand(const char *word, struct hg_buf *out)
+/* %T is the directory for temporary files. The others stay as they are. */
+static void expand(const char *word, struct hg_buf *out)
 {
-    bool known = true;
-
     hg_buf_str(out, "");
     for (; *word != '\0'; word++) {
         if (word[0] == '%' && word[1] == 'T') {
@@ -87,11 +85,9 @@ static bool expand(const char *word, struct hg_buf *out)
             hg_buf_str(out, "%");
             word++;
         } else {
-            known = known && *word != '%';
             hg_buf_add(out, word, 1);
         }
     }
-    return known;
 }
 
 static bool goes_up(const char *path)
@@ -127,15 +123,11 @@ static void judge(struct unit *unit, size_t list, size_t line, const char *word)
     const struct hg_place at = {unit->file, line};
     struct hg_buf expanded = {0};
     struct hg_buf path = {0};
-    bool known;
 
     /* What can be before the path: it changes how the program runs, and not which one. */
-    known = expand(word + strspn(word, "-@:+!|"), &expanded);
+    expand(word + strspn(word, "-@:+!|"), &expanded);
     hg_buf_str(&path, "");
-    if (!known && goes_up(expanded.data)) { /* %t/../tmp/a is /tmp/a */
-        hg_config_error(unit->errors, at,
-                        "a specifier and `..` in the path of a program are not supported");
-    } else if (expanded.data[0] == '/') {
+    if (expanded.data[0] == '/') {
         normalize(expanded.data, &path);
     }
     if (strncmp(path.data, "/tmp/", 5) == 0 || strncmp(path.data, "/dev/shm/", 9) == 0) {
@@ -146,6 +138,9 @@ static void judge(struct unit *unit, size_t list, size_t line, const char *word)
         hg_buf_str(&problem, path.data);
         hg_find_at(&unit->found[list], at, problem.data);
         hg_buf_free(&problem);
+    } else if ((expanded.data[0] == '/' || expanded.data[0] == '%') && goes_up(expanded.data)) {
+        /* /var/run is a link to /run, and %t is /run: with `..` after them, it is /tmp again. */
+        hg_config_error(unit->errors, at, "`..` in the path of a program is not supported");
     }
     hg_buf_free(&path);
     hg_buf_free(&expanded);

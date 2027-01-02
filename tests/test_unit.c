@@ -1087,7 +1087,7 @@ static void check_unit(const char *text, size_t len, const char *expected, int l
 #define START(value, expected) TEXT("[Service]\nExecStart=" value, expected)
 #define RUNS "f:2: ExecStart runs "
 #define ESCAPE "!f:2: an escape in the path of a program is not supported"
-#define UP "!f:2: a specifier and `..` in the path of a program are not supported"
+#define UP "!f:2: `..` in the path of a program is not supported"
 #define QUOTES "!f:2: unbalanced quotes in a command"
 
 static void test_units(void)
@@ -1107,18 +1107,25 @@ static void test_units(void)
     START("/./tmp/./a\n", RUNS "/tmp/a");
     START("/usr/../tmp/a\n", RUNS "/tmp/a");
     START("/../../dev/x/../shm/a\n", RUNS "/dev/shm/a");
-    START("/tmp/../usr/bin/a\n", "");
     START("/tmp/.../..a/a..\n", RUNS "/tmp/.../..a/a..");
     START("%T/a\n", RUNS "/tmp/a");
     START("/%T/%i%%\n", RUNS "/tmp/%i%");
     START("%t/a\n", "");
     START("/tmp/a%\n", RUNS "/tmp/a%");
     START("/tmp/.a/b\n", RUNS "/tmp/.a/b");
+
+    /* With a link or a specifier before it, `..` can lead anywhere. */
+    START("/var/run/../tmp/a\n", UP);
+    START("/tmp/../usr/bin/a\n", UP);
+    START("/usr/bin/..\n", UP);
     START("%t/../tmp/a\n", UP);
+    START("%S/../../tmp/a\n", UP);
+    START("%T/../usr/a\n", UP);
     START("/usr/%i/..\n", UP);
     START("/usr/%i/..a\n", "");
-    START("%%/../%T/a\n", "");
-    START("%T/..\n", "");
+    START("/usr/..a/a..\n", "");
+    START("a/../b\n", ""); /* not a program for systemd */
+    START("/a /../b\n", "");
 
     /* What can be around it. */
     START("-/tmp/a\n", RUNS "/tmp/a");
