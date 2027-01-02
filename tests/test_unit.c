@@ -954,9 +954,13 @@ static void test_html(void)
     CHECK(strstr(text.data, "<li>HG008, workstation: ") != NULL);
     CHECK(strstr(text.data, "</li>\n</ul>\n</body>\n</html>\n") != NULL);
     hg_buf_free(&text);
-    for (unsigned i = 0; i < 21; i++) {
+    for (unsigned i = 0; i < 20; i++) {
         hg_find_at(&report.results[0].evidence, (struct hg_place){"/f", 100 + i}, "a");
     }
+    hg_report_html(&report, &text);
+    CHECK(strstr(text.data, "/f:119: a</code></li>\n</ul>\n") != NULL);
+    hg_buf_free(&text);
+    hg_find_at(&report.results[0].evidence, (struct hg_place){"/f", 120}, "a");
     hg_settle(&report.results[0], true);
     hg_report_html(&report, &text);
     CHECK(strstr(text.data, "/f:119: a</code></li>\n<li>and 1 more</li>\n</ul>\n") != NULL);

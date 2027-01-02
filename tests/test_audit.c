@@ -840,7 +840,14 @@ static void test_account_files(void)
 
 static void test_host_keys(void)
 {
+    struct hg_report report;
+
     if (geteuid() != 0) {
+        fs_mode("hardened/etc/ssh", 0);
+        audit_tree("hardened", &report);
+        check_result(&report, HG_HOST_KEYS, "!/etc/ssh/: Permission denied", __LINE__);
+        hg_report_free(&report);
+        fs_mode("hardened/etc/ssh", 0755);
         return;
     }
     TREE("weak", "F", HG_HOST_KEYS,
@@ -854,6 +861,16 @@ static void test_host_keys(void)
     CHANGE("etc/group", "shadow:x:42:\nssh_keys:x:102:\n", "P 33F", HG_HOST_KEYS,
            "/etc/ssh/ssh_host_ed25519_key: readable by a group other than ssh_keys (mode 0640, "
            "uid 0, gid 101)");
+    /* Without knowing the group, the key is not right either. */
+    CHECK(rename("hardened/etc/group", "group") == 0);
+    fs_dir("hardened/etc/group");
+    audit_tree("hardened", &report);
+    check_result(&report, HG_HOST_KEYS,
+                 "/etc/ssh/ssh_host_ed25519_key: readable by a group other than ssh_keys (mode "
+                 "0640, uid 0, gid 101)!/etc/group: not a regular file", __LINE__);
+    hg_report_free(&report);
+    fs_remove("hardened/etc/group");
+    CHECK(rename("group", "hardened/etc/group") == 0);
     CHECK(chown(KEY, 1000, 0) == 0);
     fs_mode(KEY, 0600);
     TREE("hardened", "P 33F", HG_HOST_KEYS,
